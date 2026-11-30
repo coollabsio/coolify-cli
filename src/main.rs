@@ -69,10 +69,8 @@ enum Command {
     /// from a list with a preview.
     #[command(after_help = "\
 Styles: coolify (default), minimal, clack, retro, cloud, boxed, emoji,
-chat, receipt, tree.
-COOLIFY_STYLE and
---style override the saved style. Scripts, pipes, and CI always get plain
-output.
+chat, receipt, tree. COOLIFY_STYLE and --style override the saved style.
+Scripts, pipes, and CI always get plain output.
 
 Examples:
   coolify style
@@ -149,14 +147,10 @@ struct ApiArgs {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.format == Format::Json;
-    let style = styles::resolve(cli.style);
-    let current = style
-        .as_ref()
-        .map_or((ui::Style::default(), styles::Source::Default), |s| *s);
-    let ui = ui::Ui::new(json, cli.quiet, cli.verbose, current.0);
-    if let Err(error) = style {
-        ui.error(&error);
-        return ExitCode::from(error.exit_code());
+    let (current, style_warning) = styles::resolve(cli.style);
+    let ui = ui::Ui::new(json, cli.quiet, cli.verbose, current.style);
+    if let (Some(warning), true) = (&style_warning, ui.rich()) {
+        ui.warn(warning);
     }
     let Some(command) = cli.command else {
         // A bare `coolify` shows help and succeeds, like `coolify --help`.
@@ -180,7 +174,9 @@ fn main() -> ExitCode {
             Ok(())
         }
         Command::Context(command) => context(command, ui, json),
-        Command::Style { name, list } => styles::run(ui, json, name, list, current),
+        Command::Style { name, list } => {
+            styles::run(ui, json, name, list, current, style_warning.as_ref())
+        }
         Command::Project(ProjectCommand::List(api)) => {
             client(&api).and_then(|(client, label)| project::list(client, &label, ui, json))
         }

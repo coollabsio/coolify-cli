@@ -70,20 +70,27 @@ fn flag_then_environment_then_saved() {
 }
 
 #[test]
-fn unknown_styles_are_rejected() {
+fn unknown_styles_never_break_a_command() {
     let f = Fixture::new("https://two.invalid");
+    // A typo in COOLIFY_STYLE must not stop work, and scripts get no noise.
     let out = f.run_with_env(&["context", "list"], &[("COOLIFY_STYLE", "fancy")]);
-    assert_eq!(out.status.code(), Some(3));
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(text(&out.stderr), "");
+    assert!(text(&out.stdout).starts_with("NAME\tURL\tDEFAULT\n"));
+    // The style command reports it, so the typo can be found.
+    let out = f.run_with_env(&["style"], &[("COOLIFY_STYLE", "fancy")]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(text(&out.stdout), "coolify\n");
     assert_eq!(
         text(&out.stderr),
-        "COOLIFY_STYLE is set to an unknown style: fancy.\nhint: Use one of: coolify, minimal, clack, retro, cloud, boxed, emoji, chat, receipt, tree.\n"
+        "COOLIFY_STYLE is set to an unknown style: fancy, so it is ignored.\n\
+         hint: Use one of: coolify, minimal, clack, retro, cloud, boxed, emoji, chat, receipt, tree.\n"
     );
     let out = f.run(&["style", "fancy"]);
     assert_eq!(out.status.code(), Some(2));
-    assert!(
-        text(&out.stderr)
-            .contains("[possible values: coolify, minimal, clack, retro, cloud, boxed, emoji, chat, receipt, tree]")
-    );
+    assert!(text(&out.stderr).contains(
+        "[possible values: coolify, minimal, clack, retro, cloud, boxed, emoji, chat, receipt, tree]"
+    ));
 }
 
 #[test]

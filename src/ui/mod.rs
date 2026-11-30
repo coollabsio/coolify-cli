@@ -219,6 +219,12 @@ impl Ui {
         }
     }
 
+    /// Prints a problem that does not stop the command, in the same format
+    /// as an error.
+    pub fn warn(self, warning: &Error) {
+        self.error(warning);
+    }
+
     /// Prints an error and its next step on stderr in the right format.
     pub fn error(self, error: &Error) {
         if self.mode == Mode::Json {

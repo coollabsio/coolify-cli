@@ -32,26 +32,63 @@ fn names() -> String {
     Style::ALL.map(Style::name).join(", ")
 }
 
+/// The style in use, where it comes from, and the warning for an unknown
+/// `COOLIFY_STYLE`, if any.
+#[derive(Clone, Copy)]
+pub struct Current {
+    pub style: Style,
+    pub source: Source,
+}
+
 /// Precedence: `--style`, then `COOLIFY_STYLE`, then the saved style, then
-/// the default.
-pub fn resolve(flag: Option<Style>) -> Result<(Style, Source)> {
+/// the default. An unknown `COOLIFY_STYLE` is ignored with a warning: the
+/// look must never stop a command from working.
+pub fn resolve(flag: Option<Style>) -> (Current, Option<Error>) {
     if let Some(style) = flag {
-        return Ok((style, Source::Flag));
+        return (
+            Current {
+                style,
+                source: Source::Flag,
+            },
+            None,
+        );
     }
+    let mut warning = None;
     if let Ok(value) = env::var("COOLIFY_STYLE")
         && !value.trim().is_empty()
     {
-        return Style::parse(&value)
-            .map(|s| (s, Source::Env))
-            .ok_or_else(|| {
-                Error::config(format!(
-                    "COOLIFY_STYLE is set to an unknown style: {}.",
-                    value.trim()
-                ))
-                .hint(format!("Use one of: {}.", names()))
-            });
+        match Style::parse(&value) {
+            Some(style) => {
+                return (
+                    Current {
+                        style,
+                        source: Source::Env,
+                    },
+                    None,
+                );
+            }
+            None => {
+                warning = Some(
+                    Error::config(format!(
+                        "COOLIFY_STYLE is set to an unknown style: {}, so it is ignored.",
+                        value.trim()
+                    ))
+                    .hint(format!("Use one of: {}.", names())),
+                );
+            }
+        }
     }
-    Ok(prefs::saved_style().map_or((Style::default(), Source::Default), |s| (s, Source::Saved)))
+    let current = prefs::saved_style().map_or(
+        Current {
+            style: Style::default(),
+            source: Source::Default,
+        },
+        |style| Current {
+            style,
+            source: Source::Saved,
+        },
+    );
+    (current, warning)
 }
 
 /// Shows, lists, or sets the style. Without a name at a terminal, it opens
@@ -61,15 +98,23 @@ pub fn run(
     json: bool,
     name: Option<Style>,
     list: bool,
-    current: (Style, Source),
+    current: Current,
+    warning: Option<&Error>,
 ) -> Result<()> {
+    // The style command always reports an ignored COOLIFY_STYLE, so the
+    // typo can be found; other commands warn only at a terminal.
+    if let Some(warning) = warning
+        && !ui.rich()
+    {
+        ui.warn(warning);
+    }
     if list {
-        print_list(ui, json, current.0);
+        print_list(ui, json, current.style);
         return Ok(());
     }
     let chosen = match name {
         Some(style) => style,
-        None if ui.can_prompt() => pick(ui, current.0)?,
+        None if ui.can_prompt() => pick(ui, current.style)?,
         None => {
             print_current(ui, json, current);
             return Ok(());
@@ -82,7 +127,7 @@ pub fn run(
         // Answer in the new style, so the user sees it at once.
         let ui = ui.with_style(chosen);
         ui.say(Face::Happy, &format!("Style set to {}.", chosen.name()));
-        if current.1 == Source::Env {
+        if current.source == Source::Env {
             ui.note("COOLIFY_STYLE is set in this shell, so it still wins here.");
         }
         outln!();
@@ -110,7 +155,7 @@ fn pick(ui: Ui, current: Style) -> Result<Style> {
     Ok(Style::ALL[index])
 }
 
-fn print_current(ui: Ui, json: bool, (style, source): (Style, Source)) {
+fn print_current(ui: Ui, json: bool, Current { style, source }: Current) {
     if json {
         outln!(
             "{}",
