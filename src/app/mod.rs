@@ -1,7 +1,7 @@
 //! `coolify app`: applications.
 
 mod create;
-mod flags;
+pub(crate) mod flags;
 mod previews;
 
 use crate::{
@@ -293,7 +293,7 @@ pub enum Destinations {
 }
 
 /// A line count for logs: a number, `all`, or -1 (also all).
-fn lines(input: &str) -> std::result::Result<String, String> {
+pub(crate) fn lines(input: &str) -> std::result::Result<String, String> {
     if input == "all" || input == "-1" || input.parse::<u32>().is_ok() {
         Ok(input.to_owned())
     } else {
@@ -620,7 +620,7 @@ fn destinations(command: Destinations, ui: Ui, json: bool) -> Result<()> {
 
 /// Prints a UUID from an answer: as a note at a terminal, alone on a line
 /// for scripts.
-fn print_uuid(ui: Ui, json: bool, uuid: &Value, what: &str) {
+pub(crate) fn print_uuid(ui: Ui, json: bool, uuid: &Value, what: &str) {
     if json {
         return;
     }
@@ -635,7 +635,14 @@ fn print_uuid(ui: Ui, json: bool, uuid: &Value, what: &str) {
 
 /// Prints the logs at `path`, and with `follow`, the new lines every two
 /// seconds until Ctrl+C.
-fn logs(client: &Client, label: &str, ui: Ui, json: bool, path: &str, follow: bool) -> Result<()> {
+pub(crate) fn logs(
+    client: &Client,
+    label: &str,
+    ui: Ui,
+    json: bool,
+    path: &str,
+    follow: bool,
+) -> Result<()> {
     let fetch = |client: Client| -> Result<String> {
         let path = path.to_owned();
         let value: Value = ui.check(&format!("Reading the logs on {label}…"), move || {

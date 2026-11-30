@@ -30,6 +30,7 @@ mod project;
 mod resource;
 mod secrets;
 mod server;
+mod service;
 mod storage;
 mod styles;
 mod tags;
@@ -86,6 +87,9 @@ enum Command {
     /// Deploy resources by UUID, name, or tag, and follow deployments.
     #[command(subcommand, alias = "deployment")]
     Deploy(deploy::Deploy),
+    /// Manage services: one-click services and Docker Compose services.
+    #[command(subcommand, aliases = ["services", "svc"])]
+    Service(service::Command),
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
@@ -306,6 +310,7 @@ fn main() -> ExitCode {
         Command::App(command) => app::run(command, ui, json),
         Command::Deploy(command) => deploy::run(command, ui, json),
         Command::Server(command) => server::run(command, ui, json),
+        Command::Service(command) => service::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),
         Command::Project(ProjectCommand::List(api)) => {
             client(&api).and_then(|(client, label)| project::list(client, &label, ui, json))

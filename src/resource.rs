@@ -255,7 +255,7 @@ pub fn table_only(ui: Ui, items: &[Value], columns: &[Column]) {
 
 /// Prints `items` as a table with columns from the data, for answers that
 /// the API doesn't describe: the keys with plain values in the first item,
-/// `id`, `slug`, and `name` first, at most seven.
+/// `uuid`, `id`, `slug`, and `name` first, at most seven.
 pub fn auto_table(ui: Ui, label: &str, noun: &Noun, items: &[Value]) {
     let mut keys: Vec<&String> = items
         .first()
@@ -269,10 +269,11 @@ pub fn auto_table(ui: Ui, label: &str, noun: &Noun, items: &[Value]) {
         })
         .unwrap_or_default();
     keys.sort_by_key(|k| match k.as_str() {
-        "id" => 0,
-        "slug" => 1,
-        "name" => 2,
-        _ => 3,
+        "uuid" => 0,
+        "id" => 1,
+        "slug" => 2,
+        "name" => 3,
+        _ => 4,
     });
     keys.truncate(7);
     let header: Vec<String> = keys

@@ -114,6 +114,17 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app secret-manager` (also `secret-managers`) keeps `set` with `--integration-token` and `--settings`. New: `get`, `unset` (asks first), `keys`, `reference`, and `import`.
 - `app create dockerfile` and `dockerimage` drop `--dockerfile-target-build` and the build-command flags: the API doesn't take them for these kinds.
 
+## Services
+
+- `service` (also `services`, `svc`) keeps `list`, `get`, `create`, `delete`, `start`, `stop`, `restart`, `logs`, `move`, `clone`, `run-storage-backup`, `env`, `storage`, `tag`, `task`, `application`, and `database`, with the same arguments and flags. The shared commands (`env`, `storage`, `tag`, `task`) work as described for applications.
+- `service create` fixes two v1 bugs: v1 sent `--environment-uuid` and `--docker-compose` under names the API ignores. v2 sends them as `environment_uuid` and `docker_compose_raw` (base64), so they now take effect. The type is optional with `--docker-compose`, and `--docker-compose -` reads the file from stdin. New: `--url SERVICE=URLS` and `--connect-to-docker-network`.
+- **Breaking:** `service create --list-types` is gone. v1 had a fixed list that went out of date; the types are at https://coolify.io/docs/services/all, and the API names a wrong type.
+- `service delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks` (set them to false with `=false`), and adds `--delete-backups`.
+- `service logs` keeps `--sub-service-name`, `-n`, and `--show-timestamps`, and adds `--follow`.
+- `service application` and `service database` (also `app`, `db`) keep `list`, `get`, `update`, `logs`, `start`, `restart`, and `stop`. `application update` adds `--force-https-enabled`, `--redirect`, and `--max-restart-count`.
+- New: `service update`, `service migrate`, `service stop --no-docker-cleanup`, `service restart --latest`, and `service secret-manager`.
+- `service traffic` is not available yet; see [Coolify versions](#coolify-versions).
+
 ## Deploy
 
 - `deploy uuid`, `name`, `batch`, `list`, `get`, and `cancel` keep their arguments and `--force`, `--pull-request-id`, and `--docker-tag`. They print the new deployment UUIDs, one per line.
@@ -144,12 +155,12 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (for example `server metrics`, `deploy FOLDER`, and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
+v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (for example `server metrics`, `service traffic`, `deploy FOLDER`, and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
 
 ## Not available yet
 
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `database`, `service`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
+- `database`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

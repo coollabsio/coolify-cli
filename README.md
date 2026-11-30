@@ -108,6 +108,17 @@ coolify app env list UUID --all
 
 `app update` has flags for the common fields and settings. `--set key=value` and `--json` change any other field that the API accepts.
 
+## Services
+
+```sh
+coolify service create ghost --server-uuid S --project-uuid P --environment-name production
+coolify service create --docker-compose - --server-uuid S --project-uuid P --environment-name production < compose.yaml
+coolify service logs UUID --sub-service-name ghost --follow
+coolify service application update UUID APP_UUID --url https://blog.example.com
+```
+
+Services have the same `env`, `storage`, `tag`, `task`, and `secret-manager` commands as applications.
+
 ## Deploy
 
 ```sh
