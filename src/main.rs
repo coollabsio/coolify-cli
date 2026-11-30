@@ -28,6 +28,7 @@ mod error;
 mod prefs;
 mod project;
 mod resource;
+mod secrets;
 mod server;
 mod storage;
 mod styles;

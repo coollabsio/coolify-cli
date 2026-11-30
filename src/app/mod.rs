@@ -143,6 +143,10 @@ Examples:
     /// The deployments of an application, and their build logs.
     #[command(subcommand, alias = "deployment")]
     Deployments(crate::deploy::AppDeployments),
+    /// The external secret manager (Doppler, Infisical, Vault) of an
+    /// application.
+    #[command(subcommand, alias = "secret-managers")]
+    SecretManager(crate::secrets::SecretManager),
     /// Go back to an earlier image.
     #[command(subcommand)]
     Rollback(Rollback),
@@ -407,6 +411,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
         }
         Command::Previews(command) => previews::run(command, ui, json),
         Command::Deployments(command) => crate::deploy::run_app(command, ui, json),
+        Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui, json),
         Command::Rollback(command) => rollback(command, ui, json),
         Command::Destinations(command) => destinations(command, ui, json),
     }
