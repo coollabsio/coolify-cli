@@ -1,0 +1,69 @@
+# Coolify CLI
+
+> The command-line interface of Coolify, a self-hostable platform for
+> applications, databases, and services. This is v2, written in Rust.
+> Source: https://github.com/ShadowArcanist/coolify-cli-v2
+
+## Rules for agents
+
+- Use `--format json` to read output. Data goes to stdout; errors go to
+  stderr as `{"error":{"kind":"…","message":"…","hint":"…"}}`.
+  Argument errors (exit 2) are plain text.
+- Exit codes: 0 success, 1 API error, 2 usage, 3 config, 4 token rejected,
+  5 not found, 6 network, 130 stopped.
+- Resources are named by UUID. Teams and Git apps also take numeric IDs.
+- Without a terminal, nothing asks: a missing value is a usage error, and
+  anything that can't be undone needs `--yes`.
+- Pass secrets on stdin (`--token -`, `--value -`, `--password-stdin`),
+  not as arguments. Secrets in output show as `********` unless `-s`.
+- `coolify api PATH` sends any request to the API (like `gh api`), for
+  endpoints that have no command.
+
+## Install
+
+- Linux and macOS: `curl -fsSL https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.sh | sh`
+- Windows: `irm https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.ps1 | iex`
+
+## Connect
+
+- `coolify context add --url URL --token - --name NAME` (token on stdin),
+  or set `COOLIFY_URL` and `COOLIFY_TOKEN`.
+- `coolify context verify` checks the address and the token.
+- Commands that talk to Coolify take `--context NAME` to use another saved
+  context, and `--insecure` to allow a plain http:// `COOLIFY_URL`.
+- Tokens are made in Coolify at `/security/api-tokens`.
+
+## Commands
+
+- `coolify context`: Manage local Coolify contexts
+- `coolify project`: Manage projects and their environments
+- `coolify app`: Manage applications
+- `coolify deploy`: Deploy resources by UUID, name, or tag, and follow deployments
+- `coolify service`: Manage services: one-click services and Docker Compose services
+- `coolify database`: Manage standalone databases
+- `coolify resource`: List every resource: applications, services, and databases
+- `coolify teams`: Show teams and their members
+- `coolify private-key`: Manage the private keys that Coolify connects to servers and Git with
+- `coolify cloud-token`: Manage the API tokens of cloud providers, such as Hetzner and Vultr
+- `coolify integration-token`: Manage integration tokens: Cloudflare for DNS, and Doppler, Infisical, or Vault for secrets
+- `coolify s3`: Manage S3 and other backup storages (SFTP, FTPS)
+- `coolify cloud-init`: Manage cloud-init scripts for new cloud servers
+- `coolify github`: Manage the GitHub Apps that read private repositories
+- `coolify gitlab`: Manage the GitLab apps that read private repositories
+- `coolify gitea`: List the Gitea apps that read private repositories
+- `coolify tag`: Manage the team's tags
+- `coolify shared-env`: Manage shared variables of the team, a project, an environment, or a server
+- `coolify notification`: Manage notification channels: email, Discord, Slack, Telegram, Pushover, and webhooks
+- `coolify settings`: Manage instance settings
+- `coolify audit`: Show the team's audit log
+- `coolify mcp`: Turn the MCP server of the instance on or off
+- `coolify vulnerabilities`: Show vulnerabilities that image scanning found
+- `coolify dns`: Manage DNS records at Cloudflare for the domains of resources
+- `coolify server`: Manage the servers that Coolify deploys to
+- `coolify destination`: Manage destinations: the Docker networks that resources deploy into
+- `coolify api`: Send a request to any Coolify API endpoint and print the answer
+- `coolify style`: Choose how the CLI looks at a terminal. Without a name, pick one from a list with a preview
+- `coolify version`: Print the CLI version
+- `coolify completion`: Print a shell completion script
+
+Every command and flag: llms-full.txt.

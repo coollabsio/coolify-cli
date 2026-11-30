@@ -237,6 +237,10 @@ To use saved contexts, mount the config folder at `/home/coolify/.config/coolify
 
 [`openapi/coolify.json`](openapi/coolify.json) is a copy of [`openapi.json` from Coolify commit `7b3511c73`](https://github.com/coollabsio/coolify/blob/7b3511c73ff9f62863675c1f0ffd0c0f9a388e23/openapi.json). Tests check the CLI's API models against it. To update it, copy the file from a newer Coolify commit, change the commit link here, and run `cargo test --locked`.
 
+## Docs for people and agents
+
+[`llms.txt`](llms.txt) has the rules for AI agents and a list of the commands; [`llms-full.txt`](llms-full.txt) has every command with its flags. `coolify docs llms` writes them, and a test fails when they don't match the commands; after a change to the commands, run `UPDATE_SNAPSHOTS=1 cargo test docs` and commit the new files. `coolify docs man` and `coolify docs markdown` write man pages and Markdown pages.
+
 ## Exit codes and errors
 
 A failed command says what went wrong in plain words on stderr, for example `That token didn't work.`, followed by a `hint:` line when there is a clear next step. `--verbose` adds the raw cause (`cause: …`), such as the TLS or DNS error. With `--format json`, it prints one JSON line instead: `{"error":{"kind":"auth","message":"...","hint":"..."}}`. The `hint` field is present only when there is a hint, and `cause` only with `--verbose`. Argument errors are always plain text.

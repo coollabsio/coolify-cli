@@ -24,6 +24,7 @@ mod context;
 mod database;
 mod deploy;
 mod destination;
+mod docs;
 mod envs;
 mod error;
 mod git_apps;
@@ -193,6 +194,9 @@ Examples:
         #[arg(long)]
         list: bool,
     },
+    /// Write man pages, Markdown pages, or llms.txt for AI agents.
+    #[command(subcommand, hide = true)]
+    Docs(docs::Docs),
     /// Print the CLI version.
     Version,
     /// Print a shell completion script.
@@ -363,6 +367,11 @@ fn main() -> ExitCode {
             clap_complete::generate(shell, &mut Cli::command(), "coolify", &mut script);
             out!("{}", String::from_utf8_lossy(&script));
             Ok(())
+        }
+        Command::Docs(command) => {
+            let mut root = Cli::command();
+            root.build();
+            docs::run(command, &root)
         }
         Command::Context(command) => context(command, ui, json),
         Command::Style { name, list } => {

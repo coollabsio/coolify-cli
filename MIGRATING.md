@@ -200,6 +200,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `coolify api PATH` sends a request to any endpoint of the API, like `gh api`. It works for everything that doesn't have its own command yet.
 - `coolify style` chooses the look at a terminal.
 - `coolify completion SHELL` prints a completion script for bash, zsh, fish, elvish, or PowerShell.
+- `coolify docs` (hidden, as in v1) writes man pages (`docs man`), Markdown pages (`docs markdown`), or `llms.txt` and `llms-full.txt` (`docs llms`). The output paths and their defaults are the same as in v1. The file names are the same as in v1 (`coolify-app-create.1`, `coolify_app_create.md`), but v2 makes the pages with its own generator, so their layout is different. `llms-full.txt` lists every command with its usage and flags, without the global and connection flags that the head of `llms.txt` describes once. The repository has current copies of both llms files.
 
 ## Coolify versions
 
@@ -210,6 +211,6 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics`, `service traffic`, `deploy FOLDER`, and `config` (coolify.json): their API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
-- `update` (self-update), `docs`, and `init`
+- `update` (self-update) and `init`
 
 `firewall` was an unregistered test command for Coolify v5 in v1, so v2 has no counterpart.
