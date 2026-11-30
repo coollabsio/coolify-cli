@@ -10,13 +10,16 @@
 //!                               ╰─────────────────────╯
 //! ```
 
-use super::{FIX, Question, Style, View, cause_line, link};
+use super::{FIX, Look, Question, Style, View, aligned, cause_line, link, rows};
 use crate::ui::{
     Face, Ui, mascot,
     theme::{self, Tone, paint, strong},
 };
+use std::time::Duration;
 
 const S: Style = Style::Chat;
+
+pub(super) struct Chat;
 /// Answers are right-aligned to this width, so they never touch the edge
 /// of an 80-column terminal.
 pub(super) const CANVAS: usize = 64;
@@ -82,120 +85,145 @@ fn question_line(ui: Ui, question: &Question, tone: Tone) -> String {
     format!("{}{}", paint(question.text, tone), link(S, ui, question))
 }
 
-pub(super) fn step(ui: Ui, question: &Question, view: &View) -> Vec<String> {
-    let ask = |tone: Tone, text: Tone| {
-        face_says(ui, Face::Idle, &[question_line(ui, question, text)], tone)
-    };
-    match view {
-        View::Editing(body) => {
-            let mut lines = ask(Tone::Purple, Tone::Bright);
-            lines.extend(you(ui, &[(*body).to_owned()], Tone::Purple));
-            lines
-        }
-        View::Checking {
-            answer,
-            frame,
-            message,
-        } => {
-            let mut lines = ask(Tone::Dim, Tone::Dim);
-            lines.extend(you(ui, &[paint(answer, Tone::Bright)], Tone::Dim));
-            let face = mascot::CHECKING[frame % mascot::CHECKING.len()];
-            lines.extend(face_says(
-                ui,
-                face,
-                &[paint(message, Tone::Dim)],
-                Tone::Purple,
-            ));
-            lines
-        }
-        View::Problem {
-            input,
-            message,
-            cause,
-        } => {
-            let mut lines = ask(Tone::Dim, Tone::Dim);
-            lines.extend(you(ui, &[(*input).to_owned()], Tone::Rose));
-            lines.extend(face_says(
-                ui,
-                Face::Problem,
-                &[paint(message, Tone::Bright), paint(FIX, Tone::Dim)],
-                Tone::Rose,
-            ));
-            lines.extend(cause_line(S, ui, *cause));
-            lines
-        }
-        View::Done { answer, reaction } => {
-            let mut lines = ask(Tone::Dim, Tone::Dim);
-            lines.extend(you(ui, &[paint(answer, Tone::Dim)], Tone::Dim));
-            if let Some((face, message)) = reaction {
+impl Look for Chat {
+    fn column(&self) -> usize {
+        mascot::COLUMN
+    }
+
+    fn frame_time(&self) -> Duration {
+        mascot::CHECK_FRAME
+    }
+
+    fn spinner(&self, ui: Ui, frame: usize) -> &'static str {
+        mascot::CHECKING[frame % mascot::CHECKING.len()].text(ui.unicode())
+    }
+
+    fn gap(&self, _ui: Ui) -> Option<String> {
+        Some(String::new())
+    }
+
+    fn say(&self, ui: Ui, face: Face, text: &str) -> String {
+        format!("{}{}", face.render(ui.unicode()), paint(text, Tone::Bright))
+    }
+
+    fn step(&self, ui: Ui, question: &Question, view: &View) -> Vec<String> {
+        let ask = |tone: Tone, text: Tone| {
+            face_says(ui, Face::Idle, &[question_line(ui, question, text)], tone)
+        };
+        match view {
+            View::Editing(body) => {
+                let mut lines = ask(Tone::Purple, Tone::Bright);
+                lines.extend(you(ui, &[(*body).to_owned()], Tone::Purple));
+                lines
+            }
+            View::Checking {
+                answer,
+                frame,
+                message,
+            } => {
+                let mut lines = ask(Tone::Dim, Tone::Dim);
+                lines.extend(you(ui, &[paint(answer, Tone::Bright)], Tone::Dim));
+                let face = mascot::CHECKING[frame % mascot::CHECKING.len()];
                 lines.extend(face_says(
                     ui,
-                    *face,
-                    &[paint(message, Tone::Bright)],
+                    face,
+                    &[paint(message, Tone::Dim)],
                     Tone::Purple,
                 ));
+                lines
             }
-            lines
+            View::Problem {
+                input,
+                message,
+                cause,
+            } => {
+                let mut lines = ask(Tone::Dim, Tone::Dim);
+                lines.extend(you(ui, &[(*input).to_owned()], Tone::Rose));
+                lines.extend(face_says(
+                    ui,
+                    Face::Problem,
+                    &[paint(message, Tone::Bright), paint(FIX, Tone::Dim)],
+                    Tone::Rose,
+                ));
+                lines.extend(cause_line(S, ui, *cause));
+                lines
+            }
+            View::Done { answer, reaction } => {
+                let mut lines = ask(Tone::Dim, Tone::Dim);
+                lines.extend(you(ui, &[paint(answer, Tone::Dim)], Tone::Dim));
+                if let Some((face, message)) = reaction {
+                    lines.extend(face_says(
+                        ui,
+                        *face,
+                        &[paint(message, Tone::Bright)],
+                        Tone::Purple,
+                    ));
+                }
+                lines
+            }
         }
     }
-}
 
-pub(super) fn select(ui: Ui, question: &Question, rows: &[String]) -> Vec<String> {
-    let mut lines = face_says(
-        ui,
-        Face::Idle,
-        &[question_line(ui, question, Tone::Bright)],
-        Tone::Purple,
-    );
-    lines.extend(you(ui, rows, Tone::Purple));
-    lines
-}
+    fn select(
+        &self,
+        ui: Ui,
+        question: &Question,
+        items: &[(String, String)],
+        selected: usize,
+    ) -> Vec<String> {
+        let list = rows(items, selected, "", ui.arrow(), " ");
+        let mut lines = face_says(
+            ui,
+            Face::Idle,
+            &[question_line(ui, question, Tone::Bright)],
+            Tone::Purple,
+        );
+        lines.extend(you(ui, &list, Tone::Purple));
+        lines
+    }
 
-pub(super) fn banner(ui: Ui, face: &str, tone: Tone, message: &str) -> Vec<String> {
-    says(
-        ui,
-        face,
-        tone,
-        &[paint(message, Tone::Bright)],
-        Tone::Purple,
-    )
-}
-
-pub(super) fn closing(ui: Ui, message: &str) -> Vec<String> {
-    let cool = mascot::success_frames(ui.unicode())[2];
-    says(
-        ui,
-        cool,
-        Tone::Purple,
-        &[strong(message, Tone::Bright)],
-        Tone::Purple,
-    )
-}
-
-pub(super) fn checklist(ui: Ui, title: &str, items: &[String]) -> Vec<String> {
-    let mut lines = vec![strong(title, Tone::Bright)];
-    lines.extend(items.iter().map(|item| {
-        format!(
-            "{} {}",
-            paint(S.g(ui, "✓", "v"), Tone::Green),
-            paint(item, Tone::Dim)
+    fn banner(&self, ui: Ui, face: &str, tone: Tone, message: &str) -> Vec<String> {
+        says(
+            ui,
+            face,
+            tone,
+            &[paint(message, Tone::Bright)],
+            Tone::Purple,
         )
-    }));
-    let mut out = face_says(ui, Face::Happy, &lines, Tone::Purple);
-    out.push(String::new());
-    out
-}
+    }
 
-pub(super) fn next(
-    ui: Ui,
-    command: impl Fn(&(&str, &str)) -> String,
-    commands: &[(&str, &str)],
-) -> Vec<String> {
-    let lines: Vec<String> = commands
-        .iter()
-        .map(|c| format!("{} {}", paint("Next:", Tone::Dim), command(c)))
-        .collect();
-    let mut out = face_says(ui, Face::Idle, &lines, Tone::Dim);
-    out.push(String::new());
-    out
+    fn closing(&self, ui: Ui, message: &str) -> Vec<String> {
+        let cool = mascot::success_frames(ui.unicode())[2];
+        says(
+            ui,
+            cool,
+            Tone::Purple,
+            &[strong(message, Tone::Bright)],
+            Tone::Purple,
+        )
+    }
+
+    fn checklist(&self, ui: Ui, title: &str, items: &[String]) -> Vec<String> {
+        let mut lines = vec![strong(title, Tone::Bright)];
+        lines.extend(items.iter().map(|item| {
+            format!(
+                "{} {}",
+                paint(S.g(ui, "✓", "v"), Tone::Green),
+                paint(item, Tone::Dim)
+            )
+        }));
+        let mut out = face_says(ui, Face::Happy, &lines, Tone::Purple);
+        out.push(String::new());
+        out
+    }
+
+    fn next(&self, ui: Ui, commands: &[(&str, &str)]) -> Vec<String> {
+        let lines: Vec<String> = aligned(commands)
+            .into_iter()
+            .map(|command| format!("{} {command}", paint("Next:", Tone::Dim)))
+            .collect();
+        let mut out = face_says(ui, Face::Idle, &lines, Tone::Dim);
+        out.push(String::new());
+        out
+    }
 }
