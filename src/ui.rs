@@ -1,12 +1,15 @@
 //! Terminal output.
 //!
-//! Rich output (colors, aligned tables, spinners, prompts) is only for a
-//! person at a terminal. Pipes, files, CI, `TERM=dumb`, and `--format json`
+//! Rich output (the Coolify look from `theme`, spinners, prompts) is only for
+//! a person at a terminal. Pipes, files, CI, `TERM=dumb`, and `--format json`
 //! get plain output that stays stable for scripts and agents. Decoration goes
 //! to stderr; stdout carries only data. `console` turns colors off for
 //! `NO_COLOR` and `CLICOLOR=0`.
 
-use crate::error::{Error, Kind, Result};
+use crate::{
+    error::{Error, Kind, Result},
+    theme::{self, Badge, CHECK, INDENT},
+};
 use console::{Alignment, measure_text_width, pad_str, style};
 use std::{env, io::IsTerminal};
 
@@ -22,7 +25,7 @@ pub struct Ui {
 enum ErrorStyle {
     /// One JSON line, for `--format json`.
     Json,
-    /// A mark, colors, and an arrow before the hint: stderr is a terminal.
+    /// An error badge, colors, and the hint under it: stderr is a terminal.
     Styled,
     /// `error:` and `hint:` lines.
     Plain,
@@ -33,7 +36,7 @@ impl Ui {
         let off = |name| env::var(name).is_ok_and(|v| !v.is_empty() && v != "0" && v != "false");
         let plain_env = off("CI") || env::var("TERM").is_ok_and(|t| t == "dumb");
         let stderr = std::io::stderr().is_terminal();
-        Self {
+        let ui = Self {
             rich: !json && !plain_env && stderr && std::io::stdout().is_terminal(),
             interactive: !plain_env && stderr && std::io::stdin().is_terminal(),
             errors: if json {
@@ -43,7 +46,11 @@ impl Ui {
             } else {
                 ErrorStyle::Plain
             },
+        };
+        if ui.rich || ui.interactive {
+            cliclack::set_theme(theme::CoolifyTheme);
         }
+        ui
     }
 
     /// A person can answer prompts: stdin and stderr are terminals.
@@ -55,22 +62,17 @@ impl Ui {
         self.rich
     }
 
+    /// The ` coolify ` badge line that starts a rich command.
+    pub fn header(self, subtitle: &str) {
+        if self.rich || self.interactive {
+            eprintln!("{}", theme::header(subtitle));
+        }
+    }
+
     /// Prints rows on stdout: aligned columns when rich, else the stable
     /// tab-separated format with a header line.
     pub fn table(self, header: &[&str], rows: &[Vec<String>]) {
         print!("{}", render_table(header, rows, self.rich));
-    }
-
-    /// Names the instance that a command talks to. Rich only.
-    pub fn instance(self, name: &str, url: &str) {
-        if self.rich {
-            eprintln!(
-                "{} {} {}",
-                style("●").for_stderr().cyan(),
-                style(name).for_stderr().bold(),
-                style(url).for_stderr().dim()
-            );
-        }
     }
 
     /// Shows a spinner on stderr while `work` runs. Rich only.
@@ -89,7 +91,28 @@ impl Ui {
     /// the changed data on stdout instead.
     pub fn success(self, message: &str) {
         if self.rich {
-            eprintln!("{} {message}", style("✓").for_stderr().green().bold());
+            eprintln!(
+                "{INDENT}{} {message}\n",
+                style(CHECK).for_stderr().green().bold()
+            );
+        }
+    }
+
+    /// A rounded card with key and value rows on stderr. Rich only.
+    pub fn card(self, title: &str, rows: &[(&str, String)]) {
+        if self.rich {
+            eprint!("{}", theme::card(title, rows));
+        }
+    }
+
+    /// Suggests the next command on stderr. Rich only.
+    pub fn next(self, command: &str) {
+        if self.rich {
+            eprintln!(
+                "\n{} {}\n",
+                theme::label("next", Badge::Done),
+                theme::accent().apply_to(command)
+            );
         }
     }
 
@@ -97,14 +120,18 @@ impl Ui {
     pub fn error(self, error: &Error) {
         match self.errors {
             ErrorStyle::Json => eprintln!("{}", error.to_json()),
-            ErrorStyle::Styled if error.kind() == Kind::Cancelled => {
-                eprintln!("{}", style("Cancelled.").for_stderr().dim());
-            }
+            // The prompt already shows "Cancelled." in its footer.
+            ErrorStyle::Styled if error.kind() == Kind::Cancelled => {}
             ErrorStyle::Styled => {
-                eprintln!("{} {error}", style("✗").for_stderr().red().bold());
+                eprintln!(
+                    "\n{} {}",
+                    theme::label("error", Badge::Error),
+                    style(error).for_stderr().bold()
+                );
                 if let Some(hint) = error.next_step() {
-                    eprintln!("  {} {hint}", style("→").for_stderr().dim());
+                    eprintln!("{INDENT}{}", theme::dim().apply_to(hint));
                 }
+                eprintln!();
             }
             ErrorStyle::Plain => {
                 eprintln!("error: {error}");
@@ -122,6 +149,11 @@ pub fn answer<T>(result: std::io::Result<T>) -> Result<T> {
         std::io::ErrorKind::Interrupted => Error::new(Kind::Cancelled, "cancelled"),
         _ => Error::config(format!("cannot read the answer: {e}")),
     })
+}
+
+/// Writes a prompt as `label\tQuestion` for the label column of the theme.
+pub fn ask(label: &str, question: &str) -> String {
+    format!("{label}\t{question}")
 }
 
 fn render_table(header: &[&str], rows: &[Vec<String>], rich: bool) -> String {
@@ -157,15 +189,12 @@ fn render_table(header: &[&str], rows: &[Vec<String>], rich: bool) -> String {
                 }
             })
             .collect::<Vec<_>>()
-            .join("  ");
+            .join("   ");
         text.truncate(text.trim_end().len());
-        text + "\n"
+        format!("  {text}\n")
     };
     out.push_str(&line(
-        header
-            .iter()
-            .map(|h| style(h).dim().bold().to_string())
-            .collect(),
+        header.iter().map(|h| style(h).dim().to_string()).collect(),
     ));
     for row in rows {
         out.push_str(&line(row.clone()));
@@ -197,9 +226,9 @@ mod tests {
         console::set_colors_enabled(false);
         assert_eq!(
             render_table(&["NAME", "URL", "DEFAULT"], &rows(), true),
-            "NAME    URL                DEFAULT\n\
-             a       https://a.example  true\n\
-             longer  https://b          false\n"
+            "  NAME     URL                 DEFAULT\n\
+             \x20 a        https://a.example   true\n\
+             \x20 longer   https://b           false\n"
         );
     }
 }

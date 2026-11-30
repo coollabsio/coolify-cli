@@ -71,7 +71,7 @@ The project list follows `GET /api/v1/projects` in the pinned API schema. See [A
 
 ## Output
 
-At a terminal, commands show aligned tables with colors, a spinner during API calls, the instance they use, and errors with a next step. When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, the output is plain and stable: tab-separated rows with a header line. `--format json` always prints JSON. Spinners and status lines go to stderr, so stdout has only data. Set `NO_COLOR=1` to turn off colors.
+At a terminal, commands use the Coolify look: a purple `coolify` header, a label column for prompts and status lines, aligned tables, a summary card, and errors with a red `error` badge and the next step. The exact Coolify purple needs a true-color terminal (`COLORTERM=truecolor`); other terminals get the nearest 256-color purple. When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, the output is plain and stable: tab-separated rows with a header line. `--format json` always prints JSON. Spinners and status lines go to stderr, so stdout has only data. Set `NO_COLOR=1` to turn off colors.
 
 ## Docker
 

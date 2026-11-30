@@ -6,7 +6,6 @@ use crate::{
     error::{Error, Result},
     ui::{self, Ui},
 };
-use console::style;
 use std::{env, io::Read, path::Path};
 
 /// The longest token that `--token-stdin` accepts.
@@ -23,19 +22,41 @@ pub struct AddArgs {
 pub fn list(ui: Ui, json: bool) -> Result<()> {
     let cfg = Config::load(&config::path()?)?;
     let rows: Vec<_> = cfg.instances().iter().map(Into::into).collect();
+    if ui.rich() {
+        ui.header(&format!("{} saved contexts", rows.len()));
+    }
     config::print(ui, &rows, json);
+    if ui.rich() {
+        eprintln!();
+    }
     Ok(())
 }
 
 pub fn get(ui: Ui, json: bool, name: &str) -> Result<()> {
     let cfg = Config::load(&config::path()?)?;
-    config::print(ui, &[cfg.select(Some(name))?.into()], json);
+    let row = cfg.select(Some(name))?;
+    if ui.rich() {
+        ui.header(&format!("Context {name}"));
+        ui.card(
+            &row.name,
+            &[
+                ("URL", row.fqdn.clone()),
+                ("Default", if row.default { "yes" } else { "no" }.into()),
+            ],
+        );
+        eprintln!();
+        return Ok(());
+    }
+    config::print(ui, &[row.into()], json);
     Ok(())
 }
 
 /// Makes a context the default. Without a name, asks which one.
 pub fn switch(ui: Ui, json: bool, name: Option<String>) -> Result<()> {
     let path = config::path()?;
+    if ui.rich() || name.is_none() {
+        ui.header("Set the default context");
+    }
     let name = if let Some(name) = name {
         name
     } else {
@@ -57,7 +78,7 @@ fn pick(path: &Path) -> Result<String> {
             Error::config("there are no saved contexts").hint("Add one with: coolify context add")
         );
     }
-    let mut select = cliclack::select("Default context");
+    let mut select = cliclack::select(ui::ask("use", "Which context should be the default?"));
     for row in cfg.instances() {
         select = select.item(row.name.clone(), &row.name, &row.fqdn);
     }
@@ -83,10 +104,8 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
         .filter(|t| !t.trim().is_empty());
     let token_given = args.token_stdin || env_token.is_some();
     let guided = ui.interactive() && (args.name.is_none() || args.url.is_none() || !token_given);
-    if guided {
-        ui::answer(cliclack::intro(
-            style(" Add a Coolify context ").black().on_cyan(),
-        ))?;
+    if guided || ui.rich() {
+        ui.header(&format!("v{} · Add a context", env!("CARGO_PKG_VERSION")));
     }
 
     let name = match args.name {
@@ -106,34 +125,44 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
         || (guided
             && has_default
             && ui::answer(
-                cliclack::confirm("Make it the default context?")
+                cliclack::confirm(ui::ask("default", "Make it the default context?"))
                     .initial_value(false)
                     .interact(),
             )?);
     let version = if args.no_verify {
         None
     } else {
-        Some(verify(ui, guided, &url, &token)?)
+        Some(verify(ui.rich() || guided, &url, &token)?)
     };
 
     let cfg = Config::add(&path, Instance::new(name.clone(), url, token), make_default)?;
     let row = cfg.select(Some(&name))?;
-    let mut done = format!("Added context {name}");
-    if row.default {
-        done.push_str(" (default)");
+    if !ui.rich() {
+        config::print(ui, &[row.into()], json);
+        return Ok(());
     }
-    match (version, guided) {
-        (_, true) => ui::answer(cliclack::outro(done))?,
-        (Some(version), false) if ui.rich() => ui.success(&format!("{done}, Coolify {version}")),
-        (None, false) if ui.rich() => ui.success(&done),
-        _ => config::print(ui, &[row.into()], json),
-    }
+    eprintln!();
+    let mut rows = vec![("URL", row.fqdn.clone())];
+    rows.push((
+        "Coolify",
+        version.unwrap_or_else(|| "not checked (--no-verify)".into()),
+    ));
+    rows.push(("Default", if row.default { "yes" } else { "no" }.into()));
+    ui.card(&format!("Saved {name}"), &rows);
+    ui.next(
+        if row.default {
+            "coolify project list".into()
+        } else {
+            format!("coolify project list --context {name}")
+        }
+        .as_str(),
+    );
     Ok(())
 }
 
 fn ask_name(taken: Vec<String>) -> Result<String> {
     ui::answer(
-        cliclack::input("Name")
+        cliclack::input(ui::ask("name", "What should we call this instance?"))
             .placeholder("production")
             .validate(move |name: &String| {
                 let name = name.trim();
@@ -151,7 +180,7 @@ fn ask_name(taken: Vec<String>) -> Result<String> {
 
 fn ask_url() -> Result<String> {
     ui::answer(
-        cliclack::input("Coolify URL")
+        cliclack::input(ui::ask("url", "Where does Coolify run?"))
             .placeholder("https://coolify.example.com")
             .validate(|url: &String| {
                 let url = url.trim().trim_end_matches('/');
@@ -183,16 +212,19 @@ fn read_token(stdin: bool, env_token: Option<String>, guided: bool) -> Result<St
         token
     } else {
         ui::answer(
-            cliclack::password("API token")
-                .mask('•')
-                .validate(|token: &String| {
-                    if token.trim().is_empty() {
-                        Err("Paste a token from Keys & Tokens in Coolify.")
-                    } else {
-                        Ok(())
-                    }
-                })
-                .interact(),
+            cliclack::password(ui::ask(
+                "token",
+                "Paste an API token from Keys & Tokens in Coolify",
+            ))
+            .mask('•')
+            .validate(|token: &String| {
+                if token.trim().is_empty() {
+                    Err("Paste a token from Keys & Tokens in Coolify.")
+                } else {
+                    Ok(())
+                }
+            })
+            .interact(),
         )?
     };
     let token = token.trim().to_owned();
@@ -205,10 +237,11 @@ fn read_token(stdin: bool, env_token: Option<String>, guided: bool) -> Result<St
 }
 
 /// Checks the token with `GET /version` and returns the Coolify version.
-fn verify(ui: Ui, guided: bool, url: &str, token: &str) -> Result<String> {
+/// At a terminal, a spinner turns into a check line.
+fn verify(styled: bool, url: &str, token: &str) -> Result<String> {
     let client = api::Client::new(url, Some(token))?;
-    if !guided {
-        return ui.spin("Checking the token", || client.version());
+    if !styled {
+        return client.version();
     }
     let spinner = cliclack::spinner();
     spinner.start("Checking the token");
@@ -218,7 +251,8 @@ fn verify(ui: Ui, guided: bool, url: &str, token: &str) -> Result<String> {
             Ok(version)
         }
         Err(error) => {
-            spinner.error(error.message());
+            // The error badge below shows the message.
+            spinner.clear();
             Err(error)
         }
     }

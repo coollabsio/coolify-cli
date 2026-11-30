@@ -25,7 +25,7 @@ pub fn list(client: &Client, ui: Ui, json: bool) -> Result<()> {
         return Ok(());
     }
     if ui.rich() && projects.is_empty() {
-        eprintln!("{}", style("No projects yet.").for_stderr().dim());
+        eprintln!("  {}\n", style("No projects yet.").for_stderr().dim());
         return Ok(());
     }
     let rows: Vec<_> = projects
@@ -50,6 +50,13 @@ pub fn list(client: &Client, ui: Ui, json: bool) -> Result<()> {
         &["UUID", "NAME", "DESCRIPTION"]
     };
     ui.table(header, &rows);
+    if ui.rich() {
+        let count = match rows.len() {
+            1 => "1 project".to_owned(),
+            n => format!("{n} projects"),
+        };
+        eprintln!("\n  {}\n", crate::theme::dim().apply_to(count));
+    }
     Ok(())
 }
 

@@ -3,6 +3,7 @@ mod config;
 mod context;
 mod error;
 mod project;
+mod theme;
 mod ui;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
@@ -115,6 +116,14 @@ fn main() -> ExitCode {
             println!(r#"{{"version":"{VERSION}"}}"#);
             Ok(())
         }
+        Command::Version if ui.rich() => {
+            ui.header(&format!(
+                "v{VERSION} · {}/{}",
+                std::env::consts::OS,
+                std::env::consts::ARCH
+            ));
+            Ok(())
+        }
         Command::Version => {
             println!("{VERSION}");
             Ok(())
@@ -144,7 +153,7 @@ fn client(args: &ApiArgs, ui: ui::Ui) -> error::Result<api::Client> {
             (Some(url), Some(token)) => {
                 config::check_url(&url)?;
                 let client = api::Client::new(&url, Some(&token))?;
-                ui.instance("COOLIFY_URL", &url);
+                ui.header(&format!("COOLIFY_URL · {url}"));
                 return Ok(client);
             }
             (None, None) => {}
@@ -158,7 +167,7 @@ fn client(args: &ApiArgs, ui: ui::Ui) -> error::Result<api::Client> {
     let cfg = config::Config::load(&config::path()?)?;
     let row = cfg.select(args.context.as_deref())?;
     let client = api::Client::new(&row.fqdn, row.token.as_deref())?;
-    ui.instance(&row.name, &row.fqdn);
+    ui.header(&format!("{} · {}", row.name, row.fqdn));
     Ok(client)
 }
 
