@@ -1,0 +1,417 @@
+//! `coolify update`: replaces the running binary with a release from GitHub,
+//! after it checks the archive against the release's `checksums.txt`.
+
+use crate::{
+    error::{Error, Kind, Result},
+    resource,
+    ui::Ui,
+};
+use clap::Args;
+use serde_json::{Value, json};
+use std::{
+    cmp::Ordering,
+    fmt::Write as _,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::Duration,
+};
+use ureq::Agent;
+
+const REPO: &str = "ShadowArcanist/coolify-cli-v2";
+const CURRENT: &str = env!("CARGO_PKG_VERSION");
+/// Release archives are a few MB; this bounds a broken or hostile answer.
+const ARCHIVE_LIMIT: u64 = 100 * 1024 * 1024;
+const TEXT_LIMIT: u64 = 1024 * 1024;
+
+#[derive(Args)]
+pub struct Update {
+    /// The version to install, for example 0.2.0. It can be older than the
+    /// running one. Default: the latest stable release, or the newest
+    /// pre-release if there is no stable release yet.
+    #[arg(value_name = "VERSION")]
+    target: Option<String>,
+    /// Only say if a newer release is available. Change nothing.
+    #[arg(long, conflicts_with = "target")]
+    check: bool,
+}
+
+pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
+    // COOLIFY_DOWNLOAD_URL is a mirror with the release files, as for the
+    // install scripts.
+    let mirror = std::env::var("COOLIFY_DOWNLOAD_URL")
+        .ok()
+        .filter(|url| !url.is_empty());
+    let agent = agent(mirror.as_deref());
+    let pinned = args.target.is_some();
+    let target = match args.target {
+        Some(target) => {
+            let target = target.trim_start_matches('v').to_owned();
+            if parse(&target).is_none() {
+                return Err(Error::config(format!("{target} is not a version."))
+                    .hint("Use a version such as 0.2.0 or 0.2.0-beta.1."));
+            }
+            target
+        }
+        None if mirror.is_some() => {
+            crate::missing("update", "a VERSION (COOLIFY_DOWNLOAD_URL needs one)")
+        }
+        None => {
+            let agent = agent.clone();
+            ui.check("Looking for the latest release…", move || latest(&agent))?
+        }
+    };
+    let newer = compare(&target, CURRENT) == Some(Ordering::Greater);
+    if args.check {
+        let message = if newer {
+            format!("Coolify CLI {target} is available. You have {CURRENT}. Run `coolify update`.")
+        } else {
+            format!("You have the latest version, {CURRENT}.")
+        };
+        let value = json!({ "current": CURRENT, "latest": target, "update_available": newer });
+        resource::report(ui, json, &value, &message);
+        return Ok(());
+    }
+    if target == CURRENT || (!pinned && !newer) {
+        let value = json!({ "version": CURRENT, "updated": false });
+        resource::report(ui, json, &value, &format!("You already have {CURRENT}."));
+        return Ok(());
+    }
+
+    let exe = std::env::current_exe()
+        .and_then(fs::canonicalize)
+        .map_err(|e| Error::config("Couldn't find the coolify binary.").cause(e.to_string()))?;
+    let base = mirror.map_or_else(
+        || format!("https://github.com/{REPO}/releases/download/v{target}"),
+        |url| url.trim_end_matches('/').to_owned(),
+    );
+    let archive = archive_name(&target);
+    let message = format!("Downloading Coolify CLI {target}…");
+    let (agent, url) = (agent.clone(), base.clone());
+    let name = archive.clone();
+    let (bytes, sums) = ui.check(&message, move || {
+        let bytes = download(&agent, &format!("{url}/{name}"), ARCHIVE_LIMIT)?;
+        let sums = download(&agent, &format!("{url}/checksums.txt"), TEXT_LIMIT)?;
+        Ok((bytes, sums))
+    })?;
+    verify(&archive, &bytes, &String::from_utf8_lossy(&sums))?;
+    let dir = tempfile::tempdir()
+        .map_err(|e| Error::config("Couldn't create a temporary folder.").cause(e.to_string()))?;
+    let binary = unpack(dir.path(), &archive, &bytes)?;
+    check_binary(&binary, &target)?;
+    replace(&binary, &exe)?;
+    let value = json!({ "version": target, "previous": CURRENT, "path": exe, "updated": true });
+    let message = format!("Updated Coolify CLI from {CURRENT} to {target}.");
+    resource::report(ui, json, &value, &message);
+    Ok(())
+}
+
+/// An agent without the Coolify token. Redirects are on: GitHub sends
+/// release files from another host. Only HTTPS, unless a mirror says http://.
+fn agent(mirror: Option<&str>) -> Agent {
+    let https_only = !mirror.is_some_and(|url| url.starts_with("http://"));
+    Agent::config_builder()
+        .https_only(https_only)
+        .http_status_as_error(false)
+        .timeout_global(Some(Duration::from_secs(300)))
+        .user_agent(concat!("coolify-cli/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .into()
+}
+
+fn download(agent: &Agent, url: &str, limit: u64) -> Result<Vec<u8>> {
+    let failed = || Error::network(format!("Couldn't download {url}."));
+    let mut response = agent
+        .get(url)
+        .call()
+        .map_err(|e| failed().hint("Check your connection.").cause(e.to_string()))?;
+    match response.status().as_u16() {
+        200 => response
+            .body_mut()
+            .with_config()
+            .limit(limit)
+            .read_to_vec()
+            .map_err(|e| failed().cause(e.to_string())),
+        404 => Err(
+            Error::not_found(format!("{url} doesn't exist.")).hint(format!(
+                "Check the version on https://github.com/{REPO}/releases."
+            )),
+        ),
+        status => Err(failed().cause(format!("GET {url} returned {status}"))),
+    }
+}
+
+/// The latest stable release, or the newest pre-release if there is no
+/// stable release yet (as the install scripts choose).
+fn latest(agent: &Agent) -> Result<String> {
+    let api = format!("https://api.github.com/repos/{REPO}/releases");
+    let tag = match download(agent, &format!("{api}/latest"), TEXT_LIMIT) {
+        Ok(body) => serde_json::from_slice::<Value>(&body)
+            .ok()
+            .map(|v| v["tag_name"].clone()),
+        Err(e) if e.kind() == Kind::NotFound => {
+            let body = download(agent, &format!("{api}?per_page=1"), TEXT_LIMIT)?;
+            serde_json::from_slice::<Value>(&body)
+                .ok()
+                .map(|v| v[0]["tag_name"].clone())
+        }
+        Err(e) => return Err(e),
+    };
+    let tag = tag.as_ref().and_then(Value::as_str).unwrap_or_default();
+    let version = tag.trim_start_matches('v');
+    if parse(version).is_none() {
+        return Err(Error::api("GitHub sent no release this CLI can read.")
+            .cause(format!("latest tag: {tag:?}")));
+    }
+    Ok(version.to_owned())
+}
+
+/// The release archive of this platform, as the release workflow names it.
+fn archive_name(version: &str) -> String {
+    let os = match std::env::consts::OS {
+        "macos" => "darwin",
+        os => os,
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "amd64",
+        "aarch64" => "arm64",
+        arch => arch,
+    };
+    let ext = if cfg!(windows) { "zip" } else { "tar.gz" };
+    format!("coolify_{version}_{os}_{arch}.{ext}")
+}
+
+/// Checks the archive against its line in `checksums.txt`
+/// (`HASH  NAME` or `HASH *NAME`).
+fn verify(archive: &str, bytes: &[u8], sums: &str) -> Result<()> {
+    let expected = sums.lines().find_map(|line| {
+        let (hash, name) = line.split_once(char::is_whitespace)?;
+        (name.trim().trim_start_matches('*') == archive).then(|| hash.to_ascii_lowercase())
+    });
+    let Some(expected) = expected else {
+        return Err(
+            Error::api(format!("checksums.txt has no line for {archive}."))
+                .hint("This release may not have a build for your platform."),
+        );
+    };
+    let mut actual = String::new();
+    for byte in ring::digest::digest(&ring::digest::SHA256, bytes).as_ref() {
+        let _ = write!(actual, "{byte:02x}");
+    }
+    if actual != expected {
+        return Err(Error::api(format!(
+            "{archive} doesn't match its checksum. Nothing changed."
+        ))
+        .cause(format!("expected {expected}, got {actual}")));
+    }
+    Ok(())
+}
+
+/// Unpacks the binary with the system `tar` (Windows 10 and later have one
+/// that reads zip files).
+fn unpack(dir: &Path, archive: &str, bytes: &[u8]) -> Result<PathBuf> {
+    let path = dir.join(archive);
+    fs::write(&path, bytes)
+        .map_err(|e| Error::config(format!("Couldn't save {archive}.")).cause(e.to_string()))?;
+    let binary = if cfg!(windows) {
+        "coolify.exe"
+    } else {
+        "coolify"
+    };
+    let tar = if cfg!(windows) {
+        // The system copy, not one that an earlier PATH entry provides.
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        Path::new(&root).join("System32").join("tar.exe")
+    } else {
+        PathBuf::from("tar")
+    };
+    let flags = if cfg!(windows) { "-xf" } else { "-xzf" };
+    let failed = || {
+        Error::config(format!("Couldn't unpack {archive}."))
+            .hint("`coolify update` needs tar. Install it, or use the install script.")
+    };
+    let status = Command::new(&tar)
+        .arg(flags)
+        .arg(&path)
+        .arg("-C")
+        .arg(dir)
+        .arg(binary)
+        .status()
+        .map_err(|e| failed().cause(e.to_string()))?;
+    if !status.success() {
+        return Err(failed().cause(format!("tar exited with {status}")));
+    }
+    Ok(dir.join(binary))
+}
+
+/// Runs the new binary once, so a wrong or broken build never replaces a
+/// working one.
+fn check_binary(binary: &Path, target: &str) -> Result<()> {
+    let output = Command::new(binary).arg("version").output();
+    let version = output
+        .as_ref()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
+    match version {
+        Some(version) if version == target => Ok(()),
+        Some(version) => Err(Error::api(format!(
+            "The archive has version {version}, not {target}. Nothing changed."
+        ))),
+        None => Err(
+            Error::config("Couldn't run the downloaded binary. Nothing changed.")
+                .hint("Check that the temporary folder allows programs to run (not noexec).")
+                .cause(match output {
+                    Ok(o) => format!("exit status {}", o.status),
+                    Err(e) => e.to_string(),
+                }),
+        ),
+    }
+}
+
+/// Copies the new binary next to the running one, then renames it into
+/// place, so `coolify` is never half-written. Windows can't replace a
+/// running program, but it can rename it: the old one moves to
+/// `coolify.exe.old`, which the next update deletes.
+fn replace(new: &Path, exe: &Path) -> Result<()> {
+    let dir = exe.parent().unwrap_or_else(|| Path::new("."));
+    let denied = |e: std::io::Error| {
+        Error::config(format!("Couldn't write to {}.", dir.display()))
+            .hint("Run it again with permission to write there, or use the install script.")
+            .cause(e.to_string())
+    };
+    let staged = tempfile::Builder::new()
+        .prefix(".coolify.new.")
+        .tempfile_in(dir)
+        .map_err(denied)?;
+    fs::copy(new, staged.path()).map_err(denied)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(staged.path(), fs::Permissions::from_mode(0o755)).map_err(denied)?;
+    }
+    #[cfg(windows)]
+    {
+        let old = exe.with_extension("exe.old");
+        let _ = fs::remove_file(&old);
+        fs::rename(exe, &old).map_err(denied)?;
+        staged.persist(exe).map(drop).map_err(|e| {
+            let _ = fs::rename(&old, exe);
+            denied(e.error)
+        })
+    }
+    #[cfg(not(windows))]
+    staged.persist(exe).map(drop).map_err(|e| denied(e.error))
+}
+
+/// A semantic version: the three numbers and the pre-release parts.
+fn parse(version: &str) -> Option<([u64; 3], Vec<&str>)> {
+    let version = version.split('+').next()?;
+    let (core, pre) = version
+        .split_once('-')
+        .map_or((version, None), |(c, p)| (c, Some(p)));
+    let mut numbers = core.split('.').map(|n| n.parse::<u64>().ok());
+    let core = [numbers.next()??, numbers.next()??, numbers.next()??];
+    if numbers.next().is_some() {
+        return None;
+    }
+    let pre: Vec<&str> = pre.map(|p| p.split('.').collect()).unwrap_or_default();
+    let valid = |part: &&str| {
+        !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    };
+    pre.iter().all(valid).then_some((core, pre))
+}
+
+/// Compares two versions by semantic-version precedence: 1.0.0-alpha < 1.0.0-alpha.2
+/// < 1.0.0-beta < 1.0.0.
+fn compare(a: &str, b: &str) -> Option<Ordering> {
+    let (a, b) = (parse(a)?, parse(b)?);
+    let order =
+        a.0.cmp(&b.0)
+            .then_with(|| match (a.1.is_empty(), b.1.is_empty()) {
+                (true, true) => Ordering::Equal,
+                (true, false) => Ordering::Greater,
+                (false, true) => Ordering::Less,
+                (false, false) => {
+                    for (x, y) in a.1.iter().zip(&b.1) {
+                        let order = match (x.parse::<u64>(), y.parse::<u64>()) {
+                            (Ok(x), Ok(y)) => x.cmp(&y),
+                            (Ok(_), Err(_)) => Ordering::Less,
+                            (Err(_), Ok(_)) => Ordering::Greater,
+                            (Err(_), Err(_)) => x.cmp(y),
+                        };
+                        if order != Ordering::Equal {
+                            return order;
+                        }
+                    }
+                    a.1.len().cmp(&b.1.len())
+                }
+            });
+    Some(order)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{compare, parse, verify};
+    use std::cmp::Ordering::{Equal, Greater, Less};
+
+    #[test]
+    fn versions_follow_semver() {
+        let order = [
+            "0.1.0-alpha",
+            "0.1.0-alpha.1",
+            "0.1.0-alpha.2",
+            "0.1.0-alpha.10",
+            "0.1.0-alpha.beta",
+            "0.1.0-beta",
+            "0.1.0-rc.1",
+            "0.1.0",
+            "0.1.1",
+            "0.2.0",
+            "0.10.0",
+            "1.0.0",
+        ];
+        for pair in order.windows(2) {
+            assert_eq!(compare(pair[0], pair[1]), Some(Less), "{pair:?}");
+            assert_eq!(compare(pair[1], pair[0]), Some(Greater), "{pair:?}");
+        }
+        assert_eq!(compare("1.0.0+build", "1.0.0"), Some(Equal));
+        for bad in [
+            "1.0",
+            "1.0.0.0",
+            "v1.0.0",
+            "1.0.0-",
+            "1.0.0-a..b",
+            "1.0.0-a/b",
+            "x.1.0",
+        ] {
+            assert!(parse(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn checksums_must_match() {
+        // SHA-256 of "abc".
+        let hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        verify(
+            "a.tar.gz",
+            b"abc",
+            &format!("x  other.zip\n{hash}  a.tar.gz\n"),
+        )
+        .unwrap();
+        verify(
+            "a.tar.gz",
+            b"abc",
+            &format!("{} *a.tar.gz\n", hash.to_uppercase()),
+        )
+        .unwrap();
+        let error = verify("a.tar.gz", b"abd", &format!("{hash}  a.tar.gz\n")).unwrap_err();
+        assert!(
+            error.message().contains("doesn't match"),
+            "{}",
+            error.message()
+        );
+        let error = verify("b.tar.gz", b"abc", &format!("{hash}  a.tar.gz\n")).unwrap_err();
+        assert!(error.message().contains("no line"), "{}", error.message());
+    }
+}

@@ -63,6 +63,7 @@
 - `coolify destination`: Manage destinations: the Docker networks that resources deploy into
 - `coolify api`: Send a request to any Coolify API endpoint and print the answer
 - `coolify style`: Choose how the CLI looks at a terminal. Without a name, pick one from a list with a preview
+- `coolify update`: Update the CLI to the latest release, or to VERSION. It checks the download against the release's SHA-256 checksums first
 - `coolify version`: Print the CLI version
 - `coolify completion`: Print a shell completion script
 

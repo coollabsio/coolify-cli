@@ -25,6 +25,8 @@ The default is the latest stable release, or the newest pre-release if there is 
 
 To check where a downloaded archive was built, run `gh attestation verify <archive> --repo ShadowArcanist/coolify-cli-v2`.
 
+To update, run `coolify update`. It checks the download against `checksums.txt` the same way, and replaces the binary only after the new one runs. `coolify update VERSION` installs one version, and `coolify update --check` only says if a newer release is available.
+
 ## Run locally
 
 With the Rust toolchain from `rust-toolchain.toml` installed, run:

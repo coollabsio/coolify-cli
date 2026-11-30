@@ -44,6 +44,7 @@ mod tags;
 mod tasks;
 mod teams;
 mod ui;
+mod update;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 use std::{env, process::ExitCode};
@@ -197,6 +198,10 @@ Examples:
     /// Write man pages, Markdown pages, or llms.txt for AI agents.
     #[command(subcommand, hide = true)]
     Docs(docs::Docs),
+    /// Update the CLI to the latest release, or to VERSION. It checks the
+    /// download against the release's SHA-256 checksums first.
+    #[command(alias = "upgrade")]
+    Update(update::Update),
     /// Print the CLI version.
     Version,
     /// Print a shell completion script.
@@ -373,6 +378,7 @@ fn main() -> ExitCode {
             root.build();
             docs::run(command, &root)
         }
+        Command::Update(args) => update::run(args, ui, json),
         Command::Context(command) => context(command, ui, json),
         Command::Style { name, list } => {
             styles::run(ui, json, name, list, current, style_warning.as_ref())

@@ -148,6 +148,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "crossterm",
+ "ring",
  "serde",
  "serde_json",
  "signal-hook",

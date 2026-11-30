@@ -9,7 +9,7 @@ Items marked **Breaking** can stop a script that works with v1.
 - **Same config file.** v2 reads and writes `~/.config/coolify/config.json` (`%APPDATA%\coolify\config.json` on Windows), so your contexts work without changes. v2 keeps fields that it doesn't use, and writes `default` only when it is true, like v1.
 - **One new file.** v2 saves its output style in `cli.json` next to the config. v1 removes unknown fields when it saves `config.json`, so the style can't go there.
 - **A lock file stays.** Changes to the config are made under a lock on `config.json.lock`. The lock file stays after the change; this is on purpose.
-- **No update check on every run.** v1 asks api.github.com for a newer version each time it starts. v2 doesn't, so it also works offline without a delay.
+- **No update check on every run.** v1 asks api.github.com for a newer version each time it starts. v2 doesn't, so it also works offline without a delay. Run `coolify update --check` to check.
 
 ## Global flags
 
@@ -200,6 +200,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `coolify api PATH` sends a request to any endpoint of the API, like `gh api`. It works for everything that doesn't have its own command yet.
 - `coolify style` chooses the look at a terminal.
 - `coolify completion SHELL` prints a completion script for bash, zsh, fish, elvish, or PowerShell.
+- `coolify update` (also `upgrade`) installs the latest release, as in v1. It installs a release only when its SHA-256 matches the release's `checksums.txt`, and only after the new binary runs and reports the expected version; v1 checked neither. New: `coolify update VERSION` installs that version (also an older one), `--check` only says if a newer release is available, and `COOLIFY_DOWNLOAD_URL` sets a mirror, as for the install scripts. Without a stable release, it uses the newest pre-release. It needs `tar`, which Linux, macOS, and Windows 10 and later have.
 - `coolify docs` (hidden, as in v1) writes man pages (`docs man`), Markdown pages (`docs markdown`), or `llms.txt` and `llms-full.txt` (`docs llms`). The output paths and their defaults are the same as in v1. The file names are the same as in v1 (`coolify-app-create.1`, `coolify_app_create.md`), but v2 makes the pages with its own generator, so their layout is different. `llms-full.txt` lists every command with its usage and flags, without the global and connection flags that the head of `llms.txt` describes once. The repository has current copies of both llms files.
 
 ## Coolify versions
@@ -211,6 +212,6 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics`, `service traffic`, `deploy FOLDER`, and `config` (coolify.json): their API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
-- `update` (self-update) and `init`
+- `init`
 
 `firewall` was an unregistered test command for Coolify v5 in v1, so v2 has no counterpart.
