@@ -105,6 +105,8 @@ coolify server hetzner create --cloud-token TOKEN_UUID --location fsn1 --server-
   --image 114690387 --private-key KEY_UUID --validate
 ```
 
+`coolify destination` manages the Docker networks that resources deploy into (`server destinations` for one server).
+
 `server remove --force` also deletes the resources on the server, and `--delete-from-provider` also deletes the server at Hetzner, Vultr, or DigitalOcean. Without a terminal, `remove` needs `--yes`, so a script never deletes by accident.
 
 Secrets in API answers (tokens, passwords, API and license keys) show as `********` in every format. Pass `-s` (`--show-sensitive`) to see them. Coolify sends them only to tokens with the `read:sensitive` permission.

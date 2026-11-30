@@ -97,6 +97,11 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `server hostinger create` buys a VPS, so it asks first. **Breaking:** v1 read `yes` from stdin and skipped the question with `-f`. v2 needs `--yes` (`-y`) without a terminal; `--force` still works.
 - `server hostinger catalog` shows prices in the currency (`USD 13.99`), not in cents. **Breaking:** with `--format json`, it prints the API answer (catalog items with their `prices`), not v1's rows with one billing option each.
 
+## Destinations
+
+- `destination` (also `destinations`) keeps `list` (with `--server`), `get`, `create`, `update`, and `delete` (also `remove`), with the same flags. `server destinations list` and `create` stay too.
+- `destination delete` asks first; see [Deleting](#deleting).
+
 ## New in v2
 
 - `coolify api PATH` sends a request to any endpoint of the API, like `gh api`. It works for everything that doesn't have its own command yet.
@@ -111,6 +116,6 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
-- `server destinations` and `server metrics` (see [Coolify versions](#coolify-versions))
-- `application`, `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `destination`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
+- `server metrics` (see [Coolify versions](#coolify-versions))
+- `application`, `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

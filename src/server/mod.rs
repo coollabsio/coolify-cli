@@ -133,6 +133,9 @@ At a terminal it asks for the target's API token, hidden. Elsewhere, pipe it in:
     /// Moves of servers between Coolify instances.
     #[command(subcommand)]
     Transfer(transfer::Transfer),
+    /// The destinations (Docker networks) on a server.
+    #[command(subcommand)]
+    Destinations(crate::destination::ServerCommand),
     /// Create servers at Hetzner.
     #[command(subcommand)]
     Hetzner(provider::Hetzner),
@@ -328,6 +331,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             yes,
         } => transfer::migrate(&target, &target_url, target_token_stdin, yes, ui, json),
         Command::Transfer(c) => transfer::transfer(c, ui, json),
+        Command::Destinations(c) => crate::destination::run_server(c, ui, json),
         Command::Hetzner(c) => provider::hetzner(c, ui, json),
         Command::Digitalocean(c) => provider::digitalocean(c, ui, json),
         Command::Vultr(c) => provider::vultr(c, ui, json),

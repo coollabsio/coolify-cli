@@ -20,6 +20,7 @@ mod api;
 mod call;
 mod config;
 mod context;
+mod destination;
 mod error;
 mod prefs;
 mod project;
@@ -75,6 +76,9 @@ enum Command {
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
+    /// Manage destinations: the Docker networks that resources deploy into.
+    #[command(subcommand, alias = "destinations")]
+    Destination(destination::Command),
     /// Send a request to any Coolify API endpoint and print the answer.
     #[command(after_help = "\
 The path is the part after /api/v1. The API reference lists every
@@ -287,6 +291,7 @@ fn main() -> ExitCode {
         }
         Command::Api(request) => api_request(request, ui),
         Command::Server(command) => server::run(command, ui, json),
+        Command::Destination(command) => destination::run(command, ui, json),
         Command::Project(ProjectCommand::List(api)) => {
             client(&api).and_then(|(client, label)| project::list(client, &label, ui, json))
         }
