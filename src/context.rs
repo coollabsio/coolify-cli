@@ -4,31 +4,42 @@ use crate::{
     api,
     config::{self, Config, Instance},
     error::{Error, Result},
-    ui::{self, Ui},
+    ui::{
+        Face, Ui,
+        prompt::{self, Field, Header, Session},
+        theme::{self, Tone, paint},
+    },
 };
-use std::{env, io::Read, path::Path};
+use std::{io::Read, net::IpAddr, path::Path, sync::Arc};
+use ureq::http::Uri;
 
-/// The longest token that `--token-stdin` accepts.
+/// The longest token that `--token -` reads from stdin.
 const TOKEN_LIMIT: u64 = 4096;
+/// The command to try after adding a context.
+const NEXT: &str = "coolify project list";
 
 pub struct AddArgs {
-    pub name: Option<String>,
     pub url: Option<String>,
-    pub token_stdin: bool,
-    pub default: bool,
-    pub no_verify: bool,
+    /// `-` reads the token from stdin.
+    pub token: Option<String>,
+    pub name: Option<String>,
 }
 
 pub fn list(ui: Ui, json: bool) -> Result<()> {
     let cfg = Config::load(&config::path()?)?;
     let rows: Vec<_> = cfg.instances().iter().map(Into::into).collect();
     if ui.rich() {
-        ui.header(&format!("{} saved contexts", rows.len()));
+        match rows.len() {
+            0 => {
+                ui.say(Face::Idle, "no contexts yet.");
+                ui.note("add one with coolify context add");
+                return Ok(());
+            }
+            1 => ui.say(Face::Idle, "you have 1 context."),
+            n => ui.say(Face::Idle, &format!("you have {n} contexts.")),
+        }
     }
     config::print(ui, &rows, json);
-    if ui.rich() {
-        eprintln!();
-    }
     Ok(())
 }
 
@@ -36,230 +47,373 @@ pub fn get(ui: Ui, json: bool, name: &str) -> Result<()> {
     let cfg = Config::load(&config::path()?)?;
     let row = cfg.select(Some(name))?;
     if ui.rich() {
-        ui.header(&format!("Context {name}"));
-        ui.card(
-            &row.name,
-            &[
-                ("URL", row.fqdn.clone()),
-                ("Default", if row.default { "yes" } else { "no" }.into()),
-            ],
-        );
-        eprintln!();
+        ui.say(Face::Idle, &row.name);
+        ui.note(&row.fqdn);
+        ui.note(if row.default { "active" } else { "not active" });
         return Ok(());
     }
     config::print(ui, &[row.into()], json);
     Ok(())
 }
 
-/// Makes a context the default. Without a name, asks which one.
+/// Makes a context the active one. Without a name, asks which one.
 pub fn switch(ui: Ui, json: bool, name: Option<String>) -> Result<()> {
     let path = config::path()?;
-    if ui.rich() || name.is_none() {
-        ui.header("Set the default context");
-    }
     let name = if let Some(name) = name {
         name
     } else {
-        pick(&path)?
+        pick(ui, &path)?
     };
     let cfg = Config::switch(&path, &name)?;
+    let row = cfg.select(Some(&name))?;
     if ui.rich() {
-        ui.success(&format!("Default context is now {name}"));
+        ui.success(
+            &format!("{name} is active now."),
+            std::slice::from_ref(&row.fqdn),
+            None,
+        );
     } else {
-        config::print(ui, &[cfg.select(Some(&name))?.into()], json);
+        config::print(ui, &[row.into()], json);
     }
     Ok(())
 }
 
-fn pick(path: &Path) -> Result<String> {
+fn pick(ui: Ui, path: &Path) -> Result<String> {
     let cfg = Config::load(path)?;
     if cfg.instances().is_empty() {
         return Err(
-            Error::config("there are no saved contexts").hint("Add one with: coolify context add")
+            Error::config("there are no contexts yet.").hint("add one with coolify context add")
         );
     }
-    let mut select = cliclack::select(ui::ask("use", "Which context should be the default?"));
-    for row in cfg.instances() {
-        select = select.item(row.name.clone(), &row.name, &row.fqdn);
-    }
-    if let Some(current) = cfg.instances().iter().find(|r| r.default) {
-        select = select.initial_value(current.name.clone());
-    }
-    ui::answer(select.interact())
+    let items: Vec<(String, String)> = cfg
+        .instances()
+        .iter()
+        .map(|r| (r.name.clone(), r.fqdn.clone()))
+        .collect();
+    let current = cfg.instances().iter().position(|r| r.default).unwrap_or(0);
+    let mut session = Session::start(ui)?;
+    let index = session.select(
+        &Header::new(Face::Idle, "which one should be active?"),
+        &items,
+        current,
+    )?;
+    Ok(items[index].0.clone())
 }
 
-/// Saves a new context. Values that are not given as arguments are asked
-/// for at a terminal; `main` makes sure that they are given otherwise.
+/// Saves a new context and makes it active. At a terminal it asks for the
+/// missing values one at a time; otherwise `main` makes sure that all of
+/// them are given.
 pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     let path = config::path()?;
-    let existing = match path.try_exists() {
-        Ok(true) => Some(Config::load(&path)?),
-        _ => None,
+    let existing = names(&path)?;
+    let token = match args.token.as_deref() {
+        Some("-") => Some(read_stdin_token()?),
+        other => other.map(str::to_owned),
     };
-    let rows = existing.as_ref().map_or(&[][..], Config::instances);
-    let names: Vec<String> = rows.iter().map(|r| r.name.clone()).collect();
-    let has_default = rows.iter().any(|r| r.default);
-    let env_token = env::var("COOLIFY_TOKEN")
-        .ok()
-        .filter(|t| !t.trim().is_empty());
-    let token_given = args.token_stdin || env_token.is_some();
-    let guided = ui.interactive() && (args.name.is_none() || args.url.is_none() || !token_given);
-    if guided || ui.rich() {
-        ui.header(&format!("v{} · Add a context", env!("CARGO_PKG_VERSION")));
+    if ui.can_prompt() {
+        return add_guided(ui, &path, &existing, args.url, token, args.name);
     }
-
-    let name = match args.name {
-        Some(name) => name,
-        None => ask_name(names)?,
+    let (Some(url), Some(token), Some(name)) = (args.url, token, args.name) else {
+        return Err(Error::config(
+            "context add needs --url, --token, and --name here.",
+        ));
     };
+    // Check what needs no network first, so a typo fails fast.
+    let url = normalize_url(&url)?;
+    check_token_text(&token)?;
     let name = name.trim().to_owned();
-    let url = match args.url {
-        Some(url) => url,
-        None => ask_url()?,
-    };
-    let url = url.trim().trim_end_matches('/').to_owned();
-    config::check_url(&url)?;
-    api::check_transport(&url)?;
-    let token = read_token(args.token_stdin, env_token, guided)?;
-    let make_default = args.default
-        || (guided
-            && has_default
-            && ui::answer(
-                cliclack::confirm(ui::ask("default", "Make it the default context?"))
-                    .initial_value(false)
-                    .interact(),
-            )?);
-    let version = if args.no_verify {
-        None
+    check_new_name(&name, &existing)?;
+    let host = api::host_of(&url);
+    let check_url = url.clone();
+    ui.check(&format!("looking for {host}…"), move || {
+        api::health(&check_url)
+    })?;
+    let (check_url, check_token) = (url.clone(), token.clone());
+    let (version, team) = ui.check("checking the token…", move || {
+        verify_token(&check_url, &check_token)
+    })?;
+    let cfg = Config::add(&path, Instance::new(name.clone(), url, token), true)?;
+    let version = version.trim_start_matches('v');
+    if json {
+        config::print(ui, &[cfg.select(Some(&name))?.into()], true);
+    } else if ui.rich() {
+        ui.success(
+            &format!("you're all set. {name} is live."),
+            &[details(version, team.as_deref())],
+            Some(NEXT),
+        );
     } else {
-        Some(verify(ui.rich() || guided, &url, &token)?)
-    };
-
-    let cfg = Config::add(&path, Instance::new(name.clone(), url, token), make_default)?;
-    let row = cfg.select(Some(&name))?;
-    if !ui.rich() {
-        config::print(ui, &[row.into()], json);
-        return Ok(());
+        println!("{}", added_line(&name, version, team.as_deref()));
     }
-    eprintln!();
-    let mut rows = vec![("URL", row.fqdn.clone())];
-    rows.push((
-        "Coolify",
-        version.unwrap_or_else(|| "not checked (--no-verify)".into()),
-    ));
-    rows.push(("Default", if row.default { "yes" } else { "no" }.into()));
-    ui.card(&format!("Saved {name}"), &rows);
-    ui.next(
-        if row.default {
-            "coolify project list".into()
-        } else {
-            format!("coolify project list --context {name}")
-        }
-        .as_str(),
+    Ok(())
+}
+
+fn add_guided(
+    ui: Ui,
+    path: &Path,
+    existing: &[String],
+    url: Option<String>,
+    token: Option<String>,
+    name: Option<String>,
+) -> Result<()> {
+    let mut session = Session::start(ui)?;
+    let mut header = Header::new(Face::Idle, "hey, let's connect a Coolify instance.");
+
+    let url = session.ask(
+        &header,
+        &Field {
+            question: paint("where does it live?", Tone::Dim),
+            placeholder: None,
+            initial: url,
+            mask: false,
+            checking: Some(Box::new(|input: &str| {
+                let host =
+                    normalize_url(input).map_or_else(|_| input.to_owned(), |u| api::host_of(&u));
+                format!("looking for {host}…")
+            })),
+            check: Arc::new(|input: String| {
+                let url = normalize_url(&input)?;
+                api::health(&url)?;
+                Ok(url)
+            }),
+        },
+    )?;
+    let host = api::host_of(&url);
+    header = Header::new(Face::Found, "found it.");
+    header.notes = vec![host.clone()];
+
+    let page = format!("{url}/security/api-tokens");
+    let arrow = if ui.unicode() { "↗" } else { "->" };
+    let token_url = url.clone();
+    let (token, version, team) = session.ask(
+        &header,
+        &Field {
+            question: format!(
+                "{} {}",
+                paint("paste an API token ·", Tone::Dim),
+                theme::link(&page, &format!("{host}/security/api-tokens {arrow}"))
+            ),
+            placeholder: None,
+            initial: token,
+            mask: true,
+            checking: Some(Box::new(|_: &str| "checking the token…".to_owned())),
+            check: Arc::new(move |input: String| {
+                check_token_text(&input)?;
+                let (version, team) = verify_token(&token_url, &input)?;
+                Ok((input, version, team))
+            }),
+        },
+    )?;
+    header = Header::new(
+        Face::Happy,
+        match &team {
+            Some(team) => format!("token works. you're in {team}."),
+            None => "token works.".to_owned(),
+        },
+    );
+    header.notes = vec![format!(
+        "{host} · {}",
+        prompt::mask_short(&token, ui.bullet())
+    )];
+
+    let names = existing.to_vec();
+    let name = session.ask(
+        &header,
+        &Field {
+            question: paint("what should we call it?", Tone::Dim),
+            placeholder: Some(default_name(&host_name(&url), existing)),
+            initial: name,
+            mask: false,
+            checking: None,
+            check: Arc::new(move |input: String| {
+                let name = input.trim().to_owned();
+                check_new_name(&name, &names)?;
+                Ok(name)
+            }),
+        },
+    )?;
+
+    Config::add(path, Instance::new(name.clone(), url, token), true)?;
+    session.celebrate(
+        &format!("you're all set. {name} is live."),
+        &[details(version.trim_start_matches('v'), team.as_deref())],
+        Some(NEXT),
     );
     Ok(())
 }
 
-fn ask_name(taken: Vec<String>) -> Result<String> {
-    ui::answer(
-        cliclack::input(ui::ask("name", "What should we call this instance?"))
-            .placeholder("production")
-            .validate(move |name: &String| {
-                let name = name.trim();
-                if config::check_name(name).is_err() {
-                    Err("Enter a name.")
-                } else if taken.iter().any(|n| n == name) {
-                    Err("A context with this name already exists.")
-                } else {
-                    Ok(())
-                }
-            })
-            .interact(),
-    )
+/// `Coolify 4.0.0 · Root Team · now active`
+fn details(version: &str, team: Option<&str>) -> String {
+    let mut parts = vec![format!("Coolify {version}")];
+    parts.extend(team.map(str::to_owned));
+    parts.push("now active".to_owned());
+    parts.join(" · ")
 }
 
-fn ask_url() -> Result<String> {
-    ui::answer(
-        cliclack::input(ui::ask("url", "Where does Coolify run?"))
-            .placeholder("https://coolify.example.com")
-            .validate(|url: &String| {
-                let url = url.trim().trim_end_matches('/');
-                config::check_url(url)
-                    .and_then(|()| api::check_transport(url))
-                    .map(|_| ())
-                    .map_err(|e| e.next_step().unwrap_or(e.message()).to_owned())
-            })
-            .interact(),
-    )
+/// The plain-mode result: `context example added (Coolify 4.0.0, Root Team)`.
+fn added_line(name: &str, version: &str, team: Option<&str>) -> String {
+    match team {
+        Some(team) => format!("context {name} added (Coolify {version}, {team})"),
+        None => format!("context {name} added (Coolify {version})"),
+    }
 }
 
-/// Order: `--token-stdin`, then `COOLIFY_TOKEN`, then a hidden prompt.
-fn read_token(stdin: bool, env_token: Option<String>, guided: bool) -> Result<String> {
-    let token = if stdin {
-        let mut token = String::new();
-        std::io::stdin()
-            .take(TOKEN_LIMIT + 1)
-            .read_to_string(&mut token)
-            .map_err(|e| Error::config(format!("cannot read the token from stdin: {e}")))?;
-        if token.len() as u64 > TOKEN_LIMIT {
-            return Err(Error::config("the token on stdin is too long"));
-        }
-        token
-    } else if let Some(token) = env_token {
-        if guided {
-            ui::answer(cliclack::log::info("Using the token from COOLIFY_TOKEN."))?;
-        }
-        token
+fn names(path: &Path) -> Result<Vec<String>> {
+    Ok(match path.try_exists() {
+        Ok(true) => Config::load(path)?
+            .instances()
+            .iter()
+            .map(|r| r.name.clone())
+            .collect(),
+        _ => Vec::new(),
+    })
+}
+
+/// Accepts a bare host by adding `https://`, and drops a trailing slash.
+pub fn normalize_url(input: &str) -> Result<String> {
+    let input = input.trim();
+    if input.is_empty() {
+        return Err(Error::config("type the address of your Coolify dashboard."));
+    }
+    let url = if input.contains("://") {
+        input.to_owned()
     } else {
-        ui::answer(
-            cliclack::password(ui::ask(
-                "token",
-                "Paste an API token from Keys & Tokens in Coolify",
-            ))
-            .mask('•')
-            .validate(|token: &String| {
-                if token.trim().is_empty() {
-                    Err("Paste a token from Keys & Tokens in Coolify.")
-                } else {
-                    Ok(())
-                }
-            })
-            .interact(),
-        )?
+        format!("https://{input}")
     };
-    let token = token.trim().to_owned();
-    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_graphic()) {
-        return Err(Error::config(
-            "the API token is empty or has invalid characters",
-        ));
-    }
-    Ok(token)
+    let url = url.trim_end_matches('/').to_owned();
+    config::check_url(&url)?;
+    api::check_transport(&url)?;
+    Ok(url)
 }
 
-/// Checks the token with `GET /version` and returns the Coolify version.
-/// At a terminal, a spinner turns into a check line.
-fn verify(styled: bool, url: &str, token: &str) -> Result<String> {
-    let client = api::Client::new(url, Some(token))?;
-    let check = || {
-        api::health(url)?;
-        let version = client.version()?;
-        client.team()?;
-        Ok(version)
+fn host_name(url: &str) -> String {
+    url.parse::<Uri>()
+        .ok()
+        .and_then(|u| u.host().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// The suggested name: the first label of the host that is not `coolify`,
+/// `www`, or `app` (`coolify.example.com` becomes `example`), with `-2`,
+/// `-3`, ... when the name is taken.
+pub fn default_name(host: &str, taken: &[String]) -> String {
+    let host = host.trim_matches(['[', ']']).to_ascii_lowercase();
+    let base = if host.parse::<IpAddr>().is_ok() {
+        host.replace(['.', ':'], "-")
+    } else {
+        host.split('.')
+            .find(|label| !label.is_empty() && !matches!(*label, "coolify" | "www" | "app"))
+            .unwrap_or("coolify")
+            .to_owned()
     };
-    if !styled {
-        return check();
+    if !taken.contains(&base) {
+        return base;
     }
-    let spinner = cliclack::spinner();
-    spinner.start("Checking the token");
-    match check() {
-        Ok(version) => {
-            spinner.stop(format!("Connected to Coolify {version}"));
-            Ok(version)
-        }
-        Err(error) => {
-            // The error badge below shows the message.
-            spinner.clear();
-            Err(error)
-        }
+    // Among taken.len() + 1 numbers, at least one is free.
+    (2..)
+        .take(taken.len() + 1)
+        .map(|n| format!("{base}-{n}"))
+        .find(|name| !taken.contains(name))
+        .expect("there is always a free number")
+}
+
+fn check_new_name(name: &str, taken: &[String]) -> Result<()> {
+    if config::check_name(name).is_err() {
+        return Err(Error::config("give it a name."));
+    }
+    if taken.iter().any(|n| n == name) {
+        return Err(
+            Error::config(format!("you already have one called {name}.")).hint("pick another name"),
+        );
+    }
+    Ok(())
+}
+
+fn check_token_text(token: &str) -> Result<()> {
+    if token.is_empty() {
+        return Err(Error::config("paste a token first."));
+    }
+    if !token.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(Error::config("that doesn't look like an API token."));
+    }
+    Ok(())
+}
+
+/// Checks the token and reads the Coolify version and, if the token may
+/// read it, the team name.
+fn verify_token(url: &str, token: &str) -> Result<(String, Option<String>)> {
+    let client = api::Client::new(url, Some(token))?;
+    let version = client.version()?;
+    let team = client.team()?;
+    Ok((version, team))
+}
+
+fn read_stdin_token() -> Result<String> {
+    let mut token = String::new();
+    std::io::stdin()
+        .take(TOKEN_LIMIT + 1)
+        .read_to_string(&mut token)
+        .map_err(|e| Error::config("couldn't read the token from stdin.").cause(e.to_string()))?;
+    if token.len() as u64 > TOKEN_LIMIT {
+        return Err(Error::config("the token on stdin is too long."));
+    }
+    Ok(token.trim().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{added_line, default_name, details, normalize_url};
+
+    #[test]
+    fn names_come_from_the_host() {
+        let none: Vec<String> = Vec::new();
+        assert_eq!(default_name("coolify.example.com", &none), "example");
+        assert_eq!(default_name("www.acme.io", &none), "acme");
+        assert_eq!(default_name("app.coolify.example.com", &none), "example");
+        assert_eq!(default_name("Panel.Example.COM", &none), "panel");
+        assert_eq!(default_name("localhost", &none), "localhost");
+        assert_eq!(default_name("10.0.0.5", &none), "10-0-0-5");
+        assert_eq!(default_name("[::1]", &none), "--1");
+        assert_eq!(default_name("coolify", &none), "coolify");
+    }
+
+    #[test]
+    fn taken_names_get_a_number() {
+        let taken = vec!["example".to_owned(), "example-2".to_owned()];
+        assert_eq!(default_name("coolify.example.com", &taken), "example-3");
+        assert_eq!(default_name("www.other.com", &taken), "other");
+    }
+
+    #[test]
+    fn bare_hosts_get_https() {
+        assert_eq!(
+            normalize_url(" coolify.example.com/ ").unwrap(),
+            "https://coolify.example.com"
+        );
+        assert_eq!(
+            normalize_url("http://localhost:8000").unwrap(),
+            "http://localhost:8000"
+        );
+        assert_eq!(
+            normalize_url("http://coolify.example.com")
+                .unwrap_err()
+                .message(),
+            "plain http only works for localhost."
+        );
+        assert!(normalize_url("").is_err());
+        assert!(normalize_url("https://user@x.example").is_err());
+    }
+
+    #[test]
+    fn result_lines() {
+        assert_eq!(
+            details("4.0.0", Some("Root Team")),
+            "Coolify 4.0.0 · Root Team · now active"
+        );
+        assert_eq!(details("4.0.0", None), "Coolify 4.0.0 · now active");
+        assert_eq!(
+            added_line("example", "4.0.0", Some("Root Team")),
+            "context example added (Coolify 4.0.0, Root Team)"
+        );
     }
 }

@@ -7,7 +7,6 @@ use crate::{
     error::{Error, Result},
     ui::Ui,
 };
-use console::style;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
@@ -93,8 +92,8 @@ impl Config {
     pub fn load(path: &Path) -> Result<Self> {
         let file = File::open(path).map_err(|e| {
             if e.kind() == io::ErrorKind::NotFound {
-                Error::config(format!("no Coolify config at {}", path.display()))
-                    .hint("Add a context with: coolify context add")
+                Error::config(format!("no contexts yet (nothing at {}).", path.display()))
+                    .hint("add one with coolify context add")
             } else {
                 Error::config(format!("cannot open Coolify config: {e}"))
             }
@@ -134,18 +133,17 @@ impl Config {
                 .iter()
                 .find(|r| r.name == name)
                 .ok_or_else(|| {
-                    Error::config(format!("context '{name}' not found"))
-                        .hint("List the saved contexts with: coolify context list")
+                    Error::config(format!("there's no context called {name}."))
+                        .hint("see them all with coolify context list")
                 });
         }
         let mut defaults = self.instances.iter().filter(|r| r.default);
         let row = defaults.next().ok_or_else(|| {
-            Error::config("no default context configured")
-                .hint("Choose one with: coolify context use <name>")
+            Error::config("no context is active.").hint("pick one with coolify context use")
         })?;
         if defaults.next().is_some() {
-            return Err(Error::config("multiple default contexts")
-                .hint("Choose one with: coolify context use <name>"));
+            return Err(Error::config("more than one context is marked active.")
+                .hint("pick one with coolify context use"));
         }
         Ok(row)
     }
@@ -183,8 +181,8 @@ impl Config {
         Self::update(path, |cfg| {
             if cfg.instances.iter().any(|r| r.name == row.name) {
                 return Err(
-                    Error::config(format!("context '{}' already exists", row.name))
-                        .hint("Choose another name."),
+                    Error::config(format!("you already have one called {}.", row.name))
+                        .hint("pick another name"),
                 );
             }
             row.default = make_default || !cfg.instances.iter().any(|r| r.default);
@@ -257,7 +255,7 @@ fn create_private_dir(dir: &Path) -> Result<()> {
 /// A context name must be visible text without control characters.
 pub fn check_name(name: &str) -> Result<()> {
     if name.trim().is_empty() || name.chars().any(char::is_control) {
-        return Err(Error::config("a context name must be visible text"));
+        return Err(Error::config("a context name needs some visible text."));
     }
     Ok(())
 }
@@ -267,15 +265,14 @@ pub fn check_name(name: &str) -> Result<()> {
 pub fn check_url(url: &str) -> Result<()> {
     let uri: ureq::http::Uri = url
         .parse()
-        .map_err(|_| Error::config("invalid context URL"))?;
+        .map_err(|_| Error::config("that doesn't look like a URL."))?;
     if !matches!(uri.scheme_str(), Some("https" | "http"))
         || uri.host().is_none()
         || url.contains(['@', '?', '#', '\\'])
         || url.chars().any(char::is_control)
     {
-        return Err(Error::config(
-            "expected an HTTP(S) context URL without credentials, query, or fragment",
-        ));
+        return Err(Error::config("that doesn't look like a Coolify address.")
+            .hint("use just the address, like https://coolify.example.com"));
     }
     Ok(())
 }
@@ -292,12 +289,17 @@ pub fn print(ui: Ui, rows: &[Summary], json: bool) {
         .iter()
         .map(|row| {
             let default = match (ui.rich(), row.default) {
-                (true, true) => style("●").green().to_string(),
+                (true, true) => "active".to_owned(),
                 (true, false) => String::new(),
                 (false, default) => default.to_string(),
             };
             vec![row.name.to_owned(), row.fqdn.to_owned(), default]
         })
         .collect();
-    ui.table(&["NAME", "URL", "DEFAULT"], &cells);
+    let header: &[&str] = if ui.rich() {
+        &["NAME", "URL", ""]
+    } else {
+        &["NAME", "URL", "DEFAULT"]
+    };
+    ui.table(header, &cells);
 }

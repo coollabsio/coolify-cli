@@ -62,6 +62,10 @@ impl Error {
         Self::new(Kind::Network, message)
     }
 
+    pub fn cancelled(message: impl Into<String>) -> Self {
+        Self::new(Kind::Cancelled, message)
+    }
+
     /// Adds the next step that the user can take.
     #[must_use]
     pub fn hint(mut self, hint: impl Into<String>) -> Self {

@@ -3,7 +3,6 @@ mod config;
 mod context;
 mod error;
 mod project;
-mod theme;
 mod ui;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
@@ -21,6 +20,9 @@ struct Cli {
     /// Show the raw cause of errors.
     #[arg(long, short, global = true)]
     verbose: bool,
+    /// Plain output: no mascot, animation, or colors.
+    #[arg(long, short, global = true)]
+    quiet: bool,
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -57,37 +59,32 @@ enum ContextCommand {
         /// Context name.
         name: String,
     },
-    /// Make a context the default. Without a name, choose from a list.
+    /// Make a context the active one. Without a name, choose from a list.
     Use {
         /// Context name.
         name: Option<String>,
     },
-    /// Save a Coolify instance as a context. Asks for missing values at a
-    /// terminal.
+    /// Connect a Coolify instance and make it the active context. At a
+    /// terminal it asks for the values that are not given.
     #[command(after_help = "\
-The token is never a command-line argument, so it stays out of shell
-history and process lists. Without --token-stdin, the CLI reads
-COOLIFY_TOKEN, or asks for it at a terminal.
+A token passed as --token VALUE shows up in shell history and process
+lists. Prefer --token - and pipe it in.
 
 Examples:
   coolify context add
-  coolify context add production --url https://coolify.example.com
-  printf '%s' \"$TOKEN\" | coolify context add ci --url https://coolify.example.com --token-stdin")]
+  coolify context add --url coolify.example.com
+  printf '%s' \"$TOKEN\" | coolify context add --url coolify.example.com --token - --name prod")]
     Add {
-        /// Context name.
-        name: Option<String>,
-        /// Coolify URL, for example `https://coolify.example.com`.
+        /// Coolify address, for example `coolify.example.com`. Without a
+        /// scheme, https:// is used.
         #[arg(long)]
         url: Option<String>,
-        /// Read the API token from stdin.
+        /// API token, or `-` to read it from stdin.
         #[arg(long)]
-        token_stdin: bool,
-        /// Make the new context the default.
+        token: Option<String>,
+        /// Context name. The default comes from the address.
         #[arg(long)]
-        default: bool,
-        /// Save without checking the token against the API.
-        #[arg(long)]
-        no_verify: bool,
+        name: Option<String>,
     },
 }
 
@@ -108,7 +105,7 @@ struct ApiArgs {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.format == Format::Json;
-    let ui = ui::Ui::new(json, cli.verbose);
+    let ui = ui::Ui::new(json, cli.quiet, cli.verbose);
     let Some(command) = cli.command else {
         // A bare `coolify` shows help and succeeds, like `coolify --help`.
         Cli::command().print_help().ok();
@@ -117,14 +114,6 @@ fn main() -> ExitCode {
     let result = match command {
         Command::Version if json => {
             println!(r#"{{"version":"{VERSION}"}}"#);
-            Ok(())
-        }
-        Command::Version if ui.rich() => {
-            ui.header(&format!(
-                "v{VERSION} · {}/{}",
-                std::env::consts::OS,
-                std::env::consts::ARCH
-            ));
             Ok(())
         }
         Command::Version => {
@@ -137,7 +126,7 @@ fn main() -> ExitCode {
         }
         Command::Context(command) => context(command, ui, json),
         Command::Project(ProjectCommand::List(api)) => {
-            client(&api, ui).and_then(|client| project::list(&client, ui, json))
+            client(&api).and_then(|(client, label)| project::list(client, &label, ui, json))
         }
     };
     if let Err(error) = result {
@@ -147,22 +136,22 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Builds an API client and names its instance. Precedence: `--context`,
-/// then `COOLIFY_URL` with `COOLIFY_TOKEN`, then the default context.
-fn client(args: &ApiArgs, ui: ui::Ui) -> error::Result<api::Client> {
+/// Builds an API client and a label for its instance. Precedence:
+/// `--context`, then `COOLIFY_URL` with `COOLIFY_TOKEN`, then the active
+/// context.
+fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
     if args.context.is_none() {
         let var = |name| env::var(name).ok().filter(|v: &String| !v.is_empty());
         match (var("COOLIFY_URL"), var("COOLIFY_TOKEN")) {
             (Some(url), Some(token)) => {
                 config::check_url(&url)?;
                 let client = api::Client::new(&url, Some(&token))?;
-                ui.header(&format!("COOLIFY_URL · {url}"));
-                return Ok(client);
+                return Ok((client, api::host_of(&url)));
             }
             (None, None) => {}
             _ => {
                 return Err(error::Error::config(
-                    "set both COOLIFY_URL and COOLIFY_TOKEN, or neither",
+                    "set both COOLIFY_URL and COOLIFY_TOKEN, or neither.",
                 ));
             }
         }
@@ -170,8 +159,7 @@ fn client(args: &ApiArgs, ui: ui::Ui) -> error::Result<api::Client> {
     let cfg = config::Config::load(&config::path()?)?;
     let row = cfg.select(args.context.as_deref())?;
     let client = api::Client::new(&row.fqdn, row.token.as_deref())?;
-    ui.header(&format!("{} · {}", row.name, row.fqdn));
-    Ok(client)
+    Ok((client, row.name.clone()))
 }
 
 fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()> {
@@ -179,56 +167,31 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
         ContextCommand::List => context::list(ui, json),
         ContextCommand::Get { name } => context::get(ui, json, &name),
         ContextCommand::Use { name } => {
-            if name.is_none() && !ui.interactive() {
-                missing("context use", "<NAME>", "a context name");
+            if name.is_none() && !ui.can_prompt() {
+                missing("context use", "a context name");
             }
             context::switch(ui, json, name)
         }
-        ContextCommand::Add {
-            name,
-            url,
-            token_stdin,
-            default,
-            no_verify,
-        } => {
-            if !ui.interactive() {
-                if name.is_none() {
-                    missing("context add", "<NAME>", "a context name");
-                }
-                if url.is_none() {
-                    missing("context add", "--url <URL>", "the Coolify URL");
-                }
-                let env_token = env::var("COOLIFY_TOKEN").is_ok_and(|t| !t.trim().is_empty());
-                if !token_stdin && !env_token {
-                    missing(
-                        "context add",
-                        "--token-stdin",
-                        "a token (pipe it to --token-stdin or set COOLIFY_TOKEN)",
-                    );
+        ContextCommand::Add { url, token, name } => {
+            if !ui.can_prompt() {
+                for (value, flag) in [(&url, "--url"), (&token, "--token"), (&name, "--name")] {
+                    if value.is_none() {
+                        missing("context add", flag);
+                    }
                 }
             }
-            context::add(
-                ui,
-                json,
-                context::AddArgs {
-                    name,
-                    url,
-                    token_stdin,
-                    default,
-                    no_verify,
-                },
-            )
+            context::add(ui, json, context::AddArgs { url, token, name })
         }
     }
 }
 
 /// Without a terminal there is nobody to ask, so a missing value is a usage
 /// error (exit code 2) instead of a prompt that waits forever.
-fn missing(command: &str, arg: &str, what: &str) -> ! {
+fn missing(command: &str, what: &str) -> ! {
     Cli::command()
         .error(
             clap::error::ErrorKind::MissingRequiredArgument,
-            format!("`coolify {command}` needs {what} ({arg}) when it cannot ask for it"),
+            format!("`coolify {command}` needs {what} when it can't ask for it"),
         )
         .exit()
 }

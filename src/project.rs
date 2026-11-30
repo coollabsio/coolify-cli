@@ -1,5 +1,11 @@
-use crate::{api::Client, error::Result, ui::Ui};
-use console::style;
+use crate::{
+    api::Client,
+    error::Result,
+    ui::{
+        Face, Ui,
+        theme::{Tone, paint},
+    },
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -15,8 +21,12 @@ pub struct Project {
     pub extra: Map<String, Value>,
 }
 
-pub fn list(client: &Client, ui: Ui, json: bool) -> Result<()> {
-    let projects: Vec<Project> = ui.spin("Loading projects", || client.get("/projects"))?;
+/// Lists the projects of the instance that `label` names.
+pub fn list(client: Client, label: &str, ui: Ui, json: bool) -> Result<()> {
+    let projects: Vec<Project> = ui
+        .check(&format!("looking up projects on {label}…"), move || {
+            client.get("/projects")
+        })?;
     if json {
         println!(
             "{}",
@@ -24,9 +34,15 @@ pub fn list(client: &Client, ui: Ui, json: bool) -> Result<()> {
         );
         return Ok(());
     }
-    if ui.rich() && projects.is_empty() {
-        eprintln!("  {}\n", style("No projects yet.").for_stderr().dim());
-        return Ok(());
+    if ui.rich() {
+        match projects.len() {
+            0 => {
+                ui.say(Face::Idle, &format!("no projects on {label} yet."));
+                return Ok(());
+            }
+            1 => ui.say(Face::Happy, &format!("1 project on {label}.")),
+            n => ui.say(Face::Happy, &format!("{n} projects on {label}.")),
+        }
     }
     let rows: Vec<_> = projects
         .iter()
@@ -35,8 +51,8 @@ pub fn list(client: &Client, ui: Ui, json: bool) -> Result<()> {
             let description = p.description.as_deref().unwrap_or("").escape_debug();
             if ui.rich() {
                 vec![
-                    style(name).bold().to_string(),
-                    style(uuid).dim().to_string(),
+                    name.to_string(),
+                    paint(&uuid.to_string(), Tone::Dim),
                     description.to_string(),
                 ]
             } else {
@@ -50,16 +66,8 @@ pub fn list(client: &Client, ui: Ui, json: bool) -> Result<()> {
         &["UUID", "NAME", "DESCRIPTION"]
     };
     ui.table(header, &rows);
-    if ui.rich() {
-        let count = match rows.len() {
-            1 => "1 project".to_owned(),
-            n => format!("{n} projects"),
-        };
-        eprintln!("\n  {}\n", crate::theme::dim().apply_to(count));
-    }
     Ok(())
 }
-
 #[cfg(test)]
 mod tests {
     use serde_json::Value;

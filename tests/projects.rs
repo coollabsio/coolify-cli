@@ -213,7 +213,7 @@ fn errors_carry_a_next_step() {
     let out = f.run(&["project", "list", "--context", "second"]);
     let text = String::from_utf8(out.stderr).unwrap();
     assert!(
-        text.starts_with("error: plain http only works for localhost."),
+        text.starts_with("plain http only works for localhost."),
         "{text}"
     );
     assert!(text.contains("\nhint: use an https:// address"), "{text}");

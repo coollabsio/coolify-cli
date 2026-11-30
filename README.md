@@ -43,7 +43,7 @@ Use `cargo test --locked` to run the tests. Use `cargo build --release --locked`
 A context is a saved Coolify instance: a name, a URL, and an API token. Contexts are stored in `~/.config/coolify/config.json` on Linux and macOS, or `%APPDATA%\coolify\config.json` on Windows. The file is the same as the Go CLI's, so existing contexts work.
 
 ```sh
-coolify context add          # asks for the name, URL, and token
+coolify context add          # asks for the address, token, and name
 coolify context list
 coolify context get staging --format json
 coolify context use staging
@@ -52,14 +52,15 @@ coolify project list
 coolify project list --context production --format json
 ```
 
-`context add` checks the token with `GET /version` before it saves the context. Use `--no-verify` to skip the check. The first context becomes the default. The token is never a command-line argument, so it stays out of shell history and process lists. Without a terminal, give every value up front:
+`context add` asks one question at a time: the address (a bare host gets `https://`), an API token from `<address>/security/api-tokens`, and a name (suggested from the address, for example `example` for `coolify.example.com`). It checks the address with `GET /api/health` and the token with `GET /api/v1/version`, and reads the team name if the token may. A wrong answer never ends the flow: fix it and press Enter. The new context becomes the active one. Ctrl+C or Esc stops without saving (exit code 130).
+
+Give values as flags to skip their questions. Without a terminal, all three are required:
 
 ```sh
-printf '%s' "$TOKEN" | coolify context add ci --url https://coolify.example.com --token-stdin
-COOLIFY_TOKEN=... coolify context add ci --url https://coolify.example.com
+printf '%s' "$TOKEN" | coolify context add --url coolify.example.com --token - --name prod
 ```
 
-Without a terminal, a missing name, URL, or token is a usage error (exit code 2). The CLI never waits for input that nobody can give. Context output includes the name, URL, and default flag, never the token. Changes to the config are atomic, and a new config file is readable only by you. The project command requires HTTPS for remote instances and accepts HTTP for loopback addresses. Use `--context` for a single request or `context use` to change the default.
+`--token -` reads the token from stdin. A token passed as `--token VALUE` shows up in shell history and process lists, so prefer stdin. Without a terminal, a missing value is a usage error (exit code 2): the CLI never waits for input that nobody can give. Context output includes the name, URL, and default flag, never the token. Changes to the config are atomic, and a new config file is readable only by you. The project command requires HTTPS for remote instances and accepts HTTP for loopback addresses. Use `--context` for a single request or `context use` to change the default.
 
 In CI and containers, set `COOLIFY_URL` and `COOLIFY_TOKEN` instead of a config file. API commands then use these values and do not read the config file. `--context` still selects a saved context. If only one of the two variables is set, the command fails.
 
@@ -71,7 +72,18 @@ The project list follows `GET /api/v1/projects` in the pinned API schema. See [A
 
 ## Output
 
-At a terminal, commands use the Coolify look: a purple `coolify` header, a label column for prompts and status lines, aligned tables, a summary card, and errors with a red `error` badge and the next step. The exact Coolify purple needs a true-color terminal (`COLORTERM=truecolor`); other terminals get the nearest 256-color purple. When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, the output is plain and stable: tab-separated rows with a header line. `--format json` always prints JSON. Spinners and status lines go to stderr, so stdout has only data. Set `NO_COLOR=1` to turn off colors.
+At a terminal, a small mascot reports what happens, and everything else stays quiet:
+
+```text
+( •_•)      hey, let's connect a Coolify instance.
+
+where does it live?
+› coolify.example.com▍
+```
+
+It glances around while it checks something, shows `(•_• ;)` when something needs fixing, and puts on sunglasses `(⌐■_■)` when it's done. Terminals without UTF-8 get ASCII faces. Colors use true color where `COLORTERM=truecolor` is set, else 256 colors; `NO_COLOR=1` turns them off.
+
+When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, or you pass `--quiet`, the output is plain and stable: no mascot, no animation, tab-separated rows with a header line, and one line for a result such as `context prod added (Coolify 4.0.0, Root Team)`. `--format json` always prints JSON.
 
 ## Docker
 
@@ -90,7 +102,7 @@ To use saved contexts, mount the config folder at `/home/coolify/.config/coolify
 
 ## Exit codes and errors
 
-A failed command prints `error:` and, when there is a clear next step, `hint:` on stderr. With `--format json`, it prints one JSON line instead: `{"error":{"kind":"auth","message":"...","hint":"..."}}`. The `hint` field is present only when there is a hint. Argument errors are always plain text.
+A failed command says what went wrong in plain words on stderr, for example `that token didn't work.`, followed by a `hint:` line when there is a clear next step. `--verbose` adds the raw cause (`cause: …`), such as the TLS or DNS error. With `--format json`, it prints one JSON line instead: `{"error":{"kind":"auth","message":"...","hint":"..."}}`. The `hint` field is present only when there is a hint, and `cause` only with `--verbose`. Argument errors are always plain text.
 
 | Code | Kind | Meaning |
 |---|---|---|

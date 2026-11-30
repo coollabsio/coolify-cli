@@ -10,16 +10,23 @@ fn fresh() -> Fixture {
     f
 }
 
+fn add<'a>(url: &'a str, name: &'a str) -> Vec<&'a str> {
+    vec!["context", "add", "--url", url, "--name", name]
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8(bytes.to_vec()).unwrap()
+}
+
 #[test]
-fn first_context_is_created_private_and_default() {
+fn first_context_is_created_private_and_active() {
     let (url, server) = serve_routes(coolify_routes(), 3);
     let f = fresh();
-    let out = f.run_with_env(
-        &["context", "add", "prod", "--url", &url, "--format", "json"],
-        &[("COOLIFY_TOKEN", "env-secret")],
-    );
+    let mut args = add(&url, "prod");
+    args.extend(["--token", "flag-secret", "--format", "json"]);
+    let out = f.run(&args);
     let heads = server.join().unwrap();
-    assert!(out.status.success(), "{:?}", out.stderr);
+    assert!(out.status.success(), "{}", text(&out.stderr));
     // The health check needs no token and must not get one.
     assert_eq!(heads[0][0], "GET /api/health HTTP/1.1");
     assert!(
@@ -31,17 +38,16 @@ fn first_context_is_created_private_and_default() {
     assert!(
         heads[1]
             .iter()
-            .any(|h| h.eq_ignore_ascii_case("authorization: Bearer env-secret"))
+            .any(|h| h.eq_ignore_ascii_case("authorization: Bearer flag-secret"))
     );
     assert_eq!(heads[2][0], "GET /api/v1/teams/current HTTP/1.1");
     let rows: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(rows[0]["name"], "prod");
     assert_eq!(rows[0]["default"], true);
-    assert!(!String::from_utf8_lossy(&out.stdout).contains("secret"));
+    assert!(!text(&out.stdout).contains("secret"));
     let doc = f.read();
-    assert_eq!(doc["instances"][0]["token"], "env-secret");
-    // The URL is saved without the trailing slash.
-    assert_eq!(doc["instances"][0]["fqdn"], url.trim_end_matches('/'));
+    assert_eq!(doc["instances"][0]["token"], "flag-secret");
+    assert_eq!(doc["instances"][0]["fqdn"], url);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -52,99 +58,123 @@ fn first_context_is_created_private_and_default() {
 }
 
 #[test]
-fn token_from_stdin_and_default_flag() {
+fn plain_output_is_one_line() {
+    let (url, server) = serve_routes(coolify_routes(), 3);
     let f = Fixture::new("https://two.invalid");
-    let add = |name: &str, extra: &[&str]| {
-        let mut args = vec![
-            "context",
-            "add",
-            name,
-            "--url",
-            "https://three.invalid",
-            "--token-stdin",
-            "--no-verify",
-        ];
-        args.extend_from_slice(extra);
-        f.run_with_stdin(&args, &[], "  stdin-secret\n")
-    };
-    let out = add("third", &[]);
-    assert!(out.status.success(), "{:?}", out.stderr);
+    let mut args = add(&url, "prod");
+    args.extend(["--token", "flag-secret"]);
+    let out = f.run(&args);
+    server.join().unwrap();
+    assert_eq!(text(&out.stderr), "");
+    assert_eq!(
+        text(&out.stdout),
+        "context prod added (Coolify 4.0.0-beta.460, Root Team)\n"
+    );
+}
+
+#[test]
+fn token_from_stdin_and_the_new_context_is_active() {
+    let (url, server) = serve_routes(coolify_routes(), 3);
+    let f = Fixture::new("https://two.invalid");
+    let mut args = add(&url, "third");
+    args.extend(["--token", "-"]);
+    let out = f.run_with_stdin(&args, &[], "  stdin-secret\n");
+    server.join().unwrap();
+    assert!(out.status.success(), "{}", text(&out.stderr));
     let doc = f.read();
     assert_eq!(doc["instances"][2]["token"], "stdin-secret");
-    // The existing default stays.
-    assert_eq!(doc["instances"][0]["default"], true);
-    assert!(doc["instances"][2].get("default").is_none());
-    assert_eq!(doc["future"], serde_json::json!([1, 2]));
-
-    let out = add("fourth", &["--default"]);
-    assert!(out.status.success(), "{:?}", out.stderr);
-    let doc = f.read();
+    assert_eq!(doc["instances"][2]["default"], true);
     assert!(doc["instances"][0].get("default").is_none());
-    assert_eq!(doc["instances"][3]["default"], true);
+    assert_eq!(doc["future"], serde_json::json!([1, 2]));
 }
 
 #[test]
-fn invalid_input_changes_nothing() {
+fn a_scoped_token_has_no_team() {
+    let mut routes = coolify_routes();
+    routes[2] = (
+        "/api/v1/teams/current",
+        response(
+            "403 Forbidden",
+            br#"{"message":"This API token is limited to selected projects, environments, or resources, so it cannot use this endpoint."}"#,
+        ),
+    );
+    let (url, server) = serve_routes(routes, 3);
     let f = Fixture::new("https://two.invalid");
-    let before = fs::read(&f.path).unwrap();
-    let token = [("COOLIFY_TOKEN", "env-secret")];
-    for (args, code) in [
+    let mut args = add(&url, "scoped");
+    args.extend(["--token", "t"]);
+    let out = f.run(&args);
+    server.join().unwrap();
+    assert_eq!(
+        text(&out.stdout),
+        "context scoped added (Coolify 4.0.0-beta.460)\n"
+    );
+}
+
+#[test]
+fn failures_are_explained_and_nothing_is_saved() {
+    let health = || ("/api/health", response("200 OK", b"OK"));
+    for (routes, count, code, stderr) in [
         (
-            &[
-                "context",
-                "add",
-                "first",
-                "--url",
-                "https://x.invalid",
-                "--no-verify",
-            ][..],
-            3,
+            vec![("/api/health", response("404 Not Found", b"<html>"))],
+            1,
+            1,
+            "that's a website, but not Coolify.\nhint: check the address of your Coolify dashboard\n",
         ),
         (
-            &[
-                "context",
-                "add",
-                "new",
-                "--url",
-                "http://x.invalid",
-                "--no-verify",
+            vec![
+                health(),
+                ("/api/v1/version", response("401 Unauthorized", b"")),
             ],
-            3,
+            2,
+            4,
+            "that token didn't work.\nhint: create a new one in Coolify under Keys & Tokens\n",
         ),
         (
-            &[
-                "context",
-                "add",
-                "new",
-                "--url",
-                "https://u@x.invalid",
-                "--no-verify",
+            vec![
+                health(),
+                (
+                    "/api/v1/version",
+                    response(
+                        "403 Forbidden",
+                        br#"{"message":"Missing required permissions: read"}"#,
+                    ),
+                ),
             ],
-            3,
+            2,
+            4,
+            "that token is missing the read permission.\nhint: create a token with that permission in Coolify under Keys & Tokens\n",
         ),
         (
-            &[
-                "context",
-                "add",
-                " ",
-                "--url",
-                "https://x.invalid",
-                "--no-verify",
-            ],
-            3,
+            vec![(
+                "/api/health",
+                response(
+                    "503 Service Unavailable",
+                    b"Database migrations are running.",
+                ),
+            )],
+            1,
+            1,
+            "Coolify on 127.0.0.1",
         ),
     ] {
-        let mut args = args.to_vec();
-        args.extend(["--format", "json"]);
-        let out = f.run_with_env(&args, &token);
-        assert_eq!(out.status.code(), Some(code), "{args:?}");
-        assert!(!json_error(&out).1.contains("secret"));
+        let (url, server) = serve_routes(routes, count);
+        let f = Fixture::new("https://two.invalid");
+        let before = fs::read(&f.path).unwrap();
+        let mut args = add(&url, "new");
+        args.extend(["--token", "bad-secret"]);
+        let out = f.run(&args);
+        server.join().unwrap();
+        assert_eq!(out.status.code(), Some(code), "{stderr}");
+        assert_eq!(text(&out.stdout), "");
+        let got = text(&out.stderr);
+        assert!(got.starts_with(stderr), "{got}");
+        assert!(!got.contains("secret"));
+        assert_eq!(fs::read(&f.path).unwrap(), before);
     }
-    assert_eq!(fs::read(&f.path).unwrap(), before);
 }
 
 #[test]
-fn rejected_token_is_not_saved() {
+fn verbose_shows_the_cause() {
     let (url, server) = serve_routes(
         vec![
             ("/api/health", response("200 OK", b"OK")),
@@ -153,36 +183,57 @@ fn rejected_token_is_not_saved() {
         2,
     );
     let f = Fixture::new("https://two.invalid");
-    let before = fs::read(&f.path).unwrap();
-    let out = f.run_with_env(
-        &["context", "add", "new", "--url", &url, "--format", "json"],
-        &[("COOLIFY_TOKEN", "bad-secret")],
-    );
+    let mut args = add(&url, "new");
+    args.extend(["--token", "t", "--verbose"]);
+    let out = f.run(&args);
     server.join().unwrap();
-    assert_eq!(out.status.code(), Some(4));
-    assert_eq!(json_error(&out).0, "auth");
+    assert!(text(&out.stderr).ends_with("\ncause: HTTP 401\n"));
+}
+
+#[test]
+fn invalid_input_fails_before_the_network() {
+    let f = Fixture::new("https://two.invalid");
+    let before = fs::read(&f.path).unwrap();
+    for (url, name, message) in [
+        (
+            "https://x.invalid",
+            "first",
+            "you already have one called first.",
+        ),
+        (
+            "http://x.invalid",
+            "new",
+            "plain http only works for localhost.",
+        ),
+        (
+            "https://u@x.invalid",
+            "new",
+            "that doesn't look like a Coolify address.",
+        ),
+        ("https://x.invalid", " ", "give it a name."),
+    ] {
+        let mut args = add(url, name);
+        args.extend(["--token", "secret", "--format", "json"]);
+        let out = f.run(&args);
+        assert_eq!(out.status.code(), Some(3), "{url} {name}");
+        assert_eq!(json_error(&out).1, message);
+    }
     assert_eq!(fs::read(&f.path).unwrap(), before);
 }
 
 #[test]
 fn missing_values_are_usage_errors_without_a_terminal() {
     let f = Fixture::new("https://two.invalid");
-    for (args, vars) in [
-        (
-            &["context", "add", "--url", "https://x.invalid"][..],
-            &[("COOLIFY_TOKEN", "t")][..],
-        ),
-        (&["context", "add", "new"], &[("COOLIFY_TOKEN", "t")]),
-        (
-            &["context", "add", "new", "--url", "https://x.invalid"],
-            &[],
-        ),
-        (&["context", "use"], &[]),
+    for args in [
+        &["context", "add", "--token", "t", "--name", "n"][..],
+        &["context", "add", "--url", "x.example", "--name", "n"],
+        &["context", "add", "--url", "x.example", "--token", "t"],
+        &["context", "use"],
     ] {
-        let out = f.run_with_env(args, vars);
+        let out = f.run(args);
         assert_eq!(out.status.code(), Some(2), "{args:?}");
-        let stderr = String::from_utf8(out.stderr).unwrap();
-        assert!(stderr.contains("when it cannot ask"), "{stderr}");
+        let stderr = text(&out.stderr);
+        assert!(stderr.contains("when it can't ask"), "{stderr}");
     }
 }
 
@@ -192,8 +243,5 @@ fn missing_config_points_to_context_add() {
     let out = f.run(&["context", "list", "--format", "json"]);
     assert_eq!(out.status.code(), Some(3));
     let error: Value = serde_json::from_slice(&out.stderr).unwrap();
-    assert_eq!(
-        error["error"]["hint"],
-        "Add a context with: coolify context add"
-    );
+    assert_eq!(error["error"]["hint"], "add one with coolify context add");
 }
