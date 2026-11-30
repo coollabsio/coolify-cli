@@ -108,6 +108,21 @@ pub fn strong(text: &str, tone: Tone) -> String {
     }
 }
 
+/// Bold text on a colored background, without padding: `[ERROR]` on
+/// rose, or a done tag in purple text.
+pub fn flag(text: &str, kind: Badge) -> String {
+    let fg = color((250, 250, 250), 255, 3);
+    let bg = match kind {
+        Badge::Active => color((124, 58, 237), 92, 4),
+        Badge::Error => color((225, 29, 72), 161, 4),
+        Badge::Done => return paint(text, Tone::Purple),
+    };
+    match (bg, fg) {
+        (Some(bg), Some(fg)) => format!("\x1b[1;{fg};{bg}m{text}\x1b[0m"),
+        _ => text.to_owned(),
+    }
+}
+
 /// White on violet, like a tag: ` Coolify `.
 pub fn chip(text: &str) -> String {
     match (color((124, 58, 237), 92, 4), color((250, 250, 250), 255, 3)) {

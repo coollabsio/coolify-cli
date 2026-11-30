@@ -105,6 +105,9 @@ coolify style --list     # see all styles
 | `minimal` | One quiet line per step, like Vercel's CLI |
 | `clack` | A connected gutter of steps, like the Svelte and Nuxt installers |
 | `retro` | ASCII boot log with `[ OK ]` and `[FAIL]` |
+| `cloud` | A version header, `?` prompts, and emoji status lines, like Cloudflare's Wrangler |
+| `boxed` | Rounded boxes around the key moments, like the Netlify CLI |
+| `emoji` | An emoji on every line, like the Vue CLI |
 
 The choice is saved in `cli.json` next to the contexts (`~/.config/coolify/cli.json`). It is a separate file because the Go CLI drops unknown fields when it saves `config.json`. For one run, use `--style <name>`; for a shell, set `COOLIFY_STYLE`. Precedence: `--style`, then `COOLIFY_STYLE`, then the saved style. Styles change only the look at a terminal: plain and JSON output stay the same.
 

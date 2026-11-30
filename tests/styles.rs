@@ -76,11 +76,14 @@ fn unknown_styles_are_rejected() {
     assert_eq!(out.status.code(), Some(3));
     assert_eq!(
         text(&out.stderr),
-        "COOLIFY_STYLE is set to an unknown style: fancy.\nhint: Use one of: coolify, minimal, clack, retro.\n"
+        "COOLIFY_STYLE is set to an unknown style: fancy.\nhint: Use one of: coolify, minimal, clack, retro, cloud, boxed, emoji.\n"
     );
     let out = f.run(&["style", "fancy"]);
     assert_eq!(out.status.code(), Some(2));
-    assert!(text(&out.stderr).contains("[possible values: coolify, minimal, clack, retro]"));
+    assert!(
+        text(&out.stderr)
+            .contains("[possible values: coolify, minimal, clack, retro, cloud, boxed, emoji]")
+    );
 }
 
 #[test]
@@ -93,6 +96,9 @@ fn list_is_plain_without_a_terminal() {
          coolify\tMascot, step labels, and a checklist\ttrue\n\
          minimal\tOne quiet line per step\tfalse\n\
          clack\tA connected gutter of steps\tfalse\n\
-         retro\tASCII boot log with [ OK ] and [FAIL]\tfalse\n"
+         retro\tASCII boot log with [ OK ] and [FAIL]\tfalse\n\
+         cloud\tVersion header, prompts, and emoji lines\tfalse\n\
+         boxed\tRounded boxes around the key moments\tfalse\n\
+         emoji\tAn emoji on every line\tfalse\n"
     );
 }

@@ -10,6 +10,10 @@ use crate::error::{Error, Kind};
 use clap::ValueEnum;
 use std::time::Duration;
 
+mod boxed;
+mod cloud;
+mod emoji;
+
 /// How rich output looks. Plain output for scripts is the same in every
 /// style.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, ValueEnum)]
@@ -23,13 +27,28 @@ pub enum Style {
     Clack,
     /// An ASCII boot log with [ OK ] and [FAIL].
     Retro,
+    /// A version header, `?` prompts, and emoji lines, like Cloudflare's
+    /// Wrangler.
+    Cloud,
+    /// Rounded boxes and `◈` steps, like the Netlify CLI.
+    Boxed,
+    /// An emoji on every line, like the Vue CLI.
+    Emoji,
 }
 
 /// What the user sees under the "Fix it" problem state.
 const FIX: &str = "Fix it and press Enter";
 
 impl Style {
-    pub const ALL: [Self; 4] = [Self::Coolify, Self::Minimal, Self::Clack, Self::Retro];
+    pub const ALL: [Self; 7] = [
+        Self::Coolify,
+        Self::Minimal,
+        Self::Clack,
+        Self::Retro,
+        Self::Cloud,
+        Self::Boxed,
+        Self::Emoji,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -37,6 +56,9 @@ impl Style {
             Self::Minimal => "minimal",
             Self::Clack => "clack",
             Self::Retro => "retro",
+            Self::Cloud => "cloud",
+            Self::Boxed => "boxed",
+            Self::Emoji => "emoji",
         }
     }
 
@@ -46,6 +68,9 @@ impl Style {
             Self::Minimal => "One quiet line per step",
             Self::Clack => "A connected gutter of steps",
             Self::Retro => "ASCII boot log with [ OK ] and [FAIL]",
+            Self::Cloud => "Version header, prompts, and emoji lines",
+            Self::Boxed => "Rounded boxes around the key moments",
+            Self::Emoji => "An emoji on every line",
         }
     }
 
@@ -64,8 +89,8 @@ impl Style {
     pub fn column(self) -> usize {
         match self {
             Self::Coolify => mascot::COLUMN,
-            Self::Minimal => 2,
-            Self::Clack => 3,
+            Self::Minimal | Self::Cloud | Self::Boxed => 2,
+            Self::Clack | Self::Emoji => 3,
             Self::Retro => 7,
         }
     }
@@ -74,9 +99,10 @@ impl Style {
     pub fn frame_time(self) -> Duration {
         Duration::from_millis(match self {
             Self::Coolify => return mascot::CHECK_FRAME,
-            Self::Minimal => 80,
+            Self::Minimal | Self::Cloud | Self::Boxed => 80,
             Self::Clack => 120,
             Self::Retro => 150,
+            Self::Emoji => 100,
         })
     }
 
@@ -85,7 +111,7 @@ impl Style {
         match self {
             Self::Coolify => Some(String::new()),
             Self::Clack => Some(paint(self.g(ui, "│", "|"), Tone::Purple)),
-            Self::Minimal | Self::Retro => None,
+            Self::Minimal | Self::Retro | Self::Cloud | Self::Boxed | Self::Emoji => None,
         }
     }
 
@@ -152,11 +178,17 @@ pub fn spinner(style: Style, ui: Ui, frame: usize) -> String {
             let face = mascot::CHECKING[frame % mascot::CHECKING.len()];
             face.text(ui.unicode()).to_owned()
         }
-        Style::Minimal if style.unicode(ui) => {
+        Style::Minimal | Style::Cloud if style.unicode(ui) => {
             pick(&["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"])
         }
         Style::Clack if style.unicode(ui) => pick(&["◒", "◐", "◓", "◑"]),
-        Style::Minimal | Style::Clack => pick(&["|", "/", "-", "\\"]),
+        Style::Boxed if style.unicode(ui) => pick(&["⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"]),
+        Style::Emoji if style.unicode(ui) => {
+            pick(&["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"])
+        }
+        Style::Minimal | Style::Clack | Style::Cloud | Style::Boxed | Style::Emoji => {
+            pick(&["|", "/", "-", "\\"])
+        }
         Style::Retro => pick(&["[.   ]", "[..  ]", "[... ]", "[ ...]", "[  ..]", "[   .]"]),
     };
     paint(&text, Tone::Purple)
@@ -164,8 +196,8 @@ pub fn spinner(style: Style, ui: Ui, frame: usize) -> String {
 
 /// A status line: a symbol for `face`, then the message at the style's
 /// column. Used for messages outside of steps and for errors.
-pub fn say(style: Style, ui: Ui, face: Face, message: &str) -> String {
-    let message = paint(message, Tone::Bright);
+pub fn say(style: Style, ui: Ui, face: Face, text: &str) -> String {
+    let message = paint(text, Tone::Bright);
     let (symbol, tone) = match (style, face) {
         (Style::Coolify, _) => return format!("{}{message}", face.render(ui.unicode())),
         (Style::Minimal, Face::Problem) => (style.g(ui, "✗", "x"), Tone::Rose),
@@ -179,6 +211,10 @@ pub fn say(style: Style, ui: Ui, face: Face, message: &str) -> String {
         (Style::Retro, Face::Cancelled) => ("[STOP]", Tone::Dim),
         (Style::Retro, Face::Found | Face::Happy) => ("[ OK ]", Tone::Green),
         (Style::Retro, _) => ("[INFO]", Tone::Purple),
+        (Style::Cloud, Face::Problem) => return cloud::error_line(ui, text),
+        (Style::Cloud, _) => cloud::symbol(ui, face),
+        (Style::Boxed, _) => boxed::symbol(ui, face),
+        (Style::Emoji, _) => emoji::symbol(ui, face),
     };
     let space = " ".repeat(style.column() - theme::width(symbol));
     format!("{}{space}{message}", paint(symbol, tone))
@@ -213,6 +249,9 @@ pub fn step(style: Style, ui: Ui, question: &Question, view: &View) -> Vec<Strin
         Style::Minimal => minimal_step(ui, question, view),
         Style::Clack => clack_step(ui, question, view),
         Style::Retro => retro_step(ui, question, view),
+        Style::Cloud => cloud::step(ui, question, view),
+        Style::Boxed => boxed::step(ui, question, view),
+        Style::Emoji => emoji::step(ui, question, view),
     }
 }
 
@@ -497,9 +536,11 @@ pub fn select(
             paint("[ ?? ]", Tone::Purple),
             paint(question.text, Tone::Bright)
         )],
+        Style::Cloud => vec![cloud::select_head(ui, question)],
+        Style::Boxed => vec![boxed::select_head(ui, question)],
+        Style::Emoji => vec![emoji::select_head(ui, question)],
     };
     match style {
-        Style::Coolify => lines.extend(rows(&style.pad(), ui.arrow(), " ")),
         Style::Minimal => lines.extend(rows("  ", ui.arrow(), " ")),
         Style::Clack => {
             let bar = format!("{}  ", paint(style.g(ui, "│", "|"), Tone::Purple));
@@ -507,6 +548,10 @@ pub fn select(
             lines.push(paint(style.g(ui, "└", "+"), Tone::Purple));
         }
         Style::Retro => lines.extend(rows(&style.pad(), ">", " ")),
+        Style::Cloud => lines.extend(rows("  ", style.g(ui, "❯", ">"), " ")),
+        Style::Coolify | Style::Boxed | Style::Emoji => {
+            lines.extend(rows(&style.pad(), ui.arrow(), " "));
+        }
     }
     lines
 }
@@ -528,11 +573,15 @@ pub fn banner(style: Style, ui: Ui, frame: &str, tone: Tone, message: &str) -> V
             strong("== Coolify ==", Tone::Purple),
             paint(message, Tone::Bright)
         )],
+        Style::Cloud => cloud::banner(ui, message),
+        Style::Boxed => boxed::banner(ui, message),
+        Style::Emoji => emoji::banner(ui, message),
     }
 }
 
 /// The end of a flow, for the styles without the sunglasses banner.
 pub fn closing(style: Style, ui: Ui, message: &str) -> Vec<String> {
+    let plain = message;
     let message = strong(message, Tone::Bright);
     match style {
         Style::Coolify | Style::Minimal => {
@@ -546,11 +595,20 @@ pub fn closing(style: Style, ui: Ui, message: &str) -> Vec<String> {
             paint(style.g(ui, "└", "+"), Tone::Purple)
         )],
         Style::Retro => vec![format!("{} {message}", paint("[ OK ]", Tone::Green))],
+        Style::Cloud => cloud::closing(ui, plain),
+        Style::Boxed => boxed::closing(ui, plain),
+        Style::Emoji => emoji::closing(ui, plain),
     }
 }
 
 /// What happened, as a list of finished tasks.
 pub fn checklist(style: Style, ui: Ui, title: &str, items: &[String]) -> Vec<String> {
+    match style {
+        Style::Cloud => return cloud::checklist(ui, title, items),
+        Style::Boxed => return boxed::checklist(ui, title, items),
+        Style::Emoji => return emoji::checklist(ui, title, items),
+        _ => {}
+    }
     let pad = style.pad();
     let item = |text: &String, mark: &str| {
         format!(
@@ -584,6 +642,8 @@ pub fn checklist(style: Style, ui: Ui, title: &str, items: &[String]) -> Vec<Str
             paint("[ OK ]", Tone::Green),
             strong(title, Tone::Bright)
         )],
+        // These styles have their own checklist, returned above.
+        Style::Cloud | Style::Boxed | Style::Emoji => Vec::new(),
     };
     match style {
         Style::Clack => {
@@ -620,6 +680,12 @@ pub fn next(style: Style, ui: Ui, commands: &[(&str, &str)]) -> Vec<String> {
             paint(about, Tone::Dim)
         )
     };
+    match style {
+        Style::Cloud => return cloud::next(ui, command, commands),
+        Style::Boxed => return boxed::next(command, commands),
+        Style::Emoji => return emoji::next(ui, command, commands),
+        _ => {}
+    }
     let mut lines: Vec<String> = match style {
         Style::Coolify => commands
             .iter()
@@ -664,6 +730,8 @@ pub fn next(style: Style, ui: Ui, commands: &[(&str, &str)]) -> Vec<String> {
                 )
             })
             .collect(),
+        // These styles have their own next block, returned above.
+        Style::Cloud | Style::Boxed | Style::Emoji => Vec::new(),
     };
     if matches!(style, Style::Coolify | Style::Minimal) {
         lines.push(String::new());
@@ -823,5 +891,89 @@ mod tests {
                 "└  You're all set.",
             ]
         );
+    }
+
+    #[test]
+    fn new_styles_answered_steps() {
+        assert_eq!(
+            done(Style::Cloud),
+            ["✔ Where does it live? … coolify.example.com"]
+        );
+        assert_eq!(
+            done(Style::Boxed),
+            ["✔ Where does it live? coolify.example.com"]
+        );
+        assert_eq!(
+            done(Style::Emoji),
+            ["🌐 Where does it live? coolify.example.com"]
+        );
+    }
+
+    #[test]
+    fn every_style_has_an_ascii_fallback() {
+        let ui = Ui::for_tests(false);
+        let question = Question {
+            label: "url",
+            text: "Where does it live?",
+            link: None,
+        };
+        for style in Style::ALL {
+            let mut lines = step(
+                style,
+                ui,
+                &question,
+                &View::Problem {
+                    input: "x_",
+                    message: "Hmm.",
+                    cause: None,
+                },
+            );
+            lines.extend(super::banner(
+                style,
+                ui,
+                "( o_o)",
+                crate::ui::theme::Tone::Purple,
+                "Hey.",
+            ));
+            lines.extend(checklist(style, ui, "Connected.", &["Found it".into()]));
+            lines.extend(next(
+                style,
+                ui,
+                &[("coolify project list", "See your projects")],
+            ));
+            lines.extend(closing(style, ui, "Done."));
+            lines.push(super::say(style, ui, Face::Problem, "Hmm."));
+            assert!(lines.iter().all(|l| l.is_ascii()), "{style:?}: {lines:?}");
+        }
+    }
+
+    #[test]
+    fn boxes_have_straight_sides() {
+        for unicode in [true, false] {
+            let ui = Ui::for_tests(unicode);
+            for lines in [
+                super::banner(
+                    Style::Boxed,
+                    ui,
+                    "",
+                    crate::ui::theme::Tone::Purple,
+                    "Hey, let's connect a Coolify instance.",
+                ),
+                checklist(
+                    Style::Boxed,
+                    ui,
+                    "Connected.",
+                    &["Found Coolify 4.0.0 at a-very-long-host.example.com".into()],
+                ),
+                closing(Style::Boxed, ui, "Done."),
+            ] {
+                let widths: Vec<usize> = lines
+                    .iter()
+                    .filter(|l| !l.is_empty())
+                    .map(|l| crate::ui::theme::width(l))
+                    .collect();
+                assert!(widths.windows(2).all(|w| w[0] == w[1]), "{lines:?}");
+            }
+        }
     }
 }
