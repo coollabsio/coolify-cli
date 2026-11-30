@@ -407,15 +407,7 @@ fn sync(
 }
 
 fn read_file(path: &str) -> Result<String> {
-    use std::io::Read;
-    let mut text = String::new();
-    let read = if path == "-" {
-        std::io::stdin().take(1 << 20).read_to_string(&mut text)
-    } else {
-        std::fs::File::open(path).and_then(|f| f.take(1 << 20).read_to_string(&mut text))
-    };
-    read.map_err(|e| Error::config(format!("Couldn't read {path}.")).cause(e.to_string()))?;
-    Ok(text)
+    resource::read_text(path, 1 << 20)
 }
 
 /// Parses a .env file: `KEY=value`, `KEY="value"`, `KEY='value'`, quoted

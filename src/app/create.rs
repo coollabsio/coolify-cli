@@ -261,12 +261,7 @@ fn dockerfile(input: &str) -> Result<String> {
     if input != "-" {
         return Ok(input.to_owned());
     }
-    let mut text = String::new();
-    std::io::Read::read_to_string(
-        &mut std::io::Read::take(std::io::stdin(), 1 << 20),
-        &mut text,
-    )
-    .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
+    let text = crate::resource::read_text("-", 1 << 20)?;
     if text.trim().is_empty() {
         return Err(Error::config("The Dockerfile on stdin is empty."));
     }

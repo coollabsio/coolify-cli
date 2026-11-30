@@ -287,3 +287,31 @@ fn shared_commands_use_the_service_path() {
         assert_eq!(line, expected);
     }
 }
+
+/// A compose file on stdin that is longer than the limit is an error, not
+/// a file cut short.
+#[test]
+fn long_compose_on_stdin_is_refused() {
+    let f = Fixture::new("http://127.0.0.1:1");
+    let big = format!("services:\n{}", " ".repeat(1 << 20));
+    let out = f.run_with_stdin(
+        &[
+            "service",
+            "create",
+            "--server-uuid",
+            "s1",
+            "--project-uuid",
+            "p1",
+            "--environment-name",
+            "production",
+            "--docker-compose",
+            "-",
+            "--context",
+            "second",
+        ],
+        &[],
+        &big,
+    );
+    assert_eq!(out.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Stdin has more than 1024 KB"));
+}

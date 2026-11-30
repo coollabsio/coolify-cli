@@ -5,7 +5,7 @@
 
 use super::Target;
 use crate::{
-    error::{Error, Result},
+    error::Result,
     resource::{self, Column, Noun, col, put},
     ui::Ui,
 };
@@ -437,13 +437,5 @@ pub fn proxy(command: Proxy, ui: Ui, json: bool) -> Result<()> {
 
 /// A text file, or stdin for `-`, up to 1 MiB.
 fn read_file(path: &str) -> Result<String> {
-    use std::io::Read;
-    let mut text = String::new();
-    let read = if path == "-" {
-        std::io::stdin().take(1 << 20).read_to_string(&mut text)
-    } else {
-        std::fs::File::open(path).and_then(|f| f.take(1 << 20).read_to_string(&mut text))
-    };
-    read.map_err(|e| Error::config(format!("Couldn't read {path}.")).cause(e.to_string()))?;
-    Ok(text)
+    crate::resource::read_text(path, 1 << 20)
 }

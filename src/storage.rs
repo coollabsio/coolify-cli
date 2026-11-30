@@ -252,15 +252,7 @@ fn send(
 /// File content from a flag, or from stdin for `-`.
 fn content(input: Option<String>) -> Result<Option<String>> {
     match input.as_deref() {
-        Some("-") => {
-            let mut text = String::new();
-            std::io::Read::read_to_string(
-                &mut std::io::Read::take(std::io::stdin(), 1 << 20),
-                &mut text,
-            )
-            .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
-            Ok(Some(text))
-        }
+        Some("-") => Ok(Some(resource::read_text("-", 1 << 20)?)),
         _ => Ok(input),
     }
 }

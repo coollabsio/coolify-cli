@@ -305,13 +305,7 @@ impl Common {
 /// wants it.
 fn compose(input: &str) -> Result<String> {
     let text = if input == "-" {
-        let mut text = String::new();
-        std::io::Read::read_to_string(
-            &mut std::io::Read::take(std::io::stdin(), 1 << 20),
-            &mut text,
-        )
-        .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
-        text
+        crate::resource::read_text("-", 1 << 20)?
     } else {
         input.to_owned()
     };

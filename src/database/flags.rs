@@ -12,7 +12,7 @@
 #![allow(clippy::doc_markdown, clippy::too_many_lines)]
 
 use crate::{
-    error::{Error, Result},
+    error::Result,
     resource::{base64, put},
 };
 use clap::Args;
@@ -20,15 +20,7 @@ use serde_json::{Map, Value};
 
 /// A configuration file, from stdin for `-`, base64-encoded.
 fn conf(path: &str) -> Result<String> {
-    use std::io::Read;
-    let mut text = Vec::new();
-    let read = if path == "-" {
-        std::io::stdin().take(1 << 20).read_to_end(&mut text)
-    } else {
-        std::fs::File::open(path).and_then(|f| f.take(1 << 20).read_to_end(&mut text))
-    };
-    read.map_err(|e| Error::config(format!("Couldn't read {path}.")).cause(e.to_string()))?;
-    Ok(base64(&text))
+    Ok(base64(&crate::resource::read_bytes(path, 1 << 20)?))
 }
 
 /// The fields of `database create`.

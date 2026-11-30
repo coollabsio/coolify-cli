@@ -4,7 +4,7 @@ use super::Target;
 use crate::{
     api,
     context::normalize_url,
-    error::{Error, Result},
+    error::Result,
     resource::{self, put},
     ui::Ui,
 };
@@ -173,13 +173,5 @@ pub fn host_key(command: HostKey, ui: Ui, json: bool) -> Result<()> {
 }
 
 fn read_key(path: &str) -> Result<String> {
-    use std::io::Read;
-    let mut text = String::new();
-    let read = if path == "-" {
-        std::io::stdin().take(64 * 1024).read_to_string(&mut text)
-    } else {
-        std::fs::File::open(path).and_then(|f| f.take(64 * 1024).read_to_string(&mut text))
-    };
-    read.map_err(|e| Error::config(format!("Couldn't read {path}.")).cause(e.to_string()))?;
-    Ok(text)
+    crate::resource::read_text(path, 64 * 1024)
 }

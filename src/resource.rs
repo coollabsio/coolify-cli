@@ -392,13 +392,7 @@ pub fn show_all(
 /// (so secrets in it stay out of shell history).
 pub fn json_object(input: &str) -> Result<Map<String, Value>> {
     let text = if input == "-" {
-        let mut text = String::new();
-        std::io::Read::read_to_string(
-            &mut std::io::Read::take(std::io::stdin(), 1 << 20),
-            &mut text,
-        )
-        .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
-        text
+        read_text("-", 1 << 20)?
     } else {
         input.to_owned()
     };
@@ -417,7 +411,7 @@ pub fn value_or_stdin(input: &str) -> Result<String> {
     if input != "-" {
         return Ok(input.to_owned());
     }
-    let text = read_stdin(1 << 20)?;
+    let text = read_text("-", 1 << 20)?;
     // A trailing new line from `echo` (or `\r\n` on Windows) is not part of
     // the value.
     let value = text
@@ -427,22 +421,35 @@ pub fn value_or_stdin(input: &str) -> Result<String> {
     Ok(value.to_owned())
 }
 
-/// Reads all of stdin, at most `limit` bytes. Longer input is an error, so
-/// a value is never cut short without a word.
-fn read_stdin(limit: u64) -> Result<String> {
+/// Reads a file, or stdin for `-`, at most `limit` bytes. Longer input is
+/// an error, so content is never cut short without a word.
+pub fn read_bytes(path: &str, limit: u64) -> Result<Vec<u8>> {
     use std::io::Read;
-    let mut text = String::new();
-    std::io::stdin()
-        .take(limit + 1)
-        .read_to_string(&mut text)
-        .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
-    if text.len() as u64 > limit {
+    let name = if path == "-" { "Stdin" } else { path };
+    let mut bytes = Vec::new();
+    let read = if path == "-" {
+        std::io::stdin().take(limit + 1).read_to_end(&mut bytes)
+    } else {
+        std::fs::File::open(path).and_then(|f| f.take(limit + 1).read_to_end(&mut bytes))
+    };
+    read.map_err(|e| {
+        Error::config(format!("Couldn't read {}.", name.to_lowercase())).cause(e.to_string())
+    })?;
+    if bytes.len() as u64 > limit {
         return Err(Error::config(format!(
-            "Stdin has more than {} KB, the most this CLI reads.",
+            "{name} has more than {} KB, the most this CLI reads.",
             limit / 1024
         )));
     }
-    Ok(text)
+    Ok(bytes)
+}
+
+/// Like `read_bytes`, for text.
+pub fn read_text(path: &str, limit: u64) -> Result<String> {
+    String::from_utf8(read_bytes(path, limit)?).map_err(|_| {
+        let name = if path == "-" { "stdin" } else { path };
+        Error::config(format!("Couldn't read {name}: it isn't UTF-8 text."))
+    })
 }
 
 /// The content of a file, a file path, or `-` for stdin: a path that
@@ -462,7 +469,7 @@ pub fn file_or_text(input: &str) -> Result<String> {
 /// for hidden at a terminal. Without either, the command needs `flag`.
 pub fn secret(ui: Ui, stdin: bool, command: &str, flag: &str, question: &str) -> Result<String> {
     if stdin {
-        let text = read_stdin(64 * 1024)?.trim().to_owned();
+        let text = read_text("-", 64 * 1024)?.trim().to_owned();
         if text.is_empty() {
             return Err(Error::config("Stdin was empty."));
         }
