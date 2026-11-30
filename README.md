@@ -108,6 +108,16 @@ coolify app env list UUID --all
 
 `app update` has flags for the common fields and settings. `--set key=value` and `--json` change any other field that the API accepts.
 
+## Deploy
+
+```sh
+coolify deploy uuid UUID --force
+coolify deploy name shop
+coolify deploy tag production --cancel-previous queued
+coolify deploy list                    # running deployments
+coolify app deployments logs UUID --follow
+```
+
 ## Servers
 
 ```sh

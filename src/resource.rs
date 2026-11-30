@@ -230,6 +230,29 @@ pub fn show(
     Ok(())
 }
 
+/// Percent-encodes a query value.
+pub fn encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// Prints `items` as a table, without a count line.
+pub fn table_only(ui: Ui, items: &[Value], columns: &[Column]) {
+    let header: Vec<&str> = columns.iter().map(|c| c.header).collect();
+    let rows: Vec<Vec<String>> = items
+        .iter()
+        .map(|item| columns.iter().map(|c| cell(lookup(item, c.key))).collect())
+        .collect();
+    ui.table(&header, &rows);
+}
+
 /// Prints `items` as a table with columns from the data, for answers that
 /// the API doesn't describe: the keys with plain values in the first item,
 /// `id`, `slug`, and `name` first, at most seven.

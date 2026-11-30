@@ -140,6 +140,9 @@ Examples:
     /// Preview deployments of pull requests.
     #[command(subcommand, alias = "preview")]
     Previews(previews::Previews),
+    /// The deployments of an application, and their build logs.
+    #[command(subcommand, alias = "deployment")]
+    Deployments(crate::deploy::AppDeployments),
     /// Go back to an earlier image.
     #[command(subcommand)]
     Rollback(Rollback),
@@ -338,7 +341,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             let (client, label) = crate::client(&api)?;
             let path = tag.map_or_else(
                 || "/applications".to_owned(),
-                |tag| format!("/applications?tag={}", encode(&tag)),
+                |tag| format!("/applications?tag={}", resource::encode(&tag)),
             );
             resource::list(client, &label, ui, json, &NOUN, &path, COLUMNS)
         }
@@ -403,6 +406,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             crate::storage::run_backup(&OWNER, &target, &storage, ui, json)
         }
         Command::Previews(command) => previews::run(command, ui, json),
+        Command::Deployments(command) => crate::deploy::run_app(command, ui, json),
         Command::Rollback(command) => rollback(command, ui, json),
         Command::Destinations(command) => destinations(command, ui, json),
     }
@@ -458,7 +462,7 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
                 path.push_str("&show_timestamps=true");
             }
             if let Some(service) = service {
-                path = format!("{path}&service_name={}", encode(&service));
+                path = format!("{path}&service_name={}", resource::encode(&service));
             }
             logs(&client, &label, ui, json, &path, follow)
         }
@@ -624,19 +628,6 @@ fn print_uuid(ui: Ui, json: bool, uuid: &Value, what: &str) {
     }
 }
 
-/// Percent-encodes a query value.
-fn encode(value: &str) -> String {
-    value
-        .bytes()
-        .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                (b as char).to_string()
-            }
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
-}
-
 /// Prints the logs at `path`, and with `follow`, the new lines every two
 /// seconds until Ctrl+C.
 fn logs(client: &Client, label: &str, ui: Ui, json: bool, path: &str, follow: bool) -> Result<()> {
@@ -676,7 +667,7 @@ fn logs(client: &Client, label: &str, ui: Ui, json: bool, path: &str, follow: bo
 /// The lines of `now` after the part that `before` already showed. The
 /// logs are a window of the last lines, so the old end is found in the new
 /// text instead of comparing from the start.
-fn new_lines(before: &str, now: &str) -> String {
+pub(crate) fn new_lines(before: &str, now: &str) -> String {
     let old: Vec<&str> = before.lines().collect();
     let new: Vec<&str> = now.lines().collect();
     let overlap = (0..=new.len().min(old.len()))
@@ -692,7 +683,7 @@ fn new_lines(before: &str, now: &str) -> String {
 
 /// Prints log text. At a terminal, control characters other than new
 /// lines and tabs are dropped, so a log line can't control the terminal.
-fn print_logs(text: &str) {
+pub(crate) fn print_logs(text: &str) {
     if text.is_empty() {
         return;
     }
@@ -712,7 +703,8 @@ fn print_logs(text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLUMNS, FIELDS, encode, new_lines};
+    use super::{COLUMNS, FIELDS, new_lines};
+    use crate::resource::encode;
     use serde_json::Value;
 
     #[test]

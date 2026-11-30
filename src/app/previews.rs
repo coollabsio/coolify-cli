@@ -230,7 +230,7 @@ pub fn run(command: Previews, ui: Ui, json: bool) -> Result<()> {
                 path.push_str("&show_timestamps=true");
             }
             if let Some(service) = service {
-                path = format!("{path}&service_name={}", super::encode(&service));
+                path = format!("{path}&service_name={}", resource::encode(&service));
             }
             logs(&client, &label, ui, json, &path, follow)
         }

@@ -21,6 +21,7 @@ mod app;
 mod call;
 mod config;
 mod context;
+mod deploy;
 mod destination;
 mod envs;
 mod error;
@@ -81,6 +82,9 @@ enum Command {
     /// Manage applications.
     #[command(subcommand, aliases = ["apps", "application", "applications"])]
     App(app::Command),
+    /// Deploy resources by UUID, name, or tag, and follow deployments.
+    #[command(subcommand, alias = "deployment")]
+    Deploy(deploy::Deploy),
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
@@ -299,6 +303,7 @@ fn main() -> ExitCode {
         }
         Command::Api(request) => api_request(request, ui),
         Command::App(command) => app::run(command, ui, json),
+        Command::Deploy(command) => deploy::run(command, ui, json),
         Command::Server(command) => server::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),
         Command::Project(ProjectCommand::List(api)) => {

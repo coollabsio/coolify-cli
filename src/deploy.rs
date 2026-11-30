@@ -1,0 +1,500 @@
+//! `coolify deploy`: deploy resources by UUID, name, or tag, and follow the
+//! deployments. `coolify app deployments` shows the deployments of one
+//! application.
+
+use crate::{
+    ApiArgs,
+    api::Client,
+    error::{Error, Result},
+    resource::{self, Column, Noun, Target, col},
+    ui::Ui,
+};
+use clap::{Args, Subcommand, ValueEnum};
+use serde_json::Value;
+use std::time::Duration;
+use ureq::http::Method;
+
+const NOUN: Noun = Noun("deployment", "deployments");
+
+const COLUMNS: &[Column] = &[
+    col("UUID", "deployment_uuid"),
+    col("APPLICATION", "application_name"),
+    col("STATUS", "status"),
+    col("COMMIT", "commit"),
+    col("SERVER", "server_name"),
+    col("CREATED", "created_at"),
+];
+
+const FIELDS: &[Column] = &[
+    col("UUID", "deployment_uuid"),
+    col("Application", "application_name"),
+    col("Status", "status"),
+    col("Commit", "commit"),
+    col("Commit message", "commit_message"),
+    col("Pull request", "pull_request_id"),
+    col("Server", "server_name"),
+    col("URL", "deployment_url"),
+    col("Forced rebuild", "force_rebuild"),
+    col("Created", "created_at"),
+    col("Updated", "updated_at"),
+];
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum CancelPrevious {
+    /// Keep the older deployments.
+    None,
+    /// Cancel the ones that wait in the queue.
+    Queued,
+    /// Also stop the ones that are still building.
+    Building,
+}
+
+/// How to deploy.
+#[derive(Args)]
+pub struct Options {
+    /// Rebuild without the build cache.
+    #[arg(long)]
+    force: bool,
+    /// Deploy the preview of this pull request.
+    #[arg(long, alias = "pr")]
+    pull_request_id: Option<u32>,
+    /// The image tag of a Docker image preview (needs --pull-request-id).
+    #[arg(long, requires = "pull_request_id")]
+    docker_tag: Option<String>,
+    /// Cancel the older webhook, API, and MCP deployments of the same
+    /// application.
+    #[arg(long, value_enum)]
+    cancel_previous: Option<CancelPrevious>,
+    #[command(flatten)]
+    api: ApiArgs,
+}
+
+impl Options {
+    /// The query of `/deploy`, after the resources.
+    fn query(&self) -> String {
+        let cancel = self.cancel_previous.map(|cancel| match cancel {
+            CancelPrevious::None => "none",
+            CancelPrevious::Queued => "queued",
+            CancelPrevious::Building => "building",
+        });
+        let parts = [
+            self.force.then(|| "force=true".to_owned()),
+            self.pull_request_id
+                .map(|pr| format!("pull_request_id={pr}")),
+            self.docker_tag
+                .as_ref()
+                .map(|tag| format!("docker_tag={}", resource::encode(tag))),
+            cancel.map(|value| format!("cancel_previous={value}")),
+        ];
+        let parts: Vec<String> = parts.into_iter().flatten().collect();
+        if parts.is_empty() {
+            String::new()
+        } else {
+            format!("&{}", parts.join("&"))
+        }
+    }
+}
+
+#[derive(Subcommand)]
+pub enum Deploy {
+    /// Deploy resources by UUID.
+    Uuid {
+        /// The UUIDs, comma-separated.
+        #[arg(value_delimiter = ',', required = true, value_parser = resource::uuid)]
+        uuids: Vec<String>,
+        #[command(flatten)]
+        options: Options,
+    },
+    /// Deploy a resource by its name.
+    Name {
+        name: String,
+        #[command(flatten)]
+        options: Options,
+    },
+    /// Deploy resources by name, in one request.
+    Batch {
+        /// The names, comma-separated.
+        #[arg(value_delimiter = ',', required = true)]
+        names: Vec<String>,
+        #[command(flatten)]
+        options: Options,
+    },
+    /// Deploy every resource with these tags.
+    Tag {
+        /// The tags, comma-separated.
+        #[arg(value_delimiter = ',', required = true)]
+        tags: Vec<String>,
+        #[command(flatten)]
+        options: Options,
+    },
+    /// List the deployments that are running now.
+    List(ApiArgs),
+    /// Show a deployment.
+    Get(Target),
+    /// Cancel a deployment. It asks first; --yes skips the question.
+    Cancel {
+        #[command(flatten)]
+        target: Target,
+        /// Don't ask. Needed without a terminal.
+        #[arg(long, short, alias = "force", short_alias = 'f')]
+        yes: bool,
+    },
+}
+
+/// `coolify app deployments`.
+#[derive(Subcommand)]
+pub enum AppDeployments {
+    /// List the deployments of an application, newest first.
+    List {
+        #[command(flatten)]
+        target: Target,
+        /// How many to show. Without it, the API's default.
+        #[arg(long)]
+        take: Option<u32>,
+        /// How many to skip, for the next page.
+        #[arg(long)]
+        skip: Option<u32>,
+    },
+    /// Show the build log of a deployment: the newest one, or the given one.
+    Logs {
+        #[command(flatten)]
+        target: Target,
+        /// The deployment. Without it, the newest one.
+        #[arg(value_parser = resource::uuid)]
+        deployment: Option<String>,
+        /// Only the last lines (0: all).
+        #[arg(long, short = 'n', default_value_t = 0)]
+        lines: usize,
+        /// Keep showing new lines until Ctrl+C.
+        #[arg(long, short)]
+        follow: bool,
+        /// Also show the hidden lines: commands and internal steps.
+        #[arg(long)]
+        debuglogs: bool,
+    },
+}
+
+/// The UUIDs of the resources with these names, in the same order.
+fn uuids_of(client: &Client, label: &str, ui: Ui, names: &[String]) -> Result<Vec<String>> {
+    let client = client.clone();
+    let resources: Value = ui.check(&format!("Looking up resources on {label}…"), move || {
+        client.get("/resources")
+    })?;
+    let items = resources
+        .as_array()
+        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
+    names
+        .iter()
+        .map(|name| {
+            let found: Vec<&str> = items
+                .iter()
+                .filter(|r| r["name"] == name.as_str())
+                .filter_map(|r| r["uuid"].as_str())
+                .collect();
+            match found.as_slice() {
+                [uuid] => Ok((*uuid).to_owned()),
+                [] => Err(
+                    Error::not_found(format!("There's no resource called {name}."))
+                        .hint("See them with coolify resources list."),
+                ),
+                _ => Err(
+                    Error::config(format!("More than one resource is called {name}."))
+                        .hint("Deploy it by UUID with coolify deploy uuid."),
+                ),
+            }
+        })
+        .collect()
+}
+
+/// Sends `/deploy?{what}{options}` and prints the deployment UUIDs.
+fn deploy(
+    client: Client,
+    label: &str,
+    ui: Ui,
+    json: bool,
+    what: &str,
+    options: &Options,
+) -> Result<()> {
+    let path = format!("/deploy?{what}{}", options.query());
+    let answer = resource::send(client, label, ui, (Method::POST, path, None))?;
+    if json {
+        outln!("{answer}");
+        return Ok(());
+    }
+    let started = answer["deployments"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    if ui.rich() {
+        let count = started.len();
+        let noun = if count == 1 {
+            "deployment"
+        } else {
+            "deployments"
+        };
+        ui.say(
+            crate::ui::Face::Happy,
+            &format!("Started {count} {noun} on {label}."),
+        );
+    }
+    let columns = &[
+        col("DEPLOYMENT", "deployment_uuid"),
+        col("RESOURCE", "resource_uuid"),
+        col("MESSAGE", "message"),
+    ];
+    if ui.rich() {
+        resource::table_only(ui, started, columns);
+    } else {
+        for item in started {
+            if let Some(uuid) = item["deployment_uuid"].as_str() {
+                outln!("{uuid}");
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
+    match command {
+        Deploy::Uuid { uuids, options } => {
+            let (client, label) = crate::client(&options.api)?;
+            deploy(
+                client,
+                &label,
+                ui,
+                json,
+                &format!("uuid={}", uuids.join(",")),
+                &options,
+            )
+        }
+        Deploy::Name { name, options } => {
+            let (client, label) = crate::client(&options.api)?;
+            let uuids = uuids_of(&client, &label, ui, &[name])?;
+            deploy(
+                client,
+                &label,
+                ui,
+                json,
+                &format!("uuid={}", uuids.join(",")),
+                &options,
+            )
+        }
+        Deploy::Batch { names, options } => {
+            let (client, label) = crate::client(&options.api)?;
+            let names: Vec<String> = names
+                .into_iter()
+                .map(|n| n.trim().to_owned())
+                .filter(|n| !n.is_empty())
+                .collect();
+            let uuids = uuids_of(&client, &label, ui, &names)?;
+            deploy(
+                client,
+                &label,
+                ui,
+                json,
+                &format!("uuid={}", uuids.join(",")),
+                &options,
+            )
+        }
+        Deploy::Tag { tags, options } => {
+            let (client, label) = crate::client(&options.api)?;
+            let tags: Vec<String> = tags.iter().map(|t| resource::encode(t)).collect();
+            deploy(
+                client,
+                &label,
+                ui,
+                json,
+                &format!("tag={}", tags.join(",")),
+                &options,
+            )
+        }
+        Deploy::List(api) => {
+            let (client, label) = crate::client(&api)?;
+            resource::list(client, &label, ui, json, &NOUN, "/deployments", COLUMNS)
+        }
+        Deploy::Get(target) => {
+            let (client, label) = crate::client(&target.api)?;
+            let path = format!("/deployments/{}", target.uuid);
+            resource::show(client, &label, ui, json, &NOUN, &path, FIELDS)
+        }
+        Deploy::Cancel { target, yes } => {
+            let (client, label) = crate::client(&target.api)?;
+            resource::confirm(
+                ui,
+                yes,
+                "deploy cancel",
+                &format!("Cancel deployment {}?", target.uuid),
+            )?;
+            let path = format!("/deployments/{}/cancel", target.uuid);
+            let message = format!("Cancelled deployment {}.", target.uuid);
+            resource::change(
+                client,
+                &label,
+                ui,
+                json,
+                (Method::POST, path, None),
+                &message,
+            )?;
+            Ok(())
+        }
+    }
+}
+
+pub fn run_app(command: AppDeployments, ui: Ui, json: bool) -> Result<()> {
+    match command {
+        AppDeployments::List { target, take, skip } => {
+            let (client, label) = crate::client(&target.api)?;
+            let message = format!("Looking up deployments on {label}…");
+            let query: Vec<String> = [
+                skip.map(|n| format!("skip={n}")),
+                take.map(|n| format!("take={n}")),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            let mut path = format!("/deployments/applications/{}", target.uuid);
+            if !query.is_empty() {
+                path = format!("{path}?{}", query.join("&"));
+            }
+            let value = resource::fetch(client, ui, &message, path)?;
+            if json {
+                outln!("{value}");
+                return Ok(());
+            }
+            let items = value["deployments"].as_array().ok_or_else(|| {
+                Error::api(format!("{label} sent an answer this CLI can't read."))
+            })?;
+            resource::table(ui, &label, &NOUN, items, COLUMNS);
+            Ok(())
+        }
+        AppDeployments::Logs {
+            target,
+            deployment,
+            lines,
+            follow,
+            debuglogs,
+        } => {
+            let (client, label) = crate::client(&target.api)?;
+            let path = match &deployment {
+                Some(uuid) => format!("/deployments/{uuid}"),
+                None => format!("/deployments/applications/{}?skip=0&take=1", target.uuid),
+            };
+            let read = |client: Client| -> Result<String> {
+                let path = path.clone();
+                let value: Value = ui
+                    .check(&format!("Reading the log on {label}…"), move || {
+                        client.get(&path)
+                    })?;
+                let deployment = if value["deployments"].is_array() {
+                    value["deployments"][0].clone()
+                } else {
+                    value
+                };
+                if deployment.is_null() {
+                    return Err(Error::not_found("This application has no deployments yet."));
+                }
+                Ok(build_log(&deployment, debuglogs))
+            };
+            let mut last = read(client.clone())?;
+            if json {
+                outln!("{}", Value::String(last));
+                return Ok(());
+            }
+            crate::app::print_logs(&tail(&last, lines));
+            if !follow {
+                return Ok(());
+            }
+            loop {
+                std::thread::sleep(Duration::from_secs(2));
+                let Ok(now) = read(client.clone()) else {
+                    continue;
+                };
+                crate::app::print_logs(&crate::app::new_lines(&last, &now));
+                last = now;
+            }
+        }
+    }
+}
+
+/// The text of a deployment log. The API stores it as JSON entries with an
+/// `output` each; hidden entries (commands, internal steps) show only with
+/// `debug`.
+fn build_log(deployment: &Value, debug: bool) -> String {
+    let raw = deployment["logs"].as_str().unwrap_or_default();
+    let Ok(Value::Array(mut entries)) = serde_json::from_str::<Value>(raw) else {
+        return raw.to_owned();
+    };
+    let key = |e: &Value| {
+        (
+            e["batch"].as_i64().unwrap_or(0),
+            e["order"].as_i64().unwrap_or(0),
+        )
+    };
+    entries.sort_by_key(key);
+    let lines: Vec<&str> = entries
+        .iter()
+        .filter(|e| debug || !e["hidden"].as_bool().unwrap_or(false))
+        .filter_map(|e| e["output"].as_str())
+        .filter(|line| !line.is_empty())
+        .collect();
+    with_newlines(&lines)
+}
+
+/// The lines, each ending with a new line.
+fn with_newlines(lines: &[&str]) -> String {
+    let mut text = lines.join("\n");
+    if !text.is_empty() {
+        text.push('\n');
+    }
+    text
+}
+
+/// The last `lines` lines of `text`, or all of it for 0.
+fn tail(text: &str, lines: usize) -> String {
+    if lines == 0 {
+        return text.to_owned();
+    }
+    let all: Vec<&str> = text.lines().collect();
+    let start = all.len().saturating_sub(lines);
+    with_newlines(&all[start..])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{COLUMNS, FIELDS, build_log, tail};
+    use serde_json::{Value, json};
+
+    #[test]
+    fn build_logs_hide_internal_steps() {
+        let logs = json!([
+            {"output": "second", "batch": 1, "order": 2, "hidden": false},
+            {"output": "docker build …", "batch": 1, "order": 1, "hidden": true},
+            {"output": "first", "batch": 0, "order": 9, "hidden": false}
+        ])
+        .to_string();
+        let deployment = json!({ "logs": logs });
+        assert_eq!(build_log(&deployment, false), "first\nsecond\n");
+        assert_eq!(
+            build_log(&deployment, true),
+            "first\ndocker build …\nsecond\n"
+        );
+        assert_eq!(
+            build_log(&json!({"logs": "plain text"}), false),
+            "plain text"
+        );
+        assert_eq!(tail("a\nb\nc\n", 2), "b\nc\n");
+    }
+
+    #[test]
+    fn columns_match_openapi() {
+        let spec: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let schema = &spec["components"]["schemas"]["ApplicationDeploymentQueue"]["properties"];
+        for c in COLUMNS.iter().chain(FIELDS) {
+            assert!(!schema[c.key].is_null(), "deployment has no {}", c.key);
+        }
+    }
+}

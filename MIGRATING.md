@@ -113,6 +113,15 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app previews` (also `preview`) keeps `list`, `get`, `create`, `update`, `delete`, and `logs`, with the same flags. `delete` asks first, like v1; `-f` and `--force` skip the question. `logs -n` takes a number, `all`, or `-1`.
 - `app create dockerfile` and `dockerimage` drop `--dockerfile-target-build` and the build-command flags: the API doesn't take them for these kinds.
 
+## Deploy
+
+- `deploy uuid`, `name`, `batch`, `list`, `get`, and `cancel` keep their arguments and `--force`, `--pull-request-id`, and `--docker-tag`. They print the new deployment UUIDs, one per line.
+- `deploy uuid` takes more than one UUID, comma-separated, and `deploy batch` sends one request for all names. `deploy name` stops when two resources have the same name; deploy those by UUID.
+- New: `deploy tag` (every resource with a tag), `--cancel-previous none|queued|building`, and `--pr` for `--pull-request-id`.
+- `deploy cancel` asks first, like v1; `-f` and `--force` skip the question.
+- **Breaking:** `deploy FOLDER` (upload a folder as a static site) is not available. It needs API endpoints that are not in a Coolify release yet; see [Coolify versions](#coolify-versions).
+- `app deployments list` adds `--take` and `--skip`. `app deployments logs` keeps `-n`, `-f`, and `--debuglogs`; with `--follow` it prints only new lines.
+
 ## Cloud providers
 
 - `server hetzner`, `digitalocean` (also `do`), `vultr`, and `hostinger` keep their list commands, `create`, and the `create` flags (`--cloud-token`, `--private-key`, `--name`, `--cloud-init`, `--validate`, and the provider flags).
@@ -134,13 +143,13 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (for example `server metrics` and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
+v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (for example `server metrics`, `deploy FOLDER`, and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
 
 ## Not available yet
 
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `app deployments` and `app secret-manager`
-- `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
+- `app secret-manager`
+- `database`, `service`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`
