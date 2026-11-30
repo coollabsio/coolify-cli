@@ -169,17 +169,18 @@ fn create_update_and_delete() {
 #[test]
 fn sync_changes_existing_keys_and_adds_new_ones() {
     let file = "# app\nPORT=8080\nNEW_ONE=\"multi\nline\"\n";
-    let ok = response("200 OK", b"{}");
     let (url, server) = serve_requests(
         vec![
             (
                 "GET /api/v1/applications/a1/envs",
                 response("200 OK", ENVS.as_bytes()),
             ),
-            ("PATCH /api/v1/applications/a1/envs/bulk", ok.clone()),
-            ("POST /api/v1/applications/a1/envs", ok),
+            (
+                "PATCH /api/v1/applications/a1/envs/bulk",
+                response("201 Created", b"[]"),
+            ),
         ],
-        3,
+        2,
     );
     let out = run(
         &Fixture::new(&url),
@@ -187,14 +188,14 @@ fn sync_changes_existing_keys_and_adds_new_ones() {
         file,
     );
     assert_eq!(text(&out), "Synced 2 variables: 1 changed, 1 added.\n");
+    // One bulk request changes the existing key and adds the new one.
     let requests = server.join().unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(&requests[1].1).unwrap(),
-        json!({"data": [{"key": "PORT", "value": "8080", "is_buildtime": false}]})
-    );
-    assert_eq!(
-        serde_json::from_str::<Value>(&requests[2].1).unwrap(),
-        json!({"key": "NEW_ONE", "value": "multi\nline", "is_buildtime": false, "is_multiline": true})
+        json!({"data": [
+            {"key": "PORT", "value": "8080", "is_buildtime": false},
+            {"key": "NEW_ONE", "value": "multi\nline", "is_buildtime": false, "is_multiline": true}
+        ]})
     );
 }
 

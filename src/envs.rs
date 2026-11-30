@@ -218,8 +218,8 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
             options.put(&mut body);
             let message = format!("Added {key}.");
             send(
-                owner,
-                &target,
+                crate::client(&target.api)?,
+                &format!("/{}/{}", owner.path, target.uuid),
                 ui,
                 json,
                 (Method::POST, "", Some(body)),
@@ -254,8 +254,8 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
             }
             let message = format!("Updated {key}.");
             send(
-                owner,
-                &target,
+                (client, label),
+                &base,
                 ui,
                 json,
                 (Method::PATCH, "", Some(body)),
@@ -279,12 +279,13 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
             let question = format!("Delete {key} from {} {}?", owner.command, target.uuid);
             resource::confirm(ui, yes, &format!("{} env delete", owner.command), &question)?;
             let message = format!("Deleted {key}.");
+            let suffix = format!("/{uuid}");
             send(
-                owner,
-                &target,
+                (client, label),
+                &base,
                 ui,
                 json,
-                (Method::DELETE, &format!("/{uuid}"), None),
+                (Method::DELETE, &suffix, None),
                 &message,
             )
         }
@@ -350,17 +351,18 @@ fn cell(value: &Value) -> String {
 }
 
 /// Sends a change to `{base}/envs{suffix}` and reports it.
+/// Sends a change to `{base}/envs{suffix}` with the client of the lookup
+/// before it, so both requests share one connection.
 fn send(
-    owner: &Owner,
-    target: &Target,
+    (client, label): (Client, String),
+    base: &str,
     ui: Ui,
     json: bool,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<()> {
     let (method, suffix, body) = request;
-    let (client, label) = crate::client(&target.api)?;
-    let path = format!("/{}/{}/envs{suffix}", owner.path, target.uuid);
+    let path = format!("{base}/envs{suffix}");
     let request = (method, path, body.map(Value::Object));
     let mut value = resource::send(client, &label, ui, request)?;
     resource::hide_variables(ui, &mut value);
@@ -385,48 +387,48 @@ fn sync(
     }
     let (client, label) = crate::client(&target.api)?;
     let base = format!("/{}/{}", owner.path, target.uuid);
+    // Only variables of the kind being synced count: the bulk request
+    // changes a preview variable only with `--preview`.
+    let preview = options.preview.unwrap_or(false);
     let existing: Vec<String> = fetch(&client, &label, ui, &base)?
         .iter()
+        .filter(|item| item["is_preview"].as_bool().unwrap_or(false) == preview)
         .filter_map(|item| item["key"].as_str().map(str::to_owned))
         .collect();
-    let entry = |key: &str, value: &str| {
-        let mut body = Map::new();
-        put(&mut body, "key", Some(key));
-        put(&mut body, "value", Some(value));
-        options.put(&mut body);
-        if value.contains('\n') {
-            body.insert("is_multiline".to_owned(), Value::Bool(true));
-        }
-        Value::Object(body)
-    };
-    let (update, create): (Vec<_>, Vec<_>) =
-        pairs.iter().partition(|(key, _)| existing.contains(key));
-    if !update.is_empty() {
-        let data: Vec<Value> = update.iter().map(|(k, v)| entry(k, v)).collect();
-        let path = format!("{base}/envs/bulk");
-        resource::send(
-            client.clone(),
-            &label,
-            ui,
-            (Method::PATCH, path, Some(json!({ "data": data }))),
-        )?;
-    }
-    for (key, value) in &create {
-        let path = format!("{base}/envs");
-        resource::send(
-            client.clone(),
-            &label,
-            ui,
-            (Method::POST, path, Some(entry(key, value))),
-        )?;
-    }
+    let data: Vec<Value> = pairs
+        .iter()
+        .map(|(key, value)| {
+            let mut body = Map::new();
+            put(&mut body, "key", Some(key));
+            put(&mut body, "value", Some(value));
+            options.put(&mut body);
+            if value.contains('\n') {
+                body.insert("is_multiline".to_owned(), Value::Bool(true));
+            }
+            Value::Object(body)
+        })
+        .collect();
+    // One request for all: the bulk endpoint changes the keys that exist
+    // and adds the others (since Coolify 4.0.0).
+    let path = format!("{base}/envs/bulk");
+    resource::send(
+        client,
+        &label,
+        ui,
+        (Method::PATCH, path, Some(json!({ "data": data }))),
+    )?;
+    let changed = pairs
+        .iter()
+        .filter(|(key, _)| existing.contains(key))
+        .count();
+    let (update, create) = (changed, pairs.len() - changed);
     let message = format!(
         "Synced {} variables: {} changed, {} added.",
         pairs.len(),
-        update.len(),
-        create.len()
+        update,
+        create
     );
-    let summary = json!({ "changed": update.len(), "added": create.len() });
+    let summary = json!({ "changed": update, "added": create });
     resource::report(ui, json, &summary, &message);
     Ok(())
 }
