@@ -114,6 +114,7 @@ enum ContextCommand {
         name: String,
     },
     /// Make a context the active one. Without a name, choose from a list.
+    #[command(alias = "set-default")]
     Use {
         /// Context name.
         name: Option<String>,
@@ -144,6 +145,53 @@ Examples:
         #[arg(long)]
         insecure: bool,
     },
+    /// Change the name, address, or token of a context.
+    #[command(after_help = "\
+Examples:
+  coolify context update prod --name production
+  coolify context update prod --url coolify.example.com
+  printf '%s' \"$TOKEN\" | coolify context update prod --token -")]
+    #[command(group(clap::ArgGroup::new("change").required(true).multiple(true)
+        .args(["new_name", "url", "token"])))]
+    Update {
+        /// Context name.
+        name: String,
+        /// The new name.
+        #[arg(long = "name")]
+        new_name: Option<String>,
+        /// The new address.
+        #[arg(long)]
+        url: Option<String>,
+        /// The new API token, or `-` to read it from stdin (at a terminal,
+        /// to type it hidden).
+        #[arg(long)]
+        token: Option<String>,
+        /// Allow a plain http:// address on a remote host.
+        #[arg(long)]
+        insecure: bool,
+    },
+    /// Replace the API token of a context. The new token is checked first.
+    #[command(after_help = "\
+At a terminal it asks for the token, hidden. Elsewhere, pipe it in:
+  printf '%s' \"$TOKEN\" | coolify context set-token prod --token -")]
+    SetToken {
+        /// Context name.
+        name: String,
+        /// The new API token, or `-` to read it from stdin.
+        #[arg(long)]
+        token: Option<String>,
+    },
+    /// Delete a context. If it was active, the first one left becomes
+    /// active.
+    Delete {
+        /// Context name.
+        name: String,
+    },
+    /// Check that a context works: the address answers and the token is
+    /// accepted.
+    Verify(ApiArgs),
+    /// Print the Coolify version of an instance.
+    Version(ApiArgs),
 }
 
 #[derive(Subcommand)]
@@ -327,6 +375,38 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
                     insecure,
                 },
             )
+        }
+        ContextCommand::Update {
+            name,
+            new_name,
+            url,
+            token,
+            insecure,
+        } => context::update(
+            ui,
+            json,
+            context::UpdateArgs {
+                name,
+                new_name,
+                url,
+                token,
+                insecure,
+            },
+        ),
+        ContextCommand::SetToken { name, token } => {
+            if token.is_none() && !ui.can_prompt() {
+                missing("context set-token", "--token");
+            }
+            context::set_token(ui, json, &name, token)
+        }
+        ContextCommand::Delete { name } => context::delete(ui, json, &name),
+        ContextCommand::Verify(api) => {
+            let (client, label) = client(&api)?;
+            context::verify(client, &label, ui, json)
+        }
+        ContextCommand::Version(api) => {
+            let (client, label) = client(&api)?;
+            context::version(client, &label, ui, json)
         }
     }
 }

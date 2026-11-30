@@ -48,6 +48,11 @@ coolify context list
 coolify context get staging --format json
 coolify context use staging
 coolify context use          # choose from a list
+coolify context verify       # check the address and the token
+coolify context version      # the Coolify version of the instance
+coolify context update staging --name stage --url coolify.example.com
+coolify context set-token staging   # asks for the new token, hidden
+coolify context delete staging
 coolify project list
 coolify project list --context production --format json
 ```
@@ -59,6 +64,8 @@ Give values as flags to skip their questions. Without a terminal, all three are 
 ```sh
 printf '%s' "$TOKEN" | coolify context add --url coolify.example.com --token - --name prod
 ```
+
+`context set-token` checks the new token against the instance before it saves it. `context update` saves its values as given; run `context verify` after it. `context set-default` is another name for `context use`, as in the Go CLI. When you delete the active context, the first one left becomes active.
 
 `--token -` reads the token from stdin. A token passed as `--token VALUE` shows up in shell history and process lists, so prefer stdin. Without a terminal, a missing value is a usage error (exit code 2): the CLI never waits for input that nobody can give. Context output includes the name, URL, and default flag, never the token. Changes to the config are atomic, and a new config file is readable only by you. A remote instance needs HTTPS; plain HTTP works only for loopback addresses, unless you pass `--insecure` to `context add` (or with `COOLIFY_URL`). Then the token goes over the network unencrypted, and the CLI warns you. Use `--context` for a single request or `context use` to change the default.
 

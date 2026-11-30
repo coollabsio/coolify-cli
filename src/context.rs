@@ -197,34 +197,7 @@ fn add_guided(
     })?;
     let host = api::host_of(&url);
 
-    let arrow = if ui.unicode() { "↗" } else { "->" };
-    let token_url = url.clone();
-    let (token, version, team) = session.ask(&Field {
-        label: "token",
-        question: "Paste an API token".to_owned(),
-        link: Some((
-            format!("{url}/security/api-tokens"),
-            format!("{host}/security/api-tokens {arrow}"),
-        )),
-        placeholder: None,
-        initial: token,
-        mask: true,
-        checking: Some(Box::new(|_: &str| "Checking the token…".to_owned())),
-        check: Arc::new(move |input: String| {
-            check_token_text(&input)?;
-            let (version, team) = verify_token(&token_url, &input)?;
-            Ok((input, version, team))
-        }),
-        reaction: Some(Box::new(
-            |(_, _, team): &(String, String, Option<String>)| {
-                let message = team.as_ref().map_or_else(
-                    || "Token works.".to_owned(),
-                    |team| format!("Token works. You're in {team}."),
-                );
-                (Face::Happy, message)
-            },
-        )),
-    })?;
+    let (token, version, team) = session.ask(&token_field(ui, &url, token))?;
 
     let names = existing.to_vec();
     let name = session.ask(&Field {
@@ -255,6 +228,206 @@ fn add_guided(
     session.celebrate(&format!("You're all set. {name} is live."));
     if plain {
         warn_unencrypted(ui);
+    }
+    Ok(())
+}
+
+/// A token, its Coolify version, and its team name.
+type Checked = (String, String, Option<String>);
+
+/// The hidden token question, with a link to the token page of `url`. The
+/// answer is checked against the API before it is accepted.
+fn token_field(ui: Ui, url: &str, initial: Option<String>) -> Field<Checked> {
+    let host = api::host_of(url);
+    let arrow = if ui.unicode() { "↗" } else { "->" };
+    let token_url = url.to_owned();
+    Field {
+        label: "token",
+        question: "Paste an API token".to_owned(),
+        link: Some((
+            format!("{url}/security/api-tokens"),
+            format!("{host}/security/api-tokens {arrow}"),
+        )),
+        placeholder: None,
+        initial,
+        mask: true,
+        checking: Some(Box::new(|_: &str| "Checking the token…".to_owned())),
+        check: Arc::new(move |input: String| {
+            check_token_text(&input)?;
+            let (version, team) = verify_token(&token_url, &input)?;
+            Ok((input, version, team))
+        }),
+        reaction: Some(Box::new(|(_, _, team): &Checked| {
+            let message = team.as_ref().map_or_else(
+                || "Token works.".to_owned(),
+                |team| format!("Token works. You're in {team}."),
+            );
+            (Face::Happy, message)
+        })),
+    }
+}
+
+/// Deletes a saved context. If it was active, the first one left becomes
+/// active.
+pub fn delete(ui: Ui, json: bool, name: &str) -> Result<()> {
+    let active = Config::remove(&config::path()?, name)?;
+    if json {
+        outln!(
+            "{}",
+            serde_json::json!({ "deleted": name, "active": active })
+        );
+    } else if ui.rich() {
+        ui.say(Face::Happy, &format!("Deleted {name}."));
+        if let Some(active) = &active {
+            ui.note(&format!("{active} is active now."));
+        }
+    } else if let Some(active) = &active {
+        outln!("Context {name} deleted; {active} is active now");
+    } else {
+        outln!("Context {name} deleted");
+    }
+    Ok(())
+}
+
+pub struct UpdateArgs {
+    pub name: String,
+    pub new_name: Option<String>,
+    pub url: Option<String>,
+    /// `-` reads the token from stdin, or asks for it at a terminal.
+    pub token: Option<String>,
+    pub insecure: bool,
+}
+
+/// Changes the name, address, or token of a saved context. A new token
+/// typed at a terminal is checked; values from flags are saved as given.
+pub fn update(ui: Ui, json: bool, args: UpdateArgs) -> Result<()> {
+    let path = config::path()?;
+    let cfg = Config::load(&path)?;
+    let old = cfg.select(Some(&args.name))?;
+    let url = args
+        .url
+        .map(|url| normalize_url(&url, args.insecure))
+        .transpose()?;
+    let new_name = args.new_name.map(|name| name.trim().to_owned());
+    if let Some(new) = new_name.as_deref().filter(|new| *new != args.name) {
+        let taken: Vec<String> = cfg.instances().iter().map(|r| r.name.clone()).collect();
+        check_new_name(new, &taken)?;
+    }
+    let token = match args.token.as_deref() {
+        Some("-") if ui.can_prompt() => {
+            let url = url.as_deref().unwrap_or(&old.fqdn);
+            Some(Session::start(ui)?.ask(&token_field(ui, url, None))?.0)
+        }
+        Some("-") => Some(read_stdin_token()?),
+        other => other.map(str::to_owned),
+    };
+    if let Some(token) = &token {
+        check_token_text(token)?;
+    }
+    let plain = url.as_deref().is_some_and(api::unencrypted);
+    let name = new_name.clone().unwrap_or_else(|| args.name.clone());
+    let cfg = Config::edit(
+        &path,
+        &args.name,
+        config::Edit {
+            name: new_name,
+            url,
+            token,
+        },
+    )?;
+    if ui.rich() {
+        ui.say(Face::Happy, &format!("Updated {name}."));
+        ui.note("Check it with coolify context verify.");
+    } else {
+        config::print(ui, &[cfg.select(Some(&name))?.into()], json);
+    }
+    if plain {
+        warn_unencrypted(ui);
+    }
+    Ok(())
+}
+
+/// Replaces the token of a saved context, after checking it against the
+/// API. At a terminal it asks for the token, hidden.
+pub fn set_token(ui: Ui, json: bool, name: &str, token: Option<String>) -> Result<()> {
+    let path = config::path()?;
+    let url = Config::load(&path)?.select(Some(name))?.fqdn.clone();
+    let (token, version, team) = match token {
+        Some(token) if token != "-" || !ui.can_prompt() => {
+            let token = if token == "-" {
+                read_stdin_token()?
+            } else {
+                token
+            };
+            check_token_text(&token)?;
+            let check = (url.clone(), token.clone());
+            let (version, team) = ui.check("Checking the token…", move || {
+                verify_token(&check.0, &check.1)
+            })?;
+            (token, version, team)
+        }
+        _ => Session::start(ui)?.ask(&token_field(ui, &url, None))?,
+    };
+    let cfg = Config::edit(
+        &path,
+        name,
+        config::Edit {
+            name: None,
+            url: None,
+            token: Some(token),
+        },
+    )?;
+    let version = version.trim_start_matches('v');
+    if json {
+        config::print(ui, &[cfg.select(Some(name))?.into()], true);
+    } else if ui.rich() {
+        ui.celebrate(&format!("{name} has a new token."));
+    } else {
+        let team = team.map(|team| format!(", {team}")).unwrap_or_default();
+        outln!("Token updated for context {name} (Coolify {version}{team})");
+    }
+    Ok(())
+}
+
+/// Checks that a context works: the address answers and the token is
+/// accepted.
+pub fn verify(client: api::Client, label: &str, ui: Ui, json: bool) -> Result<()> {
+    let (version, team) = ui.check(&format!("Checking {label}…"), move || {
+        Ok((client.version()?, client.team()?))
+    })?;
+    let version = version.trim_start_matches('v');
+    if json {
+        outln!(
+            "{}",
+            serde_json::json!({ "context": label, "version": version, "team": team })
+        );
+    } else if ui.rich() {
+        let token = team.as_deref().map_or_else(
+            || "Token works".to_owned(),
+            |team| format!("Token works · {team}"),
+        );
+        ui.lines(&ui::checklist(
+            ui,
+            "Connected.",
+            &[format!("Found Coolify {version} at {label}"), token],
+        ));
+    } else {
+        let team = team.map(|team| format!(", {team}")).unwrap_or_default();
+        outln!("{label} works (Coolify {version}{team})");
+    }
+    Ok(())
+}
+
+/// Prints the Coolify version of an instance.
+pub fn version(client: api::Client, label: &str, ui: Ui, json: bool) -> Result<()> {
+    let version = ui.check(&format!("Asking {label} for its version…"), move || {
+        client.version()
+    })?;
+    let version = version.trim_start_matches('v');
+    if json {
+        outln!("{}", serde_json::json!({ "version": version }));
+    } else {
+        outln!("{version}");
     }
     Ok(())
 }

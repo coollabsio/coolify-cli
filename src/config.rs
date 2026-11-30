@@ -58,6 +58,13 @@ impl Instance {
     }
 }
 
+/// New values for a context; `None` keeps the old one.
+pub struct Edit {
+    pub name: Option<String>,
+    pub url: Option<String>,
+    pub token: Option<String>,
+}
+
 #[allow(clippy::trivially_copy_pass_by_ref)] // serde passes a reference.
 fn is_false(value: &bool) -> bool {
     !value
@@ -192,6 +199,59 @@ impl Config {
                 }
             }
             cfg.instances.push(row);
+            Ok(true)
+        })
+    }
+
+    /// Deletes a context. When it was the active one, the first context
+    /// left becomes active, like the Go CLI does. Returns the name of that
+    /// context.
+    pub fn remove(path: &Path, name: &str) -> Result<Option<String>> {
+        let mut active = None;
+        Self::update(path, |cfg| {
+            cfg.select(Some(name))?;
+            cfg.instances.retain(|r| r.name != name);
+            if !cfg.instances.iter().any(|r| r.default)
+                && let Some(first) = cfg.instances.first_mut()
+            {
+                first.default = true;
+                active = Some(first.name.clone());
+            }
+            Ok(true)
+        })?;
+        Ok(active)
+    }
+
+    /// Changes the name, address, or token of a context.
+    pub fn edit(path: &Path, name: &str, edit: Edit) -> Result<Self> {
+        if let Some(new) = &edit.name {
+            check_name(new)?;
+        }
+        if let Some(url) = &edit.url {
+            check_url(url)?;
+        }
+        Self::update(path, |cfg| {
+            cfg.select(Some(name))?;
+            if let Some(new) = edit.name.as_deref().filter(|new| *new != name)
+                && cfg.instances.iter().any(|r| r.name == new)
+            {
+                return Err(Error::config(format!("You already have one called {new}."))
+                    .hint("Pick another name."));
+            }
+            let row = cfg
+                .instances
+                .iter_mut()
+                .find(|r| r.name == name)
+                .expect("select found the context");
+            if let Some(new) = edit.name {
+                row.name = new;
+            }
+            if let Some(url) = edit.url {
+                row.fqdn = url;
+            }
+            if let Some(token) = edit.token {
+                row.token = Some(token);
+            }
             Ok(true)
         })
     }
