@@ -146,3 +146,85 @@ jobs:
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); fi
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"
+
+  image:
+    name: Container image
+    # Runs only after the approved publish job.
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push the image to GHCR
+      attestations: write # store the image provenance attestation
+      id-token: write # get the OIDC token that signs the attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-linux_*
+          path: dist
+          merge-multiple: true
+      - name: Prepare the build context and tags
+        id: meta
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for arch in amd64 arm64; do
+            mkdir -p "context/linux_$arch"
+            tar -xzf "dist/coolify_${version}_linux_$arch.tar.gz" -C "context/linux_$arch"
+          done
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tags="$image:$version"
+          # `latest` moves only on stable releases.
+          if [[ "$version" != *-* ]]; then tags+=$'\n'"$image:latest"; fi
+          {
+            echo "image=$image"
+            echo "version=$version"
+            echo "tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Test the image
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          docker buildx build --platform linux/amd64 --load --tag coolify:test \
+            --file docker/Dockerfile context
+          test "$(docker run --rm coolify:test version)" = "$VERSION"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: context
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          # GitHub attestations below replace BuildKit's own provenance.
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=coolify
+            org.opencontainers.image.description=Command-line interface for Coolify
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Check both platforms
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}@${{ steps.push.outputs.digest }}
+        run: |
+          platforms=$(docker buildx imagetools inspect "$IMAGE" --format '{{range .Manifest.Manifests}}{{.Platform.OS}}/{{.Platform.Architecture}} {{end}}')
+          echo "$platforms"
+          [[ "$platforms" == *linux/amd64* && "$platforms" == *linux/arm64* ]]
