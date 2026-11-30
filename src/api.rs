@@ -392,7 +392,15 @@ impl Client {
                     .build();
                 self.agent.run(request)
             }
-            None => self.agent.run(request.body(()).map_err(invalid)?),
+            // A GET has no body. Other methods without one send an empty
+            // body with `Content-Length: 0`: with `()` they would go out as
+            // `Transfer-Encoding: chunked`, which some servers and proxies
+            // handle badly (a server that ignores the chunk leaves it unread
+            // and can reset the connection before the answer arrives).
+            None if request.method_ref() == Some(&Method::GET) => {
+                self.agent.run(request.body(()).map_err(invalid)?)
+            }
+            None => self.agent.run(request.body(Vec::new()).map_err(invalid)?),
         };
         let mut response = sent.map_err(|e| network_error(&self.host, &e))?;
         let status = response.status().as_u16();

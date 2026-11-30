@@ -196,3 +196,36 @@ fn secrets_in_the_answer_are_hidden() {
     server.join().unwrap();
     assert_eq!(String::from_utf8(out.stdout).unwrap(), format!("{plain}\n"));
 }
+
+/// A request without a body sends `Content-Length: 0`, not an empty
+/// chunked body that a server may leave unread.
+#[test]
+fn requests_without_a_body_send_a_length() {
+    for (args, line) in [
+        (
+            &["app", "restart", "a1"][..],
+            "POST /api/v1/applications/a1/restart HTTP/1.1",
+        ),
+        (&["api", "/x", "-X", "DELETE"], "DELETE /api/v1/x HTTP/1.1"),
+        (&["api", "/x"], "GET /api/v1/x HTTP/1.1"),
+    ] {
+        let (url, server) = serve_body(response("200 OK", b"{}"));
+        let mut args = args.to_vec();
+        args.extend(["--context", "second"]);
+        let out = Fixture::new(&url).run(&args);
+        let (head, _) = server.join().unwrap();
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(head[0], line);
+        assert_eq!(header(&head, "transfer-encoding"), None, "{args:?}");
+        let expected = if line.starts_with("GET") {
+            None
+        } else {
+            Some("0")
+        };
+        assert_eq!(header(&head, "content-length"), expected, "{args:?}");
+    }
+}
