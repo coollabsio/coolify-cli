@@ -1656,7 +1656,8 @@ Usage: coolify service database import start [OPTIONS] <--file <FILE>|--upload-i
   --s3-path <S3_PATH>  The path of the backup in the S3 storage
   --server-path <SERVER_PATH>  Import a file on the database's server, by its absolute path
   --dump-all  The backup holds all databases
-  --replace-existing  PostgreSQL: drop matching objects before the restore
+  --replace-existing  PostgreSQL: drop matching objects before the restore. It asks first; --yes skips the question
+  -y, --yes  Don't ask. Needed without a terminal with --replace-existing
   --keep-owners  PostgreSQL: also restore owners and privileges
   --restore-mysql-users  MySQL and MariaDB: also restore users, passwords, and privileges
   --sqlite-database <SQLITE_DATABASE>  SQLite: the database file to restore into, for example app.db
@@ -2380,7 +2381,8 @@ Usage: coolify database import start [OPTIONS] <--file <FILE>|--upload-id <UPLOA
   --s3-path <S3_PATH>  The path of the backup in the S3 storage
   --server-path <SERVER_PATH>  Import a file on the database's server, by its absolute path
   --dump-all  The backup holds all databases
-  --replace-existing  PostgreSQL: drop matching objects before the restore
+  --replace-existing  PostgreSQL: drop matching objects before the restore. It asks first; --yes skips the question
+  -y, --yes  Don't ask. Needed without a terminal with --replace-existing
   --keep-owners  PostgreSQL: also restore owners and privileges
   --restore-mysql-users  MySQL and MariaDB: also restore users, passwords, and privileges
   --sqlite-database <SQLITE_DATABASE>  SQLite: the database file to restore into, for example app.db
@@ -3751,8 +3753,9 @@ Run a Docker cleanup now
 Usage: coolify server docker-cleanup run [OPTIONS] <UUID>
 
   <UUID>  (required)
-  --delete-unused-volumes  Also delete unused volumes
+  --delete-unused-volumes  Also delete unused volumes, which include the volumes of stopped resources. It asks first; --yes skips the question
   --delete-unused-networks  Also delete unused networks
+  -y, --yes  Don't ask. Needed without a terminal with --delete-unused-volumes
 
 ## coolify server docker-cleanup executions
 

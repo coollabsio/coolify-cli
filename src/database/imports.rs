@@ -119,9 +119,13 @@ pub struct StartArgs {
     /// The backup holds all databases.
     #[arg(long)]
     dump_all: bool,
-    /// PostgreSQL: drop matching objects before the restore.
+    /// PostgreSQL: drop matching objects before the restore. It asks
+    /// first; --yes skips the question.
     #[arg(long)]
     replace_existing: bool,
+    /// Don't ask. Needed without a terminal with --replace-existing.
+    #[arg(long, short)]
+    yes: bool,
     /// PostgreSQL: also restore owners and privileges.
     #[arg(long)]
     keep_owners: bool,
@@ -263,6 +267,12 @@ fn upload(client: &Client, label: &str, base: &str, path: &str, ui: Ui) -> Resul
             .take(length)
             .read_to_end(&mut chunk)
             .map_err(fail)?;
+        // A file that changes during the upload would arrive cut or mixed.
+        if chunk.len() as u64 != length {
+            return Err(Error::config(format!(
+                "{path} changed during the upload. Nothing was imported."
+            )));
+        }
         let fields = [
             ("upload_id", id.clone()),
             ("dzuuid", id.clone()),
@@ -345,6 +355,10 @@ fn multipart(fields: &[(&str, String)], file_name: &str, content: &[u8]) -> Vec<
 }
 
 fn begin(base: &str, start: &StartArgs, ui: Ui, json: bool) -> Result<()> {
+    if start.replace_existing {
+        let question = "Drop the matching objects in the database before the restore?";
+        resource::confirm(ui, start.yes, "database import start", question)?;
+    }
     let (client, label) = crate::client(&start.api)?;
     let mut body = Map::new();
     if let Some(file) = &start.file {

@@ -286,6 +286,9 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
                 .map(|n| n.trim().to_owned())
                 .filter(|n| !n.is_empty())
                 .collect();
+            if names.is_empty() {
+                crate::missing("deploy batch", "at least one name or UUID");
+            }
             let uuids = uuids_of(&client, &label, ui, &names)?;
             deploy(
                 client,
@@ -397,6 +400,15 @@ pub fn run_app(command: AppDeployments, ui: Ui, json: bool) -> Result<()> {
                     deployment["status"].as_str(),
                     Some("finished" | "failed" | "cancelled-by-user")
                 );
+                // Coolify leaves the log out for a token without
+                // `read:sensitive`; an empty answer would look like an empty log.
+                if deployment.get("logs").is_none() {
+                    return Err(
+                        Error::auth("Coolify didn't send the log of this deployment.").hint(
+                            "Deployment logs need a token with the read:sensitive permission.",
+                        ),
+                    );
+                }
                 Ok((build_log(&deployment, debuglogs), done))
             };
             let (mut last, mut done) = read(client.clone())?;

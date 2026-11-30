@@ -66,12 +66,16 @@ pub enum DockerCleanup {
     Run {
         #[command(flatten)]
         target: Target,
-        /// Also delete unused volumes.
+        /// Also delete unused volumes, which include the volumes of stopped
+        /// resources. It asks first; --yes skips the question.
         #[arg(long)]
         delete_unused_volumes: bool,
         /// Also delete unused networks.
         #[arg(long)]
         delete_unused_networks: bool,
+        /// Don't ask. Needed without a terminal with --delete-unused-volumes.
+        #[arg(long, short)]
+        yes: bool,
     },
     /// List past Docker cleanups.
     Executions(Target),
@@ -142,7 +146,15 @@ pub fn docker_cleanup(command: DockerCleanup, ui: Ui, json: bool) -> Result<()> 
             target,
             delete_unused_volumes,
             delete_unused_networks,
+            yes,
         } => {
+            if delete_unused_volumes {
+                let question = format!(
+                    "Delete the unused volumes on server {}? Volumes of stopped resources count as unused.",
+                    target.uuid
+                );
+                resource::confirm(ui, yes, "server docker-cleanup run", &question)?;
+            }
             let mut body = Map::new();
             put(
                 &mut body,

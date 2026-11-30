@@ -214,3 +214,42 @@ fn dot_segments_are_refused_before_the_network() {
         );
     }
 }
+
+/// Options that delete data ask first, so without a terminal they need
+/// `--yes`; nothing is sent before that.
+#[test]
+fn destructive_options_need_yes() {
+    let f = Fixture::new("http://127.0.0.1:1");
+    for args in [
+        &[
+            "server",
+            "docker-cleanup",
+            "run",
+            "s1",
+            "--delete-unused-volumes",
+        ][..],
+        &[
+            "database",
+            "import",
+            "start",
+            "d1",
+            "--upload-id",
+            "u1",
+            "--replace-existing",
+        ],
+    ] {
+        let mut args = args.to_vec();
+        args.extend(["--context", "second"]);
+        let out = f.run(&args);
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("--yes"),
+            "{args:?}"
+        );
+    }
+}

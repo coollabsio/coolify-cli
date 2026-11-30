@@ -82,7 +82,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `server remove` asks first; see [Deleting](#deleting).
 - `server add` prints `Added server NAME.` and then the new UUID on its own line. With `--format json`, it prints the API answer (`{"uuid":"…"}`).
 - `server update` drops `--is-terminal-enabled`: the API doesn't accept that field. It adds `--wildcard-domain` and `--timezone`.
-- `server docker-cleanup`, `log-drains`, `sentinel`, `cloudflare-tunnel`, and `proxy` keep their sub-commands and flags. Set a flag to false with `=`, as in v1: `--force=false`. `--proxy-type` accepts any case (`TRAEFIK` or `traefik`), and adds `nginx`.
+- `server docker-cleanup`, `log-drains`, `sentinel`, `cloudflare-tunnel`, and `proxy` keep their sub-commands and flags. Set a flag to false with `=`, as in v1: `--force=false`. `--proxy-type` accepts any case (`TRAEFIK` or `traefik`), and adds `nginx`. **Breaking:** `server docker-cleanup run --delete-unused-volumes` asks first, because unused volumes include the volumes of stopped resources; without a terminal it needs `--yes`.
 - `server log-drains update --json` and `server sentinel update --json` also accept `-` to read the JSON from stdin, so keys in it stay out of shell history. `server proxy set-config --configuration-file -` reads stdin too.
 - `server proxy update` adds `--error-page` and `--certificate-resolver`.
 - `server registry logout` asks first, like v1. `-f` and `--force` still skip the question; `--yes` (`-y`) does the same.
@@ -172,7 +172,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `database update` adds the engine fields, health checks, limits, `--is-log-drain-enabled`, and `--set` and `--json`.
 - `database delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks`, and adds `--delete-backups`.
 - `database backup` (also `backups`) keeps `list`, `create`, `update`, `delete`, `executions`, `delete-execution`, and `trigger`, with the same flags. `delete` and `delete-execution` ask first, like v1; `-f` and `--force` skip the question. New: `--s3-storage-uuids`, `--backup-now`, `--missing-backup-notification-days`, and `--timeout` on `update`.
-- `database import` and `service database import` keep `upload`, `start` (with `--file`, `--upload-id`, `--s3-storage-uuid` and `--s3-path`, or `--server-path`), and `status`, with `--wait` and `--poll-interval` (`5` or `5s`).
+- `database import` and `service database import` keep `upload`, `start` (with `--file`, `--upload-id`, `--s3-storage-uuid` and `--s3-path`, or `--server-path`), and `status`, with `--wait` and `--poll-interval` (`5` or `5s`). **Breaking:** `start --replace-existing` asks first, because it drops objects; without a terminal it needs `--yes`. An upload stops with an error if the file changes during it.
 - `database logs` adds `--follow`. New: `database migrate`, `database stop --no-docker-cleanup`, and `database secret-manager`.
 
 ## Deploy

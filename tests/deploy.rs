@@ -269,3 +269,21 @@ fn container_logs_follow_retries_and_stops() {
     assert_eq!(out.status.code(), Some(5));
     assert_eq!(String::from_utf8_lossy(&out.stdout), "one\ntwo\n");
 }
+
+/// Without `read:sensitive`, Coolify leaves the log out; that is an error
+/// with a hint, not an empty log.
+#[test]
+fn a_hidden_log_is_an_error() {
+    let body = json!({"deployment_uuid": "d1", "status": "finished"}).to_string();
+    let (url, server) = serve_body(response("200 OK", body.as_bytes()));
+    let out = run(&url, &["app", "deployments", "logs", "a1", "d1"]);
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(4));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("read:sensitive"));
+}
+
+#[test]
+fn an_empty_batch_is_a_usage_error() {
+    let out = run("http://127.0.0.1:1", &["deploy", "batch", " , "]);
+    assert_eq!(out.status.code(), Some(2));
+}
