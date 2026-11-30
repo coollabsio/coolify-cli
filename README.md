@@ -2,6 +2,29 @@
 
 The Rust CLI is in early development. Help, version, and context commands run offline. Project listing uses the selected Coolify instance. The Go CLI is on the `legacy` branch.
 
+## Install
+
+Linux and macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.ps1 | iex
+```
+
+The scripts download a release from GitHub and install it only if its SHA-256 matches the release's `checksums.txt`. They never ask for administrator rights:
+
+- Linux and macOS: `/usr/local/bin` if you can write to it, else `~/.local/bin`.
+- Windows: `%LOCALAPPDATA%\Programs\coolify`, which the script adds to your user `PATH`.
+
+The default is the latest stable release, or the newest pre-release if there is no stable release yet. To pin a version, use `sh -s -- --version 0.1.0-alpha.1` or set `COOLIFY_VERSION`. To choose the folder, use `--dir` or `COOLIFY_INSTALL_DIR`. For a reproducible install, load the script from the release tag instead of `main`.
+
+To check where a downloaded archive was built, run `gh attestation verify <archive> --repo ShadowArcanist/coolify-cli-v2`.
+
 ## Run locally
 
 With the Rust toolchain from `rust-toolchain.toml` installed, run:
