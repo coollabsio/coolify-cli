@@ -256,7 +256,7 @@ Usage: coolify app create public [OPTIONS] --server-uuid <SERVER_UUID> --project
   --ports-mappings <PORTS_MAPPINGS>  Host port mappings, comma-separated: 8080:80
   --limits-cpus <LIMITS_CPUS>  The CPU limit, for example 1.5
   --limits-memory <LIMITS_MEMORY>  The memory limit, for example 512m
-  --health-check-enabled <BOOL>  The health check
+  --health-check-enabled[=<BOOL>]  The health check
   --health-check-path <HEALTH_CHECK_PATH>  The health check path
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
@@ -266,28 +266,28 @@ Usage: coolify app create public [OPTIONS] --server-uuid <SERVER_UUID> --project
   --install-command <INSTALL_COMMAND>  The install command
   --base-directory <BASE_DIRECTORY>  The base directory in the repository
   --publish-directory <PUBLISH_DIRECTORY>  The publish directory of a static build
-  --disable-build-cache <BOOL>  Build without the build cache
+  --disable-build-cache[=<BOOL>]  Build without the build cache
   --docker-images-to-keep <DOCKER_IMAGES_TO_KEEP>  How many Docker images to keep for rollbacks
-  --include-source-commit-in-build <BOOL>  Pass the source commit to the build
-  --inject-build-args-to-dockerfile <BOOL>  Add build arguments to the Dockerfile
-  --is-env-sorting-enabled <BOOL>  Sort environment variables
-  --is-git-lfs-enabled <BOOL>  Git LFS
-  --is-git-shallow-clone-enabled <BOOL>  A shallow Git clone
-  --is-git-submodules-enabled <BOOL>  Git submodules
-  --is-gzip-enabled <BOOL>  Gzip compression
-  --is-pr-deployments-public-enabled <BOOL>  Public pull request deployments
-  --is-preview-deployments-enabled <BOOL>  Preview deployments
-  --is-raw-compose-deployment-enabled <BOOL>  Deploy the Docker Compose file as it is
-  --is-stripprefix-enabled <BOOL>  Strip the path prefix
+  --include-source-commit-in-build[=<BOOL>]  Pass the source commit to the build
+  --inject-build-args-to-dockerfile[=<BOOL>]  Add build arguments to the Dockerfile
+  --is-env-sorting-enabled[=<BOOL>]  Sort environment variables
+  --is-git-lfs-enabled[=<BOOL>]  Git LFS
+  --is-git-shallow-clone-enabled[=<BOOL>]  A shallow Git clone
+  --is-git-submodules-enabled[=<BOOL>]  Git submodules
+  --is-gzip-enabled[=<BOOL>]  Gzip compression
+  --is-pr-deployments-public-enabled[=<BOOL>]  Public pull request deployments
+  --is-preview-deployments-enabled[=<BOOL>]  Preview deployments
+  --is-raw-compose-deployment-enabled[=<BOOL>]  Deploy the Docker Compose file as it is
+  --is-stripprefix-enabled[=<BOOL>]  Strip the path prefix
   --stop-grace-period <STOP_GRACE_PERIOD>  Seconds to wait for a container to stop
-  --use-build-secrets <BOOL>  Docker build secrets for build-time variables
-  --is-log-drain-enabled <BOOL>  The log drain
-  --is-gpu-enabled <BOOL>  GPU access
+  --use-build-secrets[=<BOOL>]  Docker build secrets for build-time variables
+  --is-log-drain-enabled[=<BOOL>]  The log drain
+  --is-gpu-enabled[=<BOOL>]  GPU access
   --gpu-driver <GPU_DRIVER>  The GPU driver
   --gpu-count <GPU_COUNT>  How many GPUs
   --gpu-device-ids <GPU_DEVICE_IDS>  The GPU device IDs
   --gpu-options <GPU_OPTIONS>  More GPU options
-  --is-consistent-container-name-enabled <BOOL>  The same container name on every deployment
+  --is-consistent-container-name-enabled[=<BOOL>]  The same container name on every deployment
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
@@ -319,7 +319,7 @@ Usage: coolify app create github [OPTIONS] --github-app-uuid <GITHUB_APP_UUID> -
   --ports-mappings <PORTS_MAPPINGS>  Host port mappings, comma-separated: 8080:80
   --limits-cpus <LIMITS_CPUS>  The CPU limit, for example 1.5
   --limits-memory <LIMITS_MEMORY>  The memory limit, for example 512m
-  --health-check-enabled <BOOL>  The health check
+  --health-check-enabled[=<BOOL>]  The health check
   --health-check-path <HEALTH_CHECK_PATH>  The health check path
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
@@ -329,28 +329,28 @@ Usage: coolify app create github [OPTIONS] --github-app-uuid <GITHUB_APP_UUID> -
   --install-command <INSTALL_COMMAND>  The install command
   --base-directory <BASE_DIRECTORY>  The base directory in the repository
   --publish-directory <PUBLISH_DIRECTORY>  The publish directory of a static build
-  --disable-build-cache <BOOL>  Build without the build cache
+  --disable-build-cache[=<BOOL>]  Build without the build cache
   --docker-images-to-keep <DOCKER_IMAGES_TO_KEEP>  How many Docker images to keep for rollbacks
-  --include-source-commit-in-build <BOOL>  Pass the source commit to the build
-  --inject-build-args-to-dockerfile <BOOL>  Add build arguments to the Dockerfile
-  --is-env-sorting-enabled <BOOL>  Sort environment variables
-  --is-git-lfs-enabled <BOOL>  Git LFS
-  --is-git-shallow-clone-enabled <BOOL>  A shallow Git clone
-  --is-git-submodules-enabled <BOOL>  Git submodules
-  --is-gzip-enabled <BOOL>  Gzip compression
-  --is-pr-deployments-public-enabled <BOOL>  Public pull request deployments
-  --is-preview-deployments-enabled <BOOL>  Preview deployments
-  --is-raw-compose-deployment-enabled <BOOL>  Deploy the Docker Compose file as it is
-  --is-stripprefix-enabled <BOOL>  Strip the path prefix
+  --include-source-commit-in-build[=<BOOL>]  Pass the source commit to the build
+  --inject-build-args-to-dockerfile[=<BOOL>]  Add build arguments to the Dockerfile
+  --is-env-sorting-enabled[=<BOOL>]  Sort environment variables
+  --is-git-lfs-enabled[=<BOOL>]  Git LFS
+  --is-git-shallow-clone-enabled[=<BOOL>]  A shallow Git clone
+  --is-git-submodules-enabled[=<BOOL>]  Git submodules
+  --is-gzip-enabled[=<BOOL>]  Gzip compression
+  --is-pr-deployments-public-enabled[=<BOOL>]  Public pull request deployments
+  --is-preview-deployments-enabled[=<BOOL>]  Preview deployments
+  --is-raw-compose-deployment-enabled[=<BOOL>]  Deploy the Docker Compose file as it is
+  --is-stripprefix-enabled[=<BOOL>]  Strip the path prefix
   --stop-grace-period <STOP_GRACE_PERIOD>  Seconds to wait for a container to stop
-  --use-build-secrets <BOOL>  Docker build secrets for build-time variables
-  --is-log-drain-enabled <BOOL>  The log drain
-  --is-gpu-enabled <BOOL>  GPU access
+  --use-build-secrets[=<BOOL>]  Docker build secrets for build-time variables
+  --is-log-drain-enabled[=<BOOL>]  The log drain
+  --is-gpu-enabled[=<BOOL>]  GPU access
   --gpu-driver <GPU_DRIVER>  The GPU driver
   --gpu-count <GPU_COUNT>  How many GPUs
   --gpu-device-ids <GPU_DEVICE_IDS>  The GPU device IDs
   --gpu-options <GPU_OPTIONS>  More GPU options
-  --is-consistent-container-name-enabled <BOOL>  The same container name on every deployment
+  --is-consistent-container-name-enabled[=<BOOL>]  The same container name on every deployment
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
@@ -382,7 +382,7 @@ Usage: coolify app create gitea [OPTIONS] --gitea-app-uuid <GITEA_APP_UUID> --se
   --ports-mappings <PORTS_MAPPINGS>  Host port mappings, comma-separated: 8080:80
   --limits-cpus <LIMITS_CPUS>  The CPU limit, for example 1.5
   --limits-memory <LIMITS_MEMORY>  The memory limit, for example 512m
-  --health-check-enabled <BOOL>  The health check
+  --health-check-enabled[=<BOOL>]  The health check
   --health-check-path <HEALTH_CHECK_PATH>  The health check path
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
@@ -392,28 +392,28 @@ Usage: coolify app create gitea [OPTIONS] --gitea-app-uuid <GITEA_APP_UUID> --se
   --install-command <INSTALL_COMMAND>  The install command
   --base-directory <BASE_DIRECTORY>  The base directory in the repository
   --publish-directory <PUBLISH_DIRECTORY>  The publish directory of a static build
-  --disable-build-cache <BOOL>  Build without the build cache
+  --disable-build-cache[=<BOOL>]  Build without the build cache
   --docker-images-to-keep <DOCKER_IMAGES_TO_KEEP>  How many Docker images to keep for rollbacks
-  --include-source-commit-in-build <BOOL>  Pass the source commit to the build
-  --inject-build-args-to-dockerfile <BOOL>  Add build arguments to the Dockerfile
-  --is-env-sorting-enabled <BOOL>  Sort environment variables
-  --is-git-lfs-enabled <BOOL>  Git LFS
-  --is-git-shallow-clone-enabled <BOOL>  A shallow Git clone
-  --is-git-submodules-enabled <BOOL>  Git submodules
-  --is-gzip-enabled <BOOL>  Gzip compression
-  --is-pr-deployments-public-enabled <BOOL>  Public pull request deployments
-  --is-preview-deployments-enabled <BOOL>  Preview deployments
-  --is-raw-compose-deployment-enabled <BOOL>  Deploy the Docker Compose file as it is
-  --is-stripprefix-enabled <BOOL>  Strip the path prefix
+  --include-source-commit-in-build[=<BOOL>]  Pass the source commit to the build
+  --inject-build-args-to-dockerfile[=<BOOL>]  Add build arguments to the Dockerfile
+  --is-env-sorting-enabled[=<BOOL>]  Sort environment variables
+  --is-git-lfs-enabled[=<BOOL>]  Git LFS
+  --is-git-shallow-clone-enabled[=<BOOL>]  A shallow Git clone
+  --is-git-submodules-enabled[=<BOOL>]  Git submodules
+  --is-gzip-enabled[=<BOOL>]  Gzip compression
+  --is-pr-deployments-public-enabled[=<BOOL>]  Public pull request deployments
+  --is-preview-deployments-enabled[=<BOOL>]  Preview deployments
+  --is-raw-compose-deployment-enabled[=<BOOL>]  Deploy the Docker Compose file as it is
+  --is-stripprefix-enabled[=<BOOL>]  Strip the path prefix
   --stop-grace-period <STOP_GRACE_PERIOD>  Seconds to wait for a container to stop
-  --use-build-secrets <BOOL>  Docker build secrets for build-time variables
-  --is-log-drain-enabled <BOOL>  The log drain
-  --is-gpu-enabled <BOOL>  GPU access
+  --use-build-secrets[=<BOOL>]  Docker build secrets for build-time variables
+  --is-log-drain-enabled[=<BOOL>]  The log drain
+  --is-gpu-enabled[=<BOOL>]  GPU access
   --gpu-driver <GPU_DRIVER>  The GPU driver
   --gpu-count <GPU_COUNT>  How many GPUs
   --gpu-device-ids <GPU_DEVICE_IDS>  The GPU device IDs
   --gpu-options <GPU_OPTIONS>  More GPU options
-  --is-consistent-container-name-enabled <BOOL>  The same container name on every deployment
+  --is-consistent-container-name-enabled[=<BOOL>]  The same container name on every deployment
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
@@ -445,7 +445,7 @@ Usage: coolify app create deploy-key [OPTIONS] --private-key-uuid <PRIVATE_KEY_U
   --ports-mappings <PORTS_MAPPINGS>  Host port mappings, comma-separated: 8080:80
   --limits-cpus <LIMITS_CPUS>  The CPU limit, for example 1.5
   --limits-memory <LIMITS_MEMORY>  The memory limit, for example 512m
-  --health-check-enabled <BOOL>  The health check
+  --health-check-enabled[=<BOOL>]  The health check
   --health-check-path <HEALTH_CHECK_PATH>  The health check path
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
@@ -455,28 +455,28 @@ Usage: coolify app create deploy-key [OPTIONS] --private-key-uuid <PRIVATE_KEY_U
   --install-command <INSTALL_COMMAND>  The install command
   --base-directory <BASE_DIRECTORY>  The base directory in the repository
   --publish-directory <PUBLISH_DIRECTORY>  The publish directory of a static build
-  --disable-build-cache <BOOL>  Build without the build cache
+  --disable-build-cache[=<BOOL>]  Build without the build cache
   --docker-images-to-keep <DOCKER_IMAGES_TO_KEEP>  How many Docker images to keep for rollbacks
-  --include-source-commit-in-build <BOOL>  Pass the source commit to the build
-  --inject-build-args-to-dockerfile <BOOL>  Add build arguments to the Dockerfile
-  --is-env-sorting-enabled <BOOL>  Sort environment variables
-  --is-git-lfs-enabled <BOOL>  Git LFS
-  --is-git-shallow-clone-enabled <BOOL>  A shallow Git clone
-  --is-git-submodules-enabled <BOOL>  Git submodules
-  --is-gzip-enabled <BOOL>  Gzip compression
-  --is-pr-deployments-public-enabled <BOOL>  Public pull request deployments
-  --is-preview-deployments-enabled <BOOL>  Preview deployments
-  --is-raw-compose-deployment-enabled <BOOL>  Deploy the Docker Compose file as it is
-  --is-stripprefix-enabled <BOOL>  Strip the path prefix
+  --include-source-commit-in-build[=<BOOL>]  Pass the source commit to the build
+  --inject-build-args-to-dockerfile[=<BOOL>]  Add build arguments to the Dockerfile
+  --is-env-sorting-enabled[=<BOOL>]  Sort environment variables
+  --is-git-lfs-enabled[=<BOOL>]  Git LFS
+  --is-git-shallow-clone-enabled[=<BOOL>]  A shallow Git clone
+  --is-git-submodules-enabled[=<BOOL>]  Git submodules
+  --is-gzip-enabled[=<BOOL>]  Gzip compression
+  --is-pr-deployments-public-enabled[=<BOOL>]  Public pull request deployments
+  --is-preview-deployments-enabled[=<BOOL>]  Preview deployments
+  --is-raw-compose-deployment-enabled[=<BOOL>]  Deploy the Docker Compose file as it is
+  --is-stripprefix-enabled[=<BOOL>]  Strip the path prefix
   --stop-grace-period <STOP_GRACE_PERIOD>  Seconds to wait for a container to stop
-  --use-build-secrets <BOOL>  Docker build secrets for build-time variables
-  --is-log-drain-enabled <BOOL>  The log drain
-  --is-gpu-enabled <BOOL>  GPU access
+  --use-build-secrets[=<BOOL>]  Docker build secrets for build-time variables
+  --is-log-drain-enabled[=<BOOL>]  The log drain
+  --is-gpu-enabled[=<BOOL>]  GPU access
   --gpu-driver <GPU_DRIVER>  The GPU driver
   --gpu-count <GPU_COUNT>  How many GPUs
   --gpu-device-ids <GPU_DEVICE_IDS>  The GPU device IDs
   --gpu-options <GPU_OPTIONS>  More GPU options
-  --is-consistent-container-name-enabled <BOOL>  The same container name on every deployment
+  --is-consistent-container-name-enabled[=<BOOL>]  The same container name on every deployment
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
@@ -505,30 +505,30 @@ Usage: coolify app create dockerfile [OPTIONS] --server-uuid <SERVER_UUID> --pro
   --ports-mappings <PORTS_MAPPINGS>  Host port mappings, comma-separated: 8080:80
   --limits-cpus <LIMITS_CPUS>  The CPU limit, for example 1.5
   --limits-memory <LIMITS_MEMORY>  The memory limit, for example 512m
-  --health-check-enabled <BOOL>  The health check
+  --health-check-enabled[=<BOOL>]  The health check
   --health-check-path <HEALTH_CHECK_PATH>  The health check path
-  --disable-build-cache <BOOL>  Build without the build cache
+  --disable-build-cache[=<BOOL>]  Build without the build cache
   --docker-images-to-keep <DOCKER_IMAGES_TO_KEEP>  How many Docker images to keep for rollbacks
-  --include-source-commit-in-build <BOOL>  Pass the source commit to the build
-  --inject-build-args-to-dockerfile <BOOL>  Add build arguments to the Dockerfile
-  --is-env-sorting-enabled <BOOL>  Sort environment variables
-  --is-git-lfs-enabled <BOOL>  Git LFS
-  --is-git-shallow-clone-enabled <BOOL>  A shallow Git clone
-  --is-git-submodules-enabled <BOOL>  Git submodules
-  --is-gzip-enabled <BOOL>  Gzip compression
-  --is-pr-deployments-public-enabled <BOOL>  Public pull request deployments
-  --is-preview-deployments-enabled <BOOL>  Preview deployments
-  --is-raw-compose-deployment-enabled <BOOL>  Deploy the Docker Compose file as it is
-  --is-stripprefix-enabled <BOOL>  Strip the path prefix
+  --include-source-commit-in-build[=<BOOL>]  Pass the source commit to the build
+  --inject-build-args-to-dockerfile[=<BOOL>]  Add build arguments to the Dockerfile
+  --is-env-sorting-enabled[=<BOOL>]  Sort environment variables
+  --is-git-lfs-enabled[=<BOOL>]  Git LFS
+  --is-git-shallow-clone-enabled[=<BOOL>]  A shallow Git clone
+  --is-git-submodules-enabled[=<BOOL>]  Git submodules
+  --is-gzip-enabled[=<BOOL>]  Gzip compression
+  --is-pr-deployments-public-enabled[=<BOOL>]  Public pull request deployments
+  --is-preview-deployments-enabled[=<BOOL>]  Preview deployments
+  --is-raw-compose-deployment-enabled[=<BOOL>]  Deploy the Docker Compose file as it is
+  --is-stripprefix-enabled[=<BOOL>]  Strip the path prefix
   --stop-grace-period <STOP_GRACE_PERIOD>  Seconds to wait for a container to stop
-  --use-build-secrets <BOOL>  Docker build secrets for build-time variables
-  --is-log-drain-enabled <BOOL>  The log drain
-  --is-gpu-enabled <BOOL>  GPU access
+  --use-build-secrets[=<BOOL>]  Docker build secrets for build-time variables
+  --is-log-drain-enabled[=<BOOL>]  The log drain
+  --is-gpu-enabled[=<BOOL>]  GPU access
   --gpu-driver <GPU_DRIVER>  The GPU driver
   --gpu-count <GPU_COUNT>  How many GPUs
   --gpu-device-ids <GPU_DEVICE_IDS>  The GPU device IDs
   --gpu-options <GPU_OPTIONS>  More GPU options
-  --is-consistent-container-name-enabled <BOOL>  The same container name on every deployment
+  --is-consistent-container-name-enabled[=<BOOL>]  The same container name on every deployment
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
@@ -558,30 +558,30 @@ Usage: coolify app create dockerimage [OPTIONS] --server-uuid <SERVER_UUID> --pr
   --ports-mappings <PORTS_MAPPINGS>  Host port mappings, comma-separated: 8080:80
   --limits-cpus <LIMITS_CPUS>  The CPU limit, for example 1.5
   --limits-memory <LIMITS_MEMORY>  The memory limit, for example 512m
-  --health-check-enabled <BOOL>  The health check
+  --health-check-enabled[=<BOOL>]  The health check
   --health-check-path <HEALTH_CHECK_PATH>  The health check path
-  --disable-build-cache <BOOL>  Build without the build cache
+  --disable-build-cache[=<BOOL>]  Build without the build cache
   --docker-images-to-keep <DOCKER_IMAGES_TO_KEEP>  How many Docker images to keep for rollbacks
-  --include-source-commit-in-build <BOOL>  Pass the source commit to the build
-  --inject-build-args-to-dockerfile <BOOL>  Add build arguments to the Dockerfile
-  --is-env-sorting-enabled <BOOL>  Sort environment variables
-  --is-git-lfs-enabled <BOOL>  Git LFS
-  --is-git-shallow-clone-enabled <BOOL>  A shallow Git clone
-  --is-git-submodules-enabled <BOOL>  Git submodules
-  --is-gzip-enabled <BOOL>  Gzip compression
-  --is-pr-deployments-public-enabled <BOOL>  Public pull request deployments
-  --is-preview-deployments-enabled <BOOL>  Preview deployments
-  --is-raw-compose-deployment-enabled <BOOL>  Deploy the Docker Compose file as it is
-  --is-stripprefix-enabled <BOOL>  Strip the path prefix
+  --include-source-commit-in-build[=<BOOL>]  Pass the source commit to the build
+  --inject-build-args-to-dockerfile[=<BOOL>]  Add build arguments to the Dockerfile
+  --is-env-sorting-enabled[=<BOOL>]  Sort environment variables
+  --is-git-lfs-enabled[=<BOOL>]  Git LFS
+  --is-git-shallow-clone-enabled[=<BOOL>]  A shallow Git clone
+  --is-git-submodules-enabled[=<BOOL>]  Git submodules
+  --is-gzip-enabled[=<BOOL>]  Gzip compression
+  --is-pr-deployments-public-enabled[=<BOOL>]  Public pull request deployments
+  --is-preview-deployments-enabled[=<BOOL>]  Preview deployments
+  --is-raw-compose-deployment-enabled[=<BOOL>]  Deploy the Docker Compose file as it is
+  --is-stripprefix-enabled[=<BOOL>]  Strip the path prefix
   --stop-grace-period <STOP_GRACE_PERIOD>  Seconds to wait for a container to stop
-  --use-build-secrets <BOOL>  Docker build secrets for build-time variables
-  --is-log-drain-enabled <BOOL>  The log drain
-  --is-gpu-enabled <BOOL>  GPU access
+  --use-build-secrets[=<BOOL>]  Docker build secrets for build-time variables
+  --is-log-drain-enabled[=<BOOL>]  The log drain
+  --is-gpu-enabled[=<BOOL>]  GPU access
   --gpu-driver <GPU_DRIVER>  The GPU driver
   --gpu-count <GPU_COUNT>  How many GPUs
   --gpu-device-ids <GPU_DEVICE_IDS>  The GPU device IDs
   --gpu-options <GPU_OPTIONS>  More GPU options
-  --is-consistent-container-name-enabled <BOOL>  The same container name on every deployment
+  --is-consistent-container-name-enabled[=<BOOL>]  The same container name on every deployment
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
@@ -611,31 +611,31 @@ Usage: coolify app update [OPTIONS] <UUID>
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
   --ports-exposes <PORTS_EXPOSES>  The ports that the app listens on, comma-separated
   --ports-mappings <PORTS_MAPPINGS>  Host port mappings, comma-separated: 8080:80
-  --health-check-enabled <BOOL>  The health check
+  --health-check-enabled[=<BOOL>]  The health check
   --health-check-path <HEALTH_CHECK_PATH>  The health check path
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
-  --disable-build-cache <BOOL>  Build without the build cache
+  --disable-build-cache[=<BOOL>]  Build without the build cache
   --docker-images-to-keep <DOCKER_IMAGES_TO_KEEP>  How many Docker images to keep for rollbacks
-  --include-source-commit-in-build <BOOL>  Pass the source commit to the build
-  --inject-build-args-to-dockerfile <BOOL>  Add build arguments to the Dockerfile
-  --is-env-sorting-enabled <BOOL>  Sort environment variables
-  --is-git-lfs-enabled <BOOL>  Git LFS
-  --is-git-shallow-clone-enabled <BOOL>  A shallow Git clone
-  --is-git-submodules-enabled <BOOL>  Git submodules
-  --is-gzip-enabled <BOOL>  Gzip compression
-  --is-pr-deployments-public-enabled <BOOL>  Public pull request deployments
-  --is-preview-deployments-enabled <BOOL>  Preview deployments
-  --is-raw-compose-deployment-enabled <BOOL>  Deploy the Docker Compose file as it is
-  --is-stripprefix-enabled <BOOL>  Strip the path prefix
+  --include-source-commit-in-build[=<BOOL>]  Pass the source commit to the build
+  --inject-build-args-to-dockerfile[=<BOOL>]  Add build arguments to the Dockerfile
+  --is-env-sorting-enabled[=<BOOL>]  Sort environment variables
+  --is-git-lfs-enabled[=<BOOL>]  Git LFS
+  --is-git-shallow-clone-enabled[=<BOOL>]  A shallow Git clone
+  --is-git-submodules-enabled[=<BOOL>]  Git submodules
+  --is-gzip-enabled[=<BOOL>]  Gzip compression
+  --is-pr-deployments-public-enabled[=<BOOL>]  Public pull request deployments
+  --is-preview-deployments-enabled[=<BOOL>]  Preview deployments
+  --is-raw-compose-deployment-enabled[=<BOOL>]  Deploy the Docker Compose file as it is
+  --is-stripprefix-enabled[=<BOOL>]  Strip the path prefix
   --stop-grace-period <STOP_GRACE_PERIOD>  Seconds to wait for a container to stop
-  --use-build-secrets <BOOL>  Docker build secrets for build-time variables
-  --is-log-drain-enabled <BOOL>  The log drain
-  --is-gpu-enabled <BOOL>  GPU access
+  --use-build-secrets[=<BOOL>]  Docker build secrets for build-time variables
+  --is-log-drain-enabled[=<BOOL>]  The log drain
+  --is-gpu-enabled[=<BOOL>]  GPU access
   --gpu-driver <GPU_DRIVER>  The GPU driver
   --gpu-count <GPU_COUNT>  How many GPUs
   --gpu-device-ids <GPU_DEVICE_IDS>  The GPU device IDs
   --gpu-options <GPU_OPTIONS>  More GPU options
-  --is-consistent-container-name-enabled <BOOL>  The same container name on every deployment
+  --is-consistent-container-name-enabled[=<BOOL>]  The same container name on every deployment
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
@@ -760,12 +760,12 @@ Usage: coolify app env create [OPTIONS] --key <KEY> --value <VALUE> <UUID>
   <UUID>  (required)
   --key <KEY>  (required)
   --value <VALUE>  The value, or `-` to read it from stdin (required)
-  --preview <BOOL>  Only for preview deployments (applications only)
-  --is-literal <BOOL>  Use the value as it is, without resolving `$VARIABLES` in it
-  --is-multiline <BOOL>  The value has more than one line
-  --is-shown-once <BOOL>  Show the value only once, after it is saved
-  --build-time <BOOL>  Available during the build
-  --runtime <BOOL>  Available when the container runs
+  --preview[=<BOOL>]  Only for preview deployments (applications only)
+  --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
+  --is-multiline[=<BOOL>]  The value has more than one line
+  --is-shown-once[=<BOOL>]  Show the value only once, after it is saved
+  --build-time[=<BOOL>]  Available during the build
+  --runtime[=<BOOL>]  Available when the container runs
   --comment <COMMENT>  A comment
 
 ## coolify app env update
@@ -777,12 +777,12 @@ Usage: coolify app env update [OPTIONS] --value <VALUE> <UUID> <KEY>
   <UUID>  (required)
   <KEY>  The key or UUID of the variable (required)
   --value <VALUE>  The new value, or `-` to read it from stdin (required)
-  --preview <BOOL>  Only for preview deployments (applications only)
-  --is-literal <BOOL>  Use the value as it is, without resolving `$VARIABLES` in it
-  --is-multiline <BOOL>  The value has more than one line
-  --is-shown-once <BOOL>  Show the value only once, after it is saved
-  --build-time <BOOL>  Available during the build
-  --runtime <BOOL>  Available when the container runs
+  --preview[=<BOOL>]  Only for preview deployments (applications only)
+  --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
+  --is-multiline[=<BOOL>]  The value has more than one line
+  --is-shown-once[=<BOOL>]  Show the value only once, after it is saved
+  --build-time[=<BOOL>]  Available during the build
+  --runtime[=<BOOL>]  Available when the container runs
   --comment <COMMENT>  A comment
 
 ## coolify app env delete
@@ -803,12 +803,12 @@ Usage: coolify app env sync [OPTIONS] --file <FILE> <UUID>
 
   <UUID>  (required)
   -f, --file <FILE>  The .env file, or `-` for stdin (required)
-  --preview <BOOL>  Only for preview deployments (applications only)
-  --is-literal <BOOL>  Use the value as it is, without resolving `$VARIABLES` in it
-  --is-multiline <BOOL>  The value has more than one line
-  --is-shown-once <BOOL>  Show the value only once, after it is saved
-  --build-time <BOOL>  Available during the build
-  --runtime <BOOL>  Available when the container runs
+  --preview[=<BOOL>]  Only for preview deployments (applications only)
+  --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
+  --is-multiline[=<BOOL>]  The value has more than one line
+  --is-shown-once[=<BOOL>]  Show the value only once, after it is saved
+  --build-time[=<BOOL>]  Available during the build
+  --runtime[=<BOOL>]  Available when the container runs
   --comment <COMMENT>  A comment
 
 ## coolify app storage
@@ -849,7 +849,7 @@ Usage: coolify app storage update [OPTIONS] --uuid <STORAGE> --type <KIND> <UUID
   <UUID>  (required)
   --uuid <STORAGE>  The storage, from `storage list` (required)
   --type <KIND>  (required; values: persistent, file)
-  --is-preview-suffix-enabled <BOOL>  Add a -pr-N suffix in preview deployments
+  --is-preview-suffix-enabled[=<BOOL>]  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
@@ -873,10 +873,10 @@ Usage: coolify app storage set-backup [OPTIONS] --frequency <FREQUENCY> <UUID> <
   <UUID>  (required)
   <STORAGE>  (required)
   --frequency <FREQUENCY>  When to back up: a cron expression or a word such as daily (required)
-  --enabled <BOOL>  Run the schedule. On by default
-  --save-s3 <BOOL>  Also save backups to S3
-  --disable-local-backup <BOOL>  Keep no backups on the server
-  --stop-during-backup <BOOL>  Stop the resource during the backup
+  --enabled[=<BOOL>]  Run the schedule. On by default
+  --save-s3[=<BOOL>]  Also save backups to S3
+  --disable-local-backup[=<BOOL>]  Keep no backups on the server
+  --stop-during-backup[=<BOOL>]  Stop the resource during the backup
   --s3-storage-uuid <S3_STORAGE_UUID>  The S3 storage for --save-s3
   --s3-storage-uuids <S3_STORAGE_UUIDS>  More S3 storages, comma-separated
   --retention-amount-locally <RETENTION_AMOUNT_LOCALLY>  How many backups to keep on the server
@@ -965,8 +965,8 @@ Usage: coolify app task create [OPTIONS] --name <NAME> --command <COMMAND> --fre
   --frequency <FREQUENCY>  When to run it: a cron expression or a word such as daily (required)
   --container <CONTAINER>  The container to run the command in
   --timeout <TIMEOUT>  The timeout in seconds
-  --enabled <BOOL>  Run the task on its schedule
-  --use-shell <BOOL>  Run the command in a shell
+  --enabled[=<BOOL>]  Run the task on its schedule
+  --use-shell[=<BOOL>]  Run the command in a shell
 
 ## coolify app task update
 
@@ -981,8 +981,8 @@ Usage: coolify app task update [OPTIONS] <UUID> <TASK>
   --frequency <FREQUENCY>  When to run it: a cron expression or a word such as daily
   --container <CONTAINER>  The container to run the command in
   --timeout <TIMEOUT>  The timeout in seconds
-  --enabled <BOOL>  Run the task on its schedule
-  --use-shell <BOOL>  Run the command in a shell
+  --enabled[=<BOOL>]  Run the task on its schedule
+  --use-shell[=<BOOL>]  Run the command in a shell
 
 ## coolify app task delete
 
@@ -1351,7 +1351,7 @@ Usage: coolify service create [OPTIONS] --server-uuid <SERVER_UUID> --project-uu
   --instant-deploy  Start it right away
   --url <SERVICE=URLS>  The URLs of one container: `SERVICE=URL[,URL]`. Repeat it for more containers
   --force-domain-override  Save the URLs even when another resource uses them
-  --connect-to-docker-network <BOOL>  Connect the service to the predefined Docker network
+  --connect-to-docker-network[=<BOOL>]  Connect the service to the predefined Docker network
   --tag <TAG>  A tag. Repeat it for more tags
   --tags <TAGS>  Tags, comma-separated
   --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
@@ -1368,10 +1368,10 @@ Usage: coolify service update [OPTIONS] <UUID>
   --description <DESCRIPTION>  
   --docker-compose <DOCKER_COMPOSE>  A new Docker Compose file: the content, or `-` for stdin
   --instant-deploy  Deploy the change right away
-  --include-coolify-default-variables <BOOL>  Add the predefined `COOLIFY_*` variables to the environment
+  --include-coolify-default-variables[=<BOOL>]  Add the predefined `COOLIFY_*` variables to the environment
   --url <SERVICE=URLS>  The URLs of one container: `SERVICE=URL[,URL]`. Repeat it for more containers
   --force-domain-override  Save the URLs even when another resource uses them
-  --connect-to-docker-network <BOOL>  Connect the service to the predefined Docker network
+  --connect-to-docker-network[=<BOOL>]  Connect the service to the predefined Docker network
   --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
@@ -1382,10 +1382,10 @@ Delete a service. It asks first; --yes skips the question
 Usage: coolify service delete [OPTIONS] <UUID>
 
   <UUID>  (required)
-  --delete-configurations <BOOL>  Delete the configuration files on the server. On by default
-  --delete-volumes <BOOL>  Delete the volumes. On by default
-  --docker-cleanup <BOOL>  Run a Docker cleanup afterwards. On by default
-  --delete-connected-networks <BOOL>  Delete the Docker networks of the service. On by default
+  --delete-configurations[=<BOOL>]  Delete the configuration files on the server. On by default
+  --delete-volumes[=<BOOL>]  Delete the volumes. On by default
+  --docker-cleanup[=<BOOL>]  Run a Docker cleanup afterwards. On by default
+  --delete-connected-networks[=<BOOL>]  Delete the Docker networks of the service. On by default
   --delete-backups  Also delete the storage backups, on the server and on S3
   -y, --yes  Don't ask. Needed without a terminal
 
@@ -1533,11 +1533,11 @@ Usage: coolify service application update [OPTIONS] <UUID> <PART>
   --human-name <HUMAN_NAME>  
   --description <DESCRIPTION>  
   --image <IMAGE>  The container image
-  --exclude-from-status <BOOL>  Leave it out of the service status
-  --log-drain-enabled <BOOL>  
-  --gzip-enabled <BOOL>  
-  --stripprefix-enabled <BOOL>  
-  --force-https-enabled <BOOL>  Redirect HTTP to HTTPS
+  --exclude-from-status[=<BOOL>]  Leave it out of the service status
+  --log-drain-enabled[=<BOOL>]  
+  --gzip-enabled[=<BOOL>]  
+  --stripprefix-enabled[=<BOOL>]  
+  --force-https-enabled[=<BOOL>]  Redirect HTTP to HTTPS
   --redirect <REDIRECT>  How to treat www and non-www domains (values: both, www, non-www)
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts (0: no limit)
   --force-domain-override  Save the URLs even when another resource uses them
@@ -1618,9 +1618,9 @@ Usage: coolify service database update [OPTIONS] <UUID> <PART>
   --human-name <HUMAN_NAME>  
   --description <DESCRIPTION>  
   --image <IMAGE>  The container image
-  --exclude-from-status <BOOL>  Leave it out of the service status
-  --log-drain-enabled <BOOL>  
-  --public <BOOL>  Reach the database from the internet
+  --exclude-from-status[=<BOOL>]  Leave it out of the service status
+  --log-drain-enabled[=<BOOL>]  
+  --public[=<BOOL>]  Reach the database from the internet
   --public-port <PUBLIC_PORT>  The public port
   --public-port-timeout <PUBLIC_PORT_TIMEOUT>  The timeout of the public proxy, in seconds
   --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
@@ -1710,12 +1710,12 @@ Usage: coolify service env create [OPTIONS] --key <KEY> --value <VALUE> <UUID>
   <UUID>  (required)
   --key <KEY>  (required)
   --value <VALUE>  The value, or `-` to read it from stdin (required)
-  --preview <BOOL>  Only for preview deployments (applications only)
-  --is-literal <BOOL>  Use the value as it is, without resolving `$VARIABLES` in it
-  --is-multiline <BOOL>  The value has more than one line
-  --is-shown-once <BOOL>  Show the value only once, after it is saved
-  --build-time <BOOL>  Available during the build
-  --runtime <BOOL>  Available when the container runs
+  --preview[=<BOOL>]  Only for preview deployments (applications only)
+  --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
+  --is-multiline[=<BOOL>]  The value has more than one line
+  --is-shown-once[=<BOOL>]  Show the value only once, after it is saved
+  --build-time[=<BOOL>]  Available during the build
+  --runtime[=<BOOL>]  Available when the container runs
   --comment <COMMENT>  A comment
 
 ## coolify service env update
@@ -1727,12 +1727,12 @@ Usage: coolify service env update [OPTIONS] --value <VALUE> <UUID> <KEY>
   <UUID>  (required)
   <KEY>  The key or UUID of the variable (required)
   --value <VALUE>  The new value, or `-` to read it from stdin (required)
-  --preview <BOOL>  Only for preview deployments (applications only)
-  --is-literal <BOOL>  Use the value as it is, without resolving `$VARIABLES` in it
-  --is-multiline <BOOL>  The value has more than one line
-  --is-shown-once <BOOL>  Show the value only once, after it is saved
-  --build-time <BOOL>  Available during the build
-  --runtime <BOOL>  Available when the container runs
+  --preview[=<BOOL>]  Only for preview deployments (applications only)
+  --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
+  --is-multiline[=<BOOL>]  The value has more than one line
+  --is-shown-once[=<BOOL>]  Show the value only once, after it is saved
+  --build-time[=<BOOL>]  Available during the build
+  --runtime[=<BOOL>]  Available when the container runs
   --comment <COMMENT>  A comment
 
 ## coolify service env delete
@@ -1753,12 +1753,12 @@ Usage: coolify service env sync [OPTIONS] --file <FILE> <UUID>
 
   <UUID>  (required)
   -f, --file <FILE>  The .env file, or `-` for stdin (required)
-  --preview <BOOL>  Only for preview deployments (applications only)
-  --is-literal <BOOL>  Use the value as it is, without resolving `$VARIABLES` in it
-  --is-multiline <BOOL>  The value has more than one line
-  --is-shown-once <BOOL>  Show the value only once, after it is saved
-  --build-time <BOOL>  Available during the build
-  --runtime <BOOL>  Available when the container runs
+  --preview[=<BOOL>]  Only for preview deployments (applications only)
+  --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
+  --is-multiline[=<BOOL>]  The value has more than one line
+  --is-shown-once[=<BOOL>]  Show the value only once, after it is saved
+  --build-time[=<BOOL>]  Available during the build
+  --runtime[=<BOOL>]  Available when the container runs
   --comment <COMMENT>  A comment
 
 ## coolify service storage
@@ -1799,7 +1799,7 @@ Usage: coolify service storage update [OPTIONS] --uuid <STORAGE> --type <KIND> <
   <UUID>  (required)
   --uuid <STORAGE>  The storage, from `storage list` (required)
   --type <KIND>  (required; values: persistent, file)
-  --is-preview-suffix-enabled <BOOL>  Add a -pr-N suffix in preview deployments
+  --is-preview-suffix-enabled[=<BOOL>]  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
@@ -1823,10 +1823,10 @@ Usage: coolify service storage set-backup [OPTIONS] --frequency <FREQUENCY> <UUI
   <UUID>  (required)
   <STORAGE>  (required)
   --frequency <FREQUENCY>  When to back up: a cron expression or a word such as daily (required)
-  --enabled <BOOL>  Run the schedule. On by default
-  --save-s3 <BOOL>  Also save backups to S3
-  --disable-local-backup <BOOL>  Keep no backups on the server
-  --stop-during-backup <BOOL>  Stop the resource during the backup
+  --enabled[=<BOOL>]  Run the schedule. On by default
+  --save-s3[=<BOOL>]  Also save backups to S3
+  --disable-local-backup[=<BOOL>]  Keep no backups on the server
+  --stop-during-backup[=<BOOL>]  Stop the resource during the backup
   --s3-storage-uuid <S3_STORAGE_UUID>  The S3 storage for --save-s3
   --s3-storage-uuids <S3_STORAGE_UUIDS>  More S3 storages, comma-separated
   --retention-amount-locally <RETENTION_AMOUNT_LOCALLY>  How many backups to keep on the server
@@ -1924,8 +1924,8 @@ Usage: coolify service task create [OPTIONS] --name <NAME> --command <COMMAND> -
   --frequency <FREQUENCY>  When to run it: a cron expression or a word such as daily (required)
   --container <CONTAINER>  The container to run the command in
   --timeout <TIMEOUT>  The timeout in seconds
-  --enabled <BOOL>  Run the task on its schedule
-  --use-shell <BOOL>  Run the command in a shell
+  --enabled[=<BOOL>]  Run the task on its schedule
+  --use-shell[=<BOOL>]  Run the command in a shell
 
 ## coolify service task update
 
@@ -1940,8 +1940,8 @@ Usage: coolify service task update [OPTIONS] <UUID> <TASK>
   --frequency <FREQUENCY>  When to run it: a cron expression or a word such as daily
   --container <CONTAINER>  The container to run the command in
   --timeout <TIMEOUT>  The timeout in seconds
-  --enabled <BOOL>  Run the task on its schedule
-  --use-shell <BOOL>  Run the command in a shell
+  --enabled[=<BOOL>]  Run the task on its schedule
+  --use-shell[=<BOOL>]  Run the command in a shell
 
 ## coolify service task delete
 
@@ -2067,7 +2067,7 @@ Usage: coolify database create [OPTIONS] --server-uuid <SERVER_UUID> --project-u
   --name <NAME>  The name
   --description <DESCRIPTION>  The description
   --image <IMAGE>  The Docker image, for example postgres:17-alpine
-  --is-public <BOOL>  Reach the database from the internet
+  --is-public[=<BOOL>]  Reach the database from the internet
   --public-port <PUBLIC_PORT>  The public port
   --public-port-timeout <PUBLIC_PORT_TIMEOUT>  The timeout of the public proxy, in seconds
   --limits-memory <LIMITS_MEMORY>  The memory limit, for example 512m
@@ -2117,7 +2117,7 @@ Usage: coolify database update [OPTIONS] <UUID>
   --name <NAME>  The name
   --description <DESCRIPTION>  The description
   --image <IMAGE>  The Docker image, for example postgres:17-alpine
-  --is-public <BOOL>  Reach the database from the internet
+  --is-public[=<BOOL>]  Reach the database from the internet
   --public-port <PUBLIC_PORT>  The public port
   --public-port-timeout <PUBLIC_PORT_TIMEOUT>  The timeout of the public proxy, in seconds
   --limits-memory <LIMITS_MEMORY>  The memory limit, for example 512m
@@ -2127,14 +2127,14 @@ Usage: coolify database update [OPTIONS] <UUID>
   --limits-cpus <LIMITS_CPUS>  The CPU limit, for example 1.5
   --limits-cpuset <LIMITS_CPUSET>  The CPUs to use, for example 0-2
   --limits-cpu-shares <LIMITS_CPU_SHARES>  The CPU shares
-  --health-check-enabled <BOOL>  The health check
+  --health-check-enabled[=<BOOL>]  The health check
   --health-check-interval <HEALTH_CHECK_INTERVAL>  Seconds between health checks
   --health-check-timeout <HEALTH_CHECK_TIMEOUT>  The health check timeout in seconds
   --health-check-retries <HEALTH_CHECK_RETRIES>  Failed checks before the database is unhealthy
   --health-check-start-period <HEALTH_CHECK_START_PERIOD>  Seconds before the first health check
-  --is-log-drain-enabled <BOOL>  The log drain
-  --include-coolify-default-variables <BOOL>  The predefined `COOLIFY_*` variables
-  --redact-all-env-values-in-logs <BOOL>  Hide every variable value in logs
+  --is-log-drain-enabled[=<BOOL>]  The log drain
+  --include-coolify-default-variables[=<BOOL>]  The predefined `COOLIFY_*` variables
+  --redact-all-env-values-in-logs[=<BOOL>]  Hide every variable value in logs
   --postgres-user <POSTGRES_USER>  The PostgreSQL user
   --postgres-password <POSTGRES_PASSWORD>  The PostgreSQL password
   --postgres-db <POSTGRES_DB>  The PostgreSQL database
@@ -2173,10 +2173,10 @@ Delete a database. It asks first; --yes skips the question
 Usage: coolify database delete [OPTIONS] <UUID>
 
   <UUID>  (required)
-  --delete-configurations <BOOL>  Delete the configuration files on the server. On by default
-  --delete-volumes <BOOL>  Delete the volumes. On by default
-  --docker-cleanup <BOOL>  Run a Docker cleanup afterwards. On by default
-  --delete-connected-networks <BOOL>  Delete the Docker networks of the database. On by default
+  --delete-configurations[=<BOOL>]  Delete the configuration files on the server. On by default
+  --delete-volumes[=<BOOL>]  Delete the volumes. On by default
+  --docker-cleanup[=<BOOL>]  Run a Docker cleanup afterwards. On by default
+  --delete-connected-networks[=<BOOL>]  Delete the Docker networks of the database. On by default
   --delete-backups  Also delete the backups, on the server and on S3
   -y, --yes  Don't ask. Needed without a terminal
 
@@ -2269,13 +2269,13 @@ Usage: coolify database backup create [OPTIONS] --frequency <FREQUENCY> <UUID>
 
   <UUID>  (required)
   --frequency <FREQUENCY>  When to back up: a cron expression, or a word such as hourly or daily (required)
-  --enabled <BOOL>  Run the schedule
-  --save-s3 <BOOL>  Also save backups to S3
-  --disable-local-backup <BOOL>  Delete the local file after the upload to S3
+  --enabled[=<BOOL>]  Run the schedule
+  --save-s3[=<BOOL>]  Also save backups to S3
+  --disable-local-backup[=<BOOL>]  Delete the local file after the upload to S3
   --s3-storage-uuid <S3_STORAGE_UUID>  The S3 storage for --save-s3
   --s3-storage-uuids <S3_STORAGE_UUIDS>  Every S3 storage to upload to, comma-separated
   --databases-to-backup <DATABASES_TO_BACKUP>  The databases to back up, comma-separated
-  --dump-all <BOOL>  Back up all databases
+  --dump-all[=<BOOL>]  Back up all databases
   --backup-now  Also back up now
   --retention-amount-locally <RETENTION_AMOUNT_LOCALLY>  How many backups to keep on the server
   --retention-days-locally <RETENTION_DAYS_LOCALLY>  How many days to keep backups on the server
@@ -2295,13 +2295,13 @@ Usage: coolify database backup update [OPTIONS] <UUID> <BACKUP>
   <UUID>  (required)
   <BACKUP>  (required)
   --frequency <FREQUENCY>  When to back up
-  --enabled <BOOL>  Run the schedule
-  --save-s3 <BOOL>  Also save backups to S3
-  --disable-local-backup <BOOL>  Delete the local file after the upload to S3
+  --enabled[=<BOOL>]  Run the schedule
+  --save-s3[=<BOOL>]  Also save backups to S3
+  --disable-local-backup[=<BOOL>]  Delete the local file after the upload to S3
   --s3-storage-uuid <S3_STORAGE_UUID>  The S3 storage for --save-s3
   --s3-storage-uuids <S3_STORAGE_UUIDS>  Every S3 storage to upload to, comma-separated
   --databases-to-backup <DATABASES_TO_BACKUP>  The databases to back up, comma-separated
-  --dump-all <BOOL>  Back up all databases
+  --dump-all[=<BOOL>]  Back up all databases
   --backup-now  Also back up now
   --retention-amount-locally <RETENTION_AMOUNT_LOCALLY>  How many backups to keep on the server
   --retention-days-locally <RETENTION_DAYS_LOCALLY>  How many days to keep backups on the server
@@ -2434,12 +2434,12 @@ Usage: coolify database env create [OPTIONS] --key <KEY> --value <VALUE> <UUID>
   <UUID>  (required)
   --key <KEY>  (required)
   --value <VALUE>  The value, or `-` to read it from stdin (required)
-  --preview <BOOL>  Only for preview deployments (applications only)
-  --is-literal <BOOL>  Use the value as it is, without resolving `$VARIABLES` in it
-  --is-multiline <BOOL>  The value has more than one line
-  --is-shown-once <BOOL>  Show the value only once, after it is saved
-  --build-time <BOOL>  Available during the build
-  --runtime <BOOL>  Available when the container runs
+  --preview[=<BOOL>]  Only for preview deployments (applications only)
+  --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
+  --is-multiline[=<BOOL>]  The value has more than one line
+  --is-shown-once[=<BOOL>]  Show the value only once, after it is saved
+  --build-time[=<BOOL>]  Available during the build
+  --runtime[=<BOOL>]  Available when the container runs
   --comment <COMMENT>  A comment
 
 ## coolify database env update
@@ -2451,12 +2451,12 @@ Usage: coolify database env update [OPTIONS] --value <VALUE> <UUID> <KEY>
   <UUID>  (required)
   <KEY>  The key or UUID of the variable (required)
   --value <VALUE>  The new value, or `-` to read it from stdin (required)
-  --preview <BOOL>  Only for preview deployments (applications only)
-  --is-literal <BOOL>  Use the value as it is, without resolving `$VARIABLES` in it
-  --is-multiline <BOOL>  The value has more than one line
-  --is-shown-once <BOOL>  Show the value only once, after it is saved
-  --build-time <BOOL>  Available during the build
-  --runtime <BOOL>  Available when the container runs
+  --preview[=<BOOL>]  Only for preview deployments (applications only)
+  --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
+  --is-multiline[=<BOOL>]  The value has more than one line
+  --is-shown-once[=<BOOL>]  Show the value only once, after it is saved
+  --build-time[=<BOOL>]  Available during the build
+  --runtime[=<BOOL>]  Available when the container runs
   --comment <COMMENT>  A comment
 
 ## coolify database env delete
@@ -2477,12 +2477,12 @@ Usage: coolify database env sync [OPTIONS] --file <FILE> <UUID>
 
   <UUID>  (required)
   -f, --file <FILE>  The .env file, or `-` for stdin (required)
-  --preview <BOOL>  Only for preview deployments (applications only)
-  --is-literal <BOOL>  Use the value as it is, without resolving `$VARIABLES` in it
-  --is-multiline <BOOL>  The value has more than one line
-  --is-shown-once <BOOL>  Show the value only once, after it is saved
-  --build-time <BOOL>  Available during the build
-  --runtime <BOOL>  Available when the container runs
+  --preview[=<BOOL>]  Only for preview deployments (applications only)
+  --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
+  --is-multiline[=<BOOL>]  The value has more than one line
+  --is-shown-once[=<BOOL>]  Show the value only once, after it is saved
+  --build-time[=<BOOL>]  Available during the build
+  --runtime[=<BOOL>]  Available when the container runs
   --comment <COMMENT>  A comment
 
 ## coolify database storage
@@ -2523,7 +2523,7 @@ Usage: coolify database storage update [OPTIONS] --uuid <STORAGE> --type <KIND> 
   <UUID>  (required)
   --uuid <STORAGE>  The storage, from `storage list` (required)
   --type <KIND>  (required; values: persistent, file)
-  --is-preview-suffix-enabled <BOOL>  Add a -pr-N suffix in preview deployments
+  --is-preview-suffix-enabled[=<BOOL>]  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
@@ -2547,10 +2547,10 @@ Usage: coolify database storage set-backup [OPTIONS] --frequency <FREQUENCY> <UU
   <UUID>  (required)
   <STORAGE>  (required)
   --frequency <FREQUENCY>  When to back up: a cron expression or a word such as daily (required)
-  --enabled <BOOL>  Run the schedule. On by default
-  --save-s3 <BOOL>  Also save backups to S3
-  --disable-local-backup <BOOL>  Keep no backups on the server
-  --stop-during-backup <BOOL>  Stop the resource during the backup
+  --enabled[=<BOOL>]  Run the schedule. On by default
+  --save-s3[=<BOOL>]  Also save backups to S3
+  --disable-local-backup[=<BOOL>]  Keep no backups on the server
+  --stop-during-backup[=<BOOL>]  Stop the resource during the backup
   --s3-storage-uuid <S3_STORAGE_UUID>  The S3 storage for --save-s3
   --s3-storage-uuids <S3_STORAGE_UUIDS>  More S3 storages, comma-separated
   --retention-amount-locally <RETENTION_AMOUNT_LOCALLY>  How many backups to keep on the server
@@ -2738,8 +2738,8 @@ Change the team of the token
 
 Usage: coolify teams update [OPTIONS] <--build-server-fallback[=<BOOL>]|--scan-images-on-new-servers[=<BOOL>]>
 
-  --build-server-fallback <BOOL>  Let deployments use the deployment server when no build server is usable
-  --scan-images-on-new-servers <BOOL>  Scan images for vulnerabilities on new servers
+  --build-server-fallback[=<BOOL>]  Let deployments use the deployment server when no build server is usable
+  --scan-images-on-new-servers[=<BOOL>]  Scan images for vulnerabilities on new servers
 
 ## coolify private-key
 
@@ -2877,8 +2877,8 @@ Usage: coolify integration-token create [OPTIONS] --provider <PROVIDER> --name <
   --name <NAME>  (required)
   --provider-token-stdin  Read the provider's token from stdin
   --capabilities <CAPABILITIES>  What the token is for, comma-separated (for example dns)
-  --automatic-dns <BOOL>  Create DNS records for new domains (Cloudflare)
-  --proxied-dns <BOOL>  Proxy new DNS records through Cloudflare
+  --automatic-dns[=<BOOL>]  Create DNS records for new domains (Cloudflare)
+  --proxied-dns[=<BOOL>]  Proxy new DNS records through Cloudflare
   --metadata <METADATA>  Provider settings, as a JSON object
 
 ## coolify integration-token update
@@ -2891,8 +2891,8 @@ Usage: coolify integration-token update [OPTIONS] <UUID>
   --name <NAME>  
   --provider-token-stdin  Read a new token from stdin
   --capabilities <CAPABILITIES>  
-  --automatic-dns <BOOL>  
-  --proxied-dns <BOOL>  
+  --automatic-dns[=<BOOL>]  
+  --proxied-dns[=<BOOL>]  
   --metadata <METADATA>  
 
 ## coolify integration-token delete
@@ -2946,10 +2946,10 @@ Usage: coolify s3 create [OPTIONS] --name <NAME> --endpoint <ENDPOINT> --key <KE
   --bucket <BUCKET>  
   --region <REGION>  
   --secret <SECRET>  The secret access key (or password), or `-` to read it from stdin
-  --use-path-style-endpoint <BOOL>  Use path-style URLs (`endpoint/bucket`)
-  --skip-tls-verification <BOOL>  Don't check the TLS certificate
+  --use-path-style-endpoint[=<BOOL>]  Use path-style URLs (`endpoint/bucket`)
+  --skip-tls-verification[=<BOOL>]  Don't check the TLS certificate
   --private-key-uuid <PRIVATE_KEY_UUID>  The private key of an SFTP storage
-  --usable <BOOL>  Mark the storage as usable
+  --usable[=<BOOL>]  Mark the storage as usable
 
 ## coolify s3 update
 
@@ -2963,10 +2963,10 @@ Usage: coolify s3 update [OPTIONS] <UUID>
   --bucket <BUCKET>  
   --region <REGION>  
   --secret <SECRET>  The secret access key (or password), or `-` to read it from stdin
-  --use-path-style-endpoint <BOOL>  Use path-style URLs (`endpoint/bucket`)
-  --skip-tls-verification <BOOL>  Don't check the TLS certificate
+  --use-path-style-endpoint[=<BOOL>]  Use path-style URLs (`endpoint/bucket`)
+  --skip-tls-verification[=<BOOL>]  Don't check the TLS certificate
   --private-key-uuid <PRIVATE_KEY_UUID>  The private key of an SFTP storage
-  --usable <BOOL>  Mark the storage as usable
+  --usable[=<BOOL>]  Mark the storage as usable
 
 ## coolify s3 delete
 
@@ -3073,7 +3073,7 @@ Usage: coolify github create [OPTIONS]
   --private-key-uuid <PRIVATE_KEY_UUID>  The private key of the app in Coolify
   --custom-user <CUSTOM_USER>  The SSH user for Git
   --custom-port <CUSTOM_PORT>  The SSH port for Git
-  --system-wide <BOOL>  Let every team use the app
+  --system-wide[=<BOOL>]  Let every team use the app
 
 ## coolify github update
 
@@ -3094,7 +3094,7 @@ Usage: coolify github update [OPTIONS] <APP>
   --private-key-uuid <PRIVATE_KEY_UUID>  The private key of the app in Coolify
   --custom-user <CUSTOM_USER>  The SSH user for Git
   --custom-port <CUSTOM_PORT>  The SSH port for Git
-  --system-wide <BOOL>  Let every team use the app
+  --system-wide[=<BOOL>]  Let every team use the app
 
 ## coolify github delete
 
@@ -3158,7 +3158,7 @@ Usage: coolify gitlab create [OPTIONS] --name <NAME> --html-url <HTML_URL>
   --client-secret <CLIENT_SECRET>  The client secret, or `-` to read it from stdin
   --webhook-token <WEBHOOK_TOKEN>  The webhook token, or `-` to read it from stdin
   --redirect-uri <REDIRECT_URI>  The OAuth redirect URI
-  --system-wide <BOOL>  Let every team use the app
+  --system-wide[=<BOOL>]  Let every team use the app
 
 ## coolify gitlab update
 
@@ -3177,7 +3177,7 @@ Usage: coolify gitlab update [OPTIONS] <APP>
   --client-secret <CLIENT_SECRET>  The client secret, or `-` to read it from stdin
   --webhook-token <WEBHOOK_TOKEN>  The webhook token, or `-` to read it from stdin
   --redirect-uri <REDIRECT_URI>  The OAuth redirect URI
-  --system-wide <BOOL>  Let every team use the app
+  --system-wide[=<BOOL>]  Let every team use the app
 
 ## coolify gitlab delete
 
@@ -3265,9 +3265,9 @@ Usage: coolify shared-env team create [OPTIONS]
   --key <KEY>  
   --value <VALUE>  The value, or `-` to read it from stdin
   --comment <COMMENT>  
-  --literal <BOOL>  Use the value as it is, without resolving variables in it
-  --multiline <BOOL>  The value has more than one line
-  --shown-once <BOOL>  Show the value only once, after it is saved
+  --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
+  --multiline[=<BOOL>]  The value has more than one line
+  --shown-once[=<BOOL>]  Show the value only once, after it is saved
 
 ## coolify shared-env team update
 
@@ -3279,9 +3279,9 @@ Usage: coolify shared-env team update [OPTIONS] <ID>
   --key <KEY>  
   --value <VALUE>  The value, or `-` to read it from stdin
   --comment <COMMENT>  
-  --literal <BOOL>  Use the value as it is, without resolving variables in it
-  --multiline <BOOL>  The value has more than one line
-  --shown-once <BOOL>  Show the value only once, after it is saved
+  --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
+  --multiline[=<BOOL>]  The value has more than one line
+  --shown-once[=<BOOL>]  Show the value only once, after it is saved
 
 ## coolify shared-env team delete
 
@@ -3316,9 +3316,9 @@ Usage: coolify shared-env project create [OPTIONS] <PROJECT>
   --key <KEY>  
   --value <VALUE>  The value, or `-` to read it from stdin
   --comment <COMMENT>  
-  --literal <BOOL>  Use the value as it is, without resolving variables in it
-  --multiline <BOOL>  The value has more than one line
-  --shown-once <BOOL>  Show the value only once, after it is saved
+  --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
+  --multiline[=<BOOL>]  The value has more than one line
+  --shown-once[=<BOOL>]  Show the value only once, after it is saved
 
 ## coolify shared-env project update
 
@@ -3331,9 +3331,9 @@ Usage: coolify shared-env project update [OPTIONS] <PROJECT> <ID>
   --key <KEY>  
   --value <VALUE>  The value, or `-` to read it from stdin
   --comment <COMMENT>  
-  --literal <BOOL>  Use the value as it is, without resolving variables in it
-  --multiline <BOOL>  The value has more than one line
-  --shown-once <BOOL>  Show the value only once, after it is saved
+  --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
+  --multiline[=<BOOL>]  The value has more than one line
+  --shown-once[=<BOOL>]  Show the value only once, after it is saved
 
 ## coolify shared-env project delete
 
@@ -3371,9 +3371,9 @@ Usage: coolify shared-env environment create [OPTIONS] <PROJECT> <ENVIRONMENT>
   --key <KEY>  
   --value <VALUE>  The value, or `-` to read it from stdin
   --comment <COMMENT>  
-  --literal <BOOL>  Use the value as it is, without resolving variables in it
-  --multiline <BOOL>  The value has more than one line
-  --shown-once <BOOL>  Show the value only once, after it is saved
+  --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
+  --multiline[=<BOOL>]  The value has more than one line
+  --shown-once[=<BOOL>]  Show the value only once, after it is saved
 
 ## coolify shared-env environment update
 
@@ -3387,9 +3387,9 @@ Usage: coolify shared-env environment update [OPTIONS] <PROJECT> <ENVIRONMENT> <
   --key <KEY>  
   --value <VALUE>  The value, or `-` to read it from stdin
   --comment <COMMENT>  
-  --literal <BOOL>  Use the value as it is, without resolving variables in it
-  --multiline <BOOL>  The value has more than one line
-  --shown-once <BOOL>  Show the value only once, after it is saved
+  --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
+  --multiline[=<BOOL>]  The value has more than one line
+  --shown-once[=<BOOL>]  Show the value only once, after it is saved
 
 ## coolify shared-env environment delete
 
@@ -3426,9 +3426,9 @@ Usage: coolify shared-env server create [OPTIONS] <SERVER>
   --key <KEY>  
   --value <VALUE>  The value, or `-` to read it from stdin
   --comment <COMMENT>  
-  --literal <BOOL>  Use the value as it is, without resolving variables in it
-  --multiline <BOOL>  The value has more than one line
-  --shown-once <BOOL>  Show the value only once, after it is saved
+  --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
+  --multiline[=<BOOL>]  The value has more than one line
+  --shown-once[=<BOOL>]  Show the value only once, after it is saved
 
 ## coolify shared-env server update
 
@@ -3441,9 +3441,9 @@ Usage: coolify shared-env server update [OPTIONS] <SERVER> <ID>
   --key <KEY>  
   --value <VALUE>  The value, or `-` to read it from stdin
   --comment <COMMENT>  
-  --literal <BOOL>  Use the value as it is, without resolving variables in it
-  --multiline <BOOL>  The value has more than one line
-  --shown-once <BOOL>  Show the value only once, after it is saved
+  --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
+  --multiline[=<BOOL>]  The value has more than one line
+  --shown-once[=<BOOL>]  Show the value only once, after it is saved
 
 ## coolify shared-env server delete
 
@@ -3741,10 +3741,10 @@ Usage: coolify server docker-cleanup update [OPTIONS] <--frequency <FREQUENCY>|-
   <UUID>  (required)
   --frequency <FREQUENCY>  When to clean up, as a cron expression or a word such as daily
   --threshold <THRESHOLD>  Clean up when the disk is this full, in percent
-  --force <BOOL>  Also remove images and containers that are in use
-  --delete-unused-volumes <BOOL>  Also delete unused volumes
-  --delete-unused-networks <BOOL>  Also delete unused networks
-  --disable-image-retention <BOOL>  Don't keep old application images for rollbacks
+  --force[=<BOOL>]  Also remove images and containers that are in use
+  --delete-unused-volumes[=<BOOL>]  Also delete unused volumes
+  --delete-unused-networks[=<BOOL>]  Also delete unused networks
+  --disable-image-retention[=<BOOL>]  Don't keep old application images for rollbacks
 
 ## coolify server docker-cleanup run
 
@@ -3786,7 +3786,7 @@ Change the image scanning settings. Only the given values change
 Usage: coolify server image-scanning update [OPTIONS] <--enabled[=<BOOL>]|--memory-mb <MEMORY_MB>|--syft-timeout <SYFT_TIMEOUT>|--grype-timeout <GRYPE_TIMEOUT>|--cpus <CPUS>> <UUID>
 
   <UUID>  (required)
-  --enabled <BOOL>  Scan images for vulnerabilities
+  --enabled[=<BOOL>]  Scan images for vulnerabilities
   --memory-mb <MEMORY_MB>  Memory for the scanner: 1024, 2048, 4096, or 8192 MB
   --syft-timeout <SYFT_TIMEOUT>  Syft timeout in seconds: 300, 600, 1200, 1800, or 3600
   --grype-timeout <GRYPE_TIMEOUT>  Grype timeout in seconds: 300, 600, 1200, 1800, or 3600
@@ -3875,7 +3875,7 @@ Set whether the server is reached through a Cloudflare Tunnel
 Usage: coolify server cloudflare-tunnel update [OPTIONS] --enabled[=<BOOL>] <UUID>
 
   <UUID>  (required)
-  --enabled <BOOL>  true or false (required)
+  --enabled[=<BOOL>]  true or false (required)
 
 ## coolify server proxy
 
@@ -3898,10 +3898,10 @@ Change the proxy settings. Only the given values change
 Usage: coolify server proxy update [OPTIONS] <--redirect-enabled[=<BOOL>]|--redirect-url <REDIRECT_URL>|--error-page <ERROR_PAGE>|--generate-exact-labels[=<BOOL>]|--certificate-resolver <CERTIFICATE_RESOLVER>|--proxy-type <PROXY_TYPE>> <UUID>
 
   <UUID>  (required)
-  --redirect-enabled <BOOL>  Redirect requests for unknown domains to --redirect-url
+  --redirect-enabled[=<BOOL>]  Redirect requests for unknown domains to --redirect-url
   --redirect-url <REDIRECT_URL>  Where requests for unknown domains go
   --error-page <ERROR_PAGE>  The page to show for errors
-  --generate-exact-labels <BOOL>  Write exact proxy labels for each domain
+  --generate-exact-labels[=<BOOL>]  Write exact proxy labels for each domain
   --certificate-resolver <CERTIFICATE_RESOLVER>  The Traefik certificate resolver
   --proxy-type <PROXY_TYPE>  The proxy to run. Changing it starts the new proxy (values: traefik, caddy, nginx, none)
 
@@ -4108,8 +4108,8 @@ Usage: coolify server hetzner create [OPTIONS] --location <LOCATION> --server-ty
   --location <LOCATION>  The location name, from `hetzner locations` (required)
   --server-type <SERVER_TYPE>  The server type name, from `hetzner server-types` (required)
   --image <IMAGE>  The image ID, from `hetzner images` (required)
-  --enable-ipv4 <BOOL>  A public IPv4 address. On by default
-  --enable-ipv6 <BOOL>  A public IPv6 address. On by default
+  --enable-ipv4[=<BOOL>]  A public IPv4 address. On by default
+  --enable-ipv6[=<BOOL>]  A public IPv6 address. On by default
   --enable-backups  Hetzner backups (20% more on the monthly price)
   --ssh-key-ids <SSH_KEY_IDS>  More Hetzner SSH key IDs, comma-separated
   --firewall-ids <FIREWALL_IDS>  Hetzner firewall IDs, comma-separated
@@ -4167,8 +4167,8 @@ Usage: coolify server digitalocean create [OPTIONS] --region <REGION> --size <SI
   --region <REGION>  The region slug, from `digitalocean regions` (required)
   --size <SIZE>  The size slug, from `digitalocean sizes` (required)
   --image <IMAGE>  The image ID or slug, from `digitalocean images` (required)
-  --enable-ipv6 <BOOL>  A public IPv6 address. On by default
-  --monitoring <BOOL>  `DigitalOcean` monitoring. On by default
+  --enable-ipv6[=<BOOL>]  A public IPv6 address. On by default
+  --monitoring[=<BOOL>]  `DigitalOcean` monitoring. On by default
   --ssh-key-ids <SSH_KEY_IDS>  More `DigitalOcean` SSH key IDs, comma-separated
   --cloud-token <CLOUD_TOKEN>  The UUID of the cloud provider token in Coolify (required)
   --private-key <PRIVATE_KEY>  The UUID of the private key that Coolify connects with (required)
@@ -4223,7 +4223,7 @@ Usage: coolify server vultr create [OPTIONS] --region <REGION> --plan <PLAN> --o
   --region <REGION>  The region ID, from `vultr regions` (required)
   --plan <PLAN>  The plan ID, from `vultr plans` (required)
   --os-id <OS_ID>  The operating system ID, from `vultr os` (required)
-  --enable-ipv6 <BOOL>  A public IPv6 address. On by default
+  --enable-ipv6[=<BOOL>]  A public IPv6 address. On by default
   --disable-public-ipv4  No public IPv4 address
   --ssh-key-ids <SSH_KEY_IDS>  More Vultr SSH key IDs, comma-separated
   --cloud-token <CLOUD_TOKEN>  The UUID of the cloud provider token in Coolify (required)

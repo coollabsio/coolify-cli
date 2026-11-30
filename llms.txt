@@ -18,6 +18,8 @@
   not as arguments. Secrets in output show as `********` unless `-s`.
 - `coolify api PATH` sends any request to the API (like `gh api`), for
   endpoints that have no command.
+- A flag shown as `--flag[=<BOOL>]` takes its value only after `=`:
+  `--flag` means true, `--flag=false` turns it off.
 
 ## Install
 

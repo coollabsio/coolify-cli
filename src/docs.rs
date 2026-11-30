@@ -97,7 +97,13 @@ fn arg_name(arg: &Arg) -> String {
             if let Some(long) = long {
                 let _ = write!(name, "--{long}");
             }
-            if takes_value {
+            // A value that must follow `=` and may be left out, as clap's
+            // own help shows it: `--automatic-dns[=<BOOL>]`.
+            let optional = arg.is_require_equals_set()
+                && arg.get_num_args().is_some_and(|n| n.min_values() == 0);
+            if optional {
+                let _ = write!(name, "[={value}]");
+            } else if takes_value {
                 let _ = write!(name, " {value}");
             }
             name
@@ -313,6 +319,8 @@ const LLMS_HEAD: &str = "# Coolify CLI
   not as arguments. Secrets in output show as `********` unless `-s`.
 - `coolify api PATH` sends any request to the API (like `gh api`), for
   endpoints that have no command.
+- A flag shown as `--flag[=<BOOL>]` takes its value only after `=`:
+  `--flag` means true, `--flag=false` turns it off.
 
 ## Install
 
@@ -399,6 +407,13 @@ mod tests {
         let man = man(page);
         assert!(man.starts_with(".TH COOLIFY-SERVER-REMOVE 1"), "{man}");
         assert!(man.contains("\\fB\\-y, \\-\\-yes\\fR"), "{man}");
+        // A flag whose value must follow `=` shows it that way.
+        let page = pages
+            .iter()
+            .find(|p| p.name == "coolify app update")
+            .unwrap();
+        let md = markdown(page);
+        assert!(md.contains("- `--health-check-enabled[=<BOOL>]`:"), "{md}");
     }
 
     #[test]
