@@ -110,6 +110,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app tag` (also `tags`) keeps `list`, `add`, and `remove`. `add` takes more than one name.
 - `app task` (also `tasks`, `scheduled-task`, `scheduled-tasks`) keeps `list`, `create`, `update`, `delete`, `executions`, and `execute` (also `execute-task`). `create` and `update` add `--use-shell`.
 - `app task delete` asks first. **Breaking:** v1 didn't ask, so scripts must add `--yes`.
+- `app previews` (also `preview`) keeps `list`, `get`, `create`, `update`, `delete`, and `logs`, with the same flags. `delete` asks first, like v1; `-f` and `--force` skip the question. `logs -n` takes a number, `all`, or `-1`.
 - `app create dockerfile` and `dockerimage` drop `--dockerfile-target-build` and the build-command flags: the API doesn't take them for these kinds.
 
 ## Cloud providers
@@ -140,6 +141,6 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `app previews`, `app deployments`, and `app secret-manager`
+- `app deployments` and `app secret-manager`
 - `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

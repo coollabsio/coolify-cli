@@ -2,6 +2,7 @@
 
 mod create;
 mod flags;
+mod previews;
 
 use crate::{
     ApiArgs,
@@ -136,6 +137,9 @@ Examples:
         #[arg(value_parser = resource::uuid)]
         storage: String,
     },
+    /// Preview deployments of pull requests.
+    #[command(subcommand, alias = "preview")]
+    Previews(previews::Previews),
     /// Go back to an earlier image.
     #[command(subcommand)]
     Rollback(Rollback),
@@ -173,7 +177,7 @@ pub enum Lifecycle {
         #[command(flatten)]
         target: Target,
         /// How many lines from the end, or `all`.
-        #[arg(long, short = 'n', default_value = "100", value_parser = lines)]
+        #[arg(long, short = 'n', default_value = "100", value_parser = lines, allow_hyphen_values = true)]
         lines: String,
         /// Keep showing new lines until Ctrl+C.
         #[arg(long, short)]
@@ -281,9 +285,9 @@ pub enum Destinations {
     },
 }
 
-/// A line count for logs: a number or `all`.
+/// A line count for logs: a number, `all`, or -1 (also all).
 fn lines(input: &str) -> std::result::Result<String, String> {
-    if input == "all" || input.parse::<u32>().is_ok() {
+    if input == "all" || input == "-1" || input.parse::<u32>().is_ok() {
         Ok(input.to_owned())
     } else {
         Err("give a number of lines or `all`".into())
@@ -398,6 +402,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
         Command::RunStorageBackup { target, storage } => {
             crate::storage::run_backup(&OWNER, &target, &storage, ui, json)
         }
+        Command::Previews(command) => previews::run(command, ui, json),
         Command::Rollback(command) => rollback(command, ui, json),
         Command::Destinations(command) => destinations(command, ui, json),
     }
