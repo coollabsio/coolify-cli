@@ -9,6 +9,8 @@ use ureq::{
 
 const USER_AGENT: &str = concat!("coolify-cli/", env!("CARGO_PKG_VERSION"));
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// The timeout of one upload request (a 10 MB chunk on a slow connection).
+const UPLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 /// Upper bound for one response body, so a broken server cannot exhaust memory.
 const BODY_LIMIT: u64 = 16 * 1024 * 1024;
 /// Error bodies are read only to find Coolify's `message` field.
@@ -346,11 +348,19 @@ impl Client {
     /// Sends `method /api/v1{path}`, with `body` as JSON, and returns the
     /// body of the answer.
     pub fn send(&self, method: Method, path: &str, body: Option<Vec<u8>>) -> Result<Vec<u8>> {
-        self.request(method, path, "application/json", body)
+        let body = body.map(|body| ("application/json", body));
+        self.request(method, path, "application/json", body, TIMEOUT)
+    }
+
+    /// Posts a large body of any type, such as one chunk of a file upload,
+    /// with a timeout long enough for a slow connection.
+    pub fn upload(&self, path: &str, content_type: &str, body: Vec<u8>) -> Result<Vec<u8>> {
+        let body = Some((content_type, body));
+        self.request(Method::POST, path, "application/json", body, UPLOAD_TIMEOUT)
     }
 
     fn call(&self, path: &str, accept: &str) -> Result<Vec<u8>> {
-        self.request(Method::GET, path, accept, None)
+        self.request(Method::GET, path, accept, None, TIMEOUT)
     }
 
     fn request(
@@ -358,7 +368,8 @@ impl Client {
         method: Method,
         path: &str,
         accept: &str,
-        body: Option<Vec<u8>>,
+        body: Option<(&str, Vec<u8>)>,
+        timeout: Duration,
     ) -> Result<Vec<u8>> {
         let request = Request::builder()
             .method(method)
@@ -369,12 +380,18 @@ impl Client {
             Error::config("That isn't a valid API path.").cause(e.to_string())
         };
         let sent = match body {
-            Some(body) => self.agent.run(
-                request
-                    .header("Content-Type", "application/json")
+            Some((content_type, body)) => {
+                let request = request
+                    .header("Content-Type", content_type)
                     .body(body)
-                    .map_err(invalid)?,
-            ),
+                    .map_err(invalid)?;
+                let request = self
+                    .agent
+                    .configure_request(request)
+                    .timeout_global(Some(timeout))
+                    .build();
+                self.agent.run(request)
+            }
             None => self.agent.run(request.body(()).map_err(invalid)?),
         };
         let mut response = sent.map_err(|e| network_error(&self.host, &e))?;

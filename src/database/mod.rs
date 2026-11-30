@@ -2,6 +2,7 @@
 
 mod backups;
 mod flags;
+pub(crate) mod imports;
 
 use crate::{
     ApiArgs,
@@ -85,6 +86,10 @@ pub enum Command {
     /// Scheduled backups of a database, and their runs.
     #[command(subcommand, alias = "backups")]
     Backup(backups::Backup),
+    /// Restore a backup into a database: from a local file, S3, or a file
+    /// on the server.
+    #[command(subcommand)]
+    Import(imports::Import),
     /// The environment variables of a database.
     #[command(subcommand, aliases = ["envs", "environment"])]
     Env(crate::envs::Env),
@@ -285,6 +290,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
         Command::Lifecycle(command) => lifecycle(command, ui, json),
         Command::Relocate(command) => relocate(command, ui, json),
         Command::Backup(command) => backups::run(command, ui, json),
+        Command::Import(command) => imports::run(command, ui, json),
         Command::Env(command) => crate::envs::run(&OWNER, command, ui, json),
         Command::Storage(command) => crate::storage::run(&OWNER, command, ui, json),
         Command::RunStorageBackup { target, storage } => {

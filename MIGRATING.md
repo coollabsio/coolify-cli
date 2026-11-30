@@ -134,6 +134,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `database update` adds the engine fields, health checks, limits, `--is-log-drain-enabled`, and `--set` and `--json`.
 - `database delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks`, and adds `--delete-backups`.
 - `database backup` (also `backups`) keeps `list`, `create`, `update`, `delete`, `executions`, `delete-execution`, and `trigger`, with the same flags. `delete` and `delete-execution` ask first, like v1; `-f` and `--force` skip the question. New: `--s3-storage-uuids`, `--backup-now`, `--missing-backup-notification-days`, and `--timeout` on `update`.
+- `database import` and `service database import` keep `upload`, `start` (with `--file`, `--upload-id`, `--s3-storage-uuid` and `--s3-path`, or `--server-path`), and `status`, with `--wait` and `--poll-interval` (`5` or `5s`).
 - `database logs` adds `--follow`. New: `database migrate`, `database stop --no-docker-cleanup`, and `database secret-manager`.
 
 ## Deploy
@@ -173,5 +174,5 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `database import`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
+- `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

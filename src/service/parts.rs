@@ -99,6 +99,9 @@ pub enum Database {
     Common(Part),
     /// Change a database of a service. Only the given values change.
     Update(Box<DatabaseUpdate>),
+    /// Restore a backup into a database of a service.
+    #[command(subcommand)]
+    Import(crate::database::imports::ServiceImport),
 }
 
 #[derive(Clone, Copy, ValueEnum, Serialize)]
@@ -230,6 +233,7 @@ pub fn application(command: Application, ui: Ui, json: bool) -> Result<()> {
 pub fn database(command: Database, ui: Ui, json: bool) -> Result<()> {
     match command {
         Database::Common(part) => run(DATABASES, part, ui, json),
+        Database::Import(command) => crate::database::imports::run_service(command, ui, json),
         Database::Update(args) => {
             let mut body = Map::new();
             args.extra.put(&mut body)?;
