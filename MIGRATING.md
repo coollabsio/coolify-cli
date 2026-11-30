@@ -89,6 +89,14 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `server registry login` asks for the password, hidden, at a terminal. Elsewhere it needs `--password-stdin`, as in v1.
 - New: `server image-scanning`, `server host-key reset`, `server migrate` (move a server to another instance), and `server transfer status` / `complete`.
 
+## Cloud providers
+
+- `server hetzner`, `digitalocean` (also `do`), `vultr`, and `hostinger` keep their list commands, `create`, and the `create` flags (`--cloud-token`, `--private-key`, `--name`, `--cloud-init`, `--validate`, and the provider flags).
+- `create` prints `Created a server at PROVIDER.` and then the new UUID on its own line.
+- The DigitalOcean and Vultr tables take their columns from the data, because the API doesn't describe those lists.
+- `server hostinger create` buys a VPS, so it asks first. **Breaking:** v1 read `yes` from stdin and skipped the question with `-f`. v2 needs `--yes` (`-y`) without a terminal; `--force` still works.
+- `server hostinger catalog` shows prices in the currency (`USD 13.99`), not in cents. **Breaking:** with `--format json`, it prints the API answer (catalog items with their `prices`), not v1's rows with one billing option each.
+
 ## New in v2
 
 - `coolify api PATH` sends a request to any endpoint of the API, like `gh api`. It works for everything that doesn't have its own command yet.
@@ -103,6 +111,6 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
-- `server destinations`, `server metrics`, and the cloud providers (`server hetzner`, `digitalocean`, `vultr`, `hostinger`)
+- `server destinations` and `server metrics` (see [Coolify versions](#coolify-versions))
 - `application`, `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `destination`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

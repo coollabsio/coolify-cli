@@ -205,6 +205,45 @@ pub fn show(
     Ok(())
 }
 
+/// Prints `items` as a table with columns from the data, for answers that
+/// the API doesn't describe: the keys with plain values in the first item,
+/// `id`, `slug`, and `name` first, at most seven.
+pub fn auto_table(ui: Ui, label: &str, noun: &Noun, items: &[Value]) {
+    let mut keys: Vec<&String> = items
+        .first()
+        .and_then(Value::as_object)
+        .map(|first| {
+            first
+                .iter()
+                .filter(|(_, v)| !v.is_object() && !v.is_array())
+                .map(|(k, _)| k)
+                .collect()
+        })
+        .unwrap_or_default();
+    keys.sort_by_key(|k| match k.as_str() {
+        "id" => 0,
+        "slug" => 1,
+        "name" => 2,
+        _ => 3,
+    });
+    keys.truncate(7);
+    let header: Vec<String> = keys
+        .iter()
+        .map(|k| k.replace('_', " ").to_uppercase())
+        .collect();
+    let header: Vec<&str> = header.iter().map(String::as_str).collect();
+    if ui.rich() {
+        let count = items.len();
+        let name = if count == 1 { noun.0 } else { noun.1 };
+        ui.say(Face::Happy, &format!("{count} {name} on {label}."));
+    }
+    let rows: Vec<Vec<String>> = items
+        .iter()
+        .map(|item| keys.iter().map(|k| cell(&item[k.as_str()])).collect())
+        .collect();
+    ui.table(&header, &rows);
+}
+
 /// Shows every field of a settings object, for endpoints whose fields are
 /// the settings themselves.
 pub fn show_all(
@@ -307,6 +346,19 @@ pub fn change(
     request: (ureq::http::Method, String, Option<Value>),
     message: &str,
 ) -> Result<Value> {
+    let value = send(client, label, ui, request)?;
+    report(ui, json, &value, message);
+    Ok(value)
+}
+
+/// Sends a change and returns the API's answer (`{}` when it is empty),
+/// without printing it.
+pub fn send(
+    client: Client,
+    label: &str,
+    ui: Ui,
+    request: (ureq::http::Method, String, Option<Value>),
+) -> Result<Value> {
     let (method, path, body) = request;
     let body = body.map(|b| serde_json::to_vec(&b).expect("bodies serialize to JSON"));
     let answer = ui.check(&format!("Sending the change to {label}…"), move || {
@@ -320,6 +372,11 @@ pub fn change(
     if !ui.sensitive() {
         redact(&mut value);
     }
+    Ok(value)
+}
+
+/// Reports a change: the API's answer for `--format json`, else `message`.
+pub fn report(ui: Ui, json: bool, value: &Value, message: &str) {
     if json {
         outln!("{value}");
     } else if ui.rich() {
@@ -327,7 +384,6 @@ pub fn change(
     } else {
         outln!("{message}");
     }
-    Ok(value)
 }
 
 /// Asks before a change that can't be undone. `--yes` skips the question;

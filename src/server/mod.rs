@@ -69,6 +69,7 @@ pub enum Proxy {
     None,
 }
 
+mod provider;
 mod registry;
 mod settings;
 mod transfer;
@@ -132,6 +133,18 @@ At a terminal it asks for the target's API token, hidden. Elsewhere, pipe it in:
     /// Moves of servers between Coolify instances.
     #[command(subcommand)]
     Transfer(transfer::Transfer),
+    /// Create servers at Hetzner.
+    #[command(subcommand)]
+    Hetzner(provider::Hetzner),
+    /// Create servers at `DigitalOcean`.
+    #[command(subcommand, aliases = ["digital-ocean", "do"])]
+    Digitalocean(provider::DigitalOcean),
+    /// Create servers at Vultr.
+    #[command(subcommand)]
+    Vultr(provider::Vultr),
+    /// Buy a VPS at Hostinger and add it as a server.
+    #[command(subcommand)]
+    Hostinger(provider::Hostinger),
 }
 
 #[derive(Subcommand)]
@@ -315,6 +328,10 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             yes,
         } => transfer::migrate(&target, &target_url, target_token_stdin, yes, ui, json),
         Command::Transfer(c) => transfer::transfer(c, ui, json),
+        Command::Hetzner(c) => provider::hetzner(c, ui, json),
+        Command::Digitalocean(c) => provider::digitalocean(c, ui, json),
+        Command::Vultr(c) => provider::vultr(c, ui, json),
+        Command::Hostinger(c) => provider::hostinger(c, ui, json),
     }
 }
 
