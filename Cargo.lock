@@ -150,6 +150,7 @@ dependencies = [
  "crossterm",
  "serde",
  "serde_json",
+ "signal-hook",
  "tempfile",
  "unicode-width",
  "ureq",

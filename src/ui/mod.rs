@@ -66,6 +66,8 @@ impl Ui {
                 restore();
                 previous(info);
             }));
+            #[cfg(unix)]
+            restore_on_signal();
         }
         Self {
             mode: match (json, rich) {
@@ -305,8 +307,32 @@ impl Drop for Raw {
     }
 }
 
+/// A signal such as SIGTERM ends the process without running `Drop`, so
+/// raw mode would stay on in the shell. This thread restores the terminal
+/// first, then ends the process with the signal's default action, so the
+/// parent sees the signal as the cause.
+#[cfg(unix)]
+fn restore_on_signal() {
+    use signal_hook::{
+        consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM},
+        iterator::Signals,
+    };
+    let Ok(mut signals) = Signals::new([SIGTERM, SIGHUP, SIGINT, SIGQUIT]) else {
+        return;
+    };
+    std::thread::spawn(move || {
+        if let Some(signal) = signals.forever().next() {
+            restore();
+            let _ = signal_hook::low_level::emulate_default_handler(signal);
+            // Only if the default action did not end the process.
+            std::process::exit(128 + signal);
+        }
+    });
+}
+
 /// Puts the terminal back: cursor visible, raw mode off. Also runs from the
-/// panic hook, so a crash never leaves a broken terminal.
+/// panic hook and on a kill signal, so a crash never leaves a broken
+/// terminal.
 pub(crate) fn restore() {
     let mut out = io::stdout();
     let _ = execute!(out, DisableBracketedPaste, cursor::Show);

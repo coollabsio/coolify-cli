@@ -29,3 +29,6 @@ unsafe_code = "forbid"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
+
+[target."cfg(unix)".dependencies]
+signal-hook = { version = "=0.3.18", default-features = false, features = ["iterator"] }
