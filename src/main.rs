@@ -35,6 +35,7 @@ mod s3;
 mod secrets;
 mod server;
 mod service;
+mod shared_env;
 mod storage;
 mod styles;
 mod tags;
@@ -133,6 +134,10 @@ enum Command {
     /// Manage the team's tags.
     #[command(subcommand, alias = "tags")]
     Tag(git_apps::Tag),
+    /// Manage shared variables of the team, a project, an environment, or
+    /// a server.
+    #[command(subcommand, aliases = ["shared-envs", "sharedenv"])]
+    SharedEnv(shared_env::SharedEnv),
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
@@ -358,6 +363,7 @@ fn main() -> ExitCode {
         Command::Gitlab(command) => git_apps::gitlab(command, ui, json),
         Command::Gitea(command) => git_apps::gitea(command, ui, json),
         Command::Tag(command) => git_apps::tag(command, ui, json),
+        Command::SharedEnv(command) => shared_env::run(command, ui, json),
         Command::Server(command) => server::run(command, ui, json),
         Command::Service(command) => service::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),

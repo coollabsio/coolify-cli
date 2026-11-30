@@ -113,6 +113,12 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - New: `gitea list`.
 - `tag` (also `tags`) keeps `list`, `create`, `update`, and `delete`. **Breaking:** `tag delete` now asks first; v1 didn't, so scripts must add `--yes`.
 
+## Shared variables
+
+- `shared-env` (also `shared-envs`, `sharedenv`) keeps the `team`, `project`, `environment`, and `server` scopes, each with `list`, `create`, `update`, and `delete`, and the same flags (`--key`, `--value`, `--comment`, `--literal`, `--multiline`, `--shown-once`).
+- Values show as `********` unless `-s` is set, and `--value -` reads the value from stdin.
+- **Breaking:** `delete` now asks first; v1 didn't, so scripts must add `--yes`.
+
 ## Applications
 
 - `app` (also `apps`, `application`, `applications`) keeps `list`, `get`, `update`, `delete`, `start` (also `deploy`), `stop`, `restart`, `logs`, `move`, `clone`, `rollback images` / `run`, and `destinations list` / `add` / `remove`, with the same arguments and flags.
@@ -198,5 +204,5 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `sharedenv`, `notification`, `settings`, `firewall`, `audit`, `config` (coolify.json), and `mcp`
+- `notification`, `settings`, `firewall`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

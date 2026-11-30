@@ -1,0 +1,101 @@
+mod common;
+
+use common::{Fixture, response, serve_body};
+use serde_json::{Value, json};
+
+fn call(args: &[&str], stdin: &str, body: &str) -> (std::process::Output, String, String) {
+    let (url, server) = serve_body(response("200 OK", body.as_bytes()));
+    let f = Fixture::new(&url);
+    let mut args = args.to_vec();
+    args.extend(["--context", "second"]);
+    let out = f.run_with_stdin(&args, &[], stdin);
+    let (head, sent) = server.join().unwrap();
+    assert!(
+        out.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out, head[0].trim_end_matches(" HTTP/1.1").to_owned(), sent)
+}
+
+#[test]
+fn every_scope_has_its_path() {
+    let list = r#"[{"id":3,"key":"API_URL","value":"secret","comment":null}]"#;
+    for (args, path) in [
+        (&["shared-env", "team", "list"][..], "/api/v1/team/envs"),
+        (
+            &["shared-envs", "project", "list", "p1"],
+            "/api/v1/projects/p1/envs",
+        ),
+        (
+            &["sharedenv", "environment", "list", "p1", "eu west"],
+            "/api/v1/projects/p1/environments/eu%20west/envs",
+        ),
+        (
+            &["shared-env", "server", "list", "s1"],
+            "/api/v1/servers/s1/envs",
+        ),
+    ] {
+        let (out, line, _) = call(args, "", list);
+        assert_eq!(line, format!("GET {path}"), "{args:?}");
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap(),
+            "ID\tCOMMENT\tKEY\tVALUE\n3\t\tAPI_URL\t********\n"
+        );
+    }
+}
+
+#[test]
+fn create_update_delete() {
+    let (_, line, sent) = call(
+        &[
+            "shared-env",
+            "project",
+            "create",
+            "p1",
+            "--key",
+            "DB_URL",
+            "--value",
+            "-",
+            "--shown-once",
+        ],
+        "postgres://x\n",
+        "{}",
+    );
+    assert_eq!(line, "POST /api/v1/projects/p1/envs");
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap(),
+        json!({"key": "DB_URL", "value": "postgres://x", "is_shown_once": true})
+    );
+    let (_, line, sent) = call(
+        &["shared-env", "team", "update", "3", "--comment", "Shared"],
+        "",
+        "{}",
+    );
+    assert_eq!(line, "PATCH /api/v1/team/envs/3");
+    assert_eq!(sent, r#"{"comment":"Shared"}"#);
+    let (_, line, _) = call(
+        &["shared-env", "server", "delete", "s1", "3", "--yes"],
+        "",
+        "{}",
+    );
+    assert_eq!(line, "DELETE /api/v1/servers/s1/envs/3");
+
+    let f = Fixture::new("http://127.0.0.1:1");
+    for args in [
+        &["shared-env", "team", "create", "--context", "second"][..],
+        &["shared-env", "team", "update", "3", "--context", "second"],
+        &["shared-env", "team", "delete", "3", "--context", "second"],
+        &[
+            "shared-env",
+            "project",
+            "list",
+            "../x",
+            "--context",
+            "second",
+        ],
+    ] {
+        let code = f.run(args).status.code();
+        assert!(matches!(code, Some(2 | 3)), "{args:?}: {code:?}");
+    }
+}
