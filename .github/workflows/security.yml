@@ -1,0 +1,24 @@
+name: Security
+on:
+  pull_request:
+    branches: [main]
+    paths: [Cargo.toml, Cargo.lock, .github/workflows/security.yml]
+  push:
+    branches: [main]
+    paths: [Cargo.toml, Cargo.lock, .github/workflows/security.yml]
+  schedule:
+    - cron: '13 5 * * 1'
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo install --locked --version '=0.22.1' cargo-audit
+      - run: cargo audit
