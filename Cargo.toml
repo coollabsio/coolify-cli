@@ -11,3 +11,8 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+[dependencies]
+serde_json = { version = "=1.0.154", features = ["arbitrary_precision"] }
+tempfile = "=3.27.0"
+ureq = { version = "=3.5.0", default-features = false, features = ["rustls"] }

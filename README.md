@@ -1,6 +1,6 @@
 # Coolify CLI
 
-The Rust CLI is in early development. Its first commands run offline and require no configuration or API token. The Go CLI is on the `legacy` branch.
+The Rust CLI is in early development. Help, version, and context commands run offline. Project listing uses the selected Coolify instance. The Go CLI is on the `legacy` branch.
 
 ## Run locally
 
@@ -13,6 +13,22 @@ cargo run --locked -- version --format json
 ```
 
 Use `cargo test --locked` to run the tests. Use `cargo build --release --locked` to build the binary in `target/release/`.
+
+## Contexts and projects
+
+Use the Go CLI's existing config at `~/.config/coolify/config.json` on Linux and macOS, or `%APPDATA%\coolify\config.json` on Windows.
+
+```sh
+coolify context list
+coolify context get staging --format json
+coolify context use staging
+coolify project list
+coolify project list --context production --format json
+```
+
+Context output includes the name, URL, and default flag. Switching contexts updates the config atomically. The project command requires HTTPS for remote instances and accepts HTTP for loopback addresses. Use `--context` for a single request or `context use` to change the default.
+
+The project list follows the [pinned Coolify API schema](https://github.com/coollabsio/coolify/blob/7b3511c73ff9f62863675c1f0ffd0c0f9a388e23/openapi.json) for `GET /api/v1/projects`. Commands return exit code 0 on success, 1 for configuration or API errors, and 2 for usage errors.
 
 ## Releases
 
