@@ -1125,4 +1125,120 @@ mod tests {
             );
         }
     }
+
+    /// Every part of every style, in Unicode and in ASCII, as plain text.
+    fn render_all() -> String {
+        use crate::{error::Error, ui::theme::Tone};
+        let mut out = String::new();
+        let link = (
+            "https://c.example/security/api-tokens".to_owned(),
+            "c.example/security/api-tokens".to_owned(),
+        );
+        let items = [
+            ("coolify".to_owned(), "Mascot".to_owned()),
+            ("minimal".to_owned(), "One line".to_owned()),
+            ("clack".to_owned(), "Gutter".to_owned()),
+        ];
+        for unicode in [true, false] {
+            let ui = Ui::for_tests(unicode);
+            for style in Style::ALL {
+                let url = Question {
+                    label: "url",
+                    text: "Where does it live?",
+                    link: None,
+                };
+                let token = Question {
+                    label: "token",
+                    text: "Paste an API token",
+                    link: Some(&link),
+                };
+                let mut lines = vec![format!("=== {} unicode={unicode}", style.name())];
+                lines.extend(super::banner(style, ui, "( •_•)", Tone::Purple, "Hey."));
+                lines.extend(step(style, ui, &url, &View::Editing("coolify.exa_")));
+                lines.extend(step(
+                    style,
+                    ui,
+                    &url,
+                    &View::Checking {
+                        answer: "coolify.example.com",
+                        frame: 1,
+                        message: "Looking…",
+                    },
+                ));
+                lines.extend(step(
+                    style,
+                    ui,
+                    &token,
+                    &View::Problem {
+                        input: "****3f9a_",
+                        message: "That token didn't work.",
+                        cause: None,
+                    },
+                ));
+                lines.extend(step(
+                    style,
+                    ui,
+                    &url,
+                    &View::Done {
+                        answer: "coolify.example.com",
+                        reaction: Some((Face::Found, "Found it.")),
+                    },
+                ));
+                lines.extend(style.gap(ui));
+                lines.extend(super::select(style, ui, &url, &items, 1));
+                lines.extend(checklist(
+                    style,
+                    ui,
+                    "Connected.",
+                    &["Found Coolify 4.0.0".into(), "Token works".into()],
+                ));
+                lines.extend(next(
+                    style,
+                    ui,
+                    &[("coolify project list", "See your projects")],
+                ));
+                lines.extend(closing(style, ui, "You're all set."));
+                for face in [
+                    Face::Idle,
+                    Face::Found,
+                    Face::Happy,
+                    Face::Problem,
+                    Face::Cancelled,
+                ] {
+                    lines.push(super::say(style, ui, face, "Message."));
+                }
+                lines.push(super::checking_line(style, ui, 2, "Checking…"));
+                lines.extend(super::error(
+                    style,
+                    ui,
+                    &Error::config("No context is active.").hint("Pick one."),
+                ));
+                lines.push(format!(
+                    "column={} frame={:?}",
+                    style.column(),
+                    style.frame_time()
+                ));
+                out.push_str(&lines.join("\n"));
+                out.push('\n');
+            }
+        }
+        out
+    }
+
+    /// Every style renders exactly as in `style/snapshot.txt`. After an
+    /// intended change, run the tests with `UPDATE_SNAPSHOTS=1` and review
+    /// the diff of the file.
+    #[test]
+    fn all_styles_match_the_snapshot() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/ui/style/snapshot.txt");
+        let rendered = render_all();
+        if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
+            std::fs::write(path, &rendered).unwrap();
+        }
+        let saved = std::fs::read_to_string(path).unwrap_or_default();
+        assert!(
+            saved == rendered,
+            "styles changed; run with UPDATE_SNAPSHOTS=1 and review the diff"
+        );
+    }
 }
