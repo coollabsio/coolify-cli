@@ -214,7 +214,13 @@ pub fn run(command: Create, ui: Ui, json: bool) -> Result<()> {
             let mut body = Map::new();
             app.extra.put(&mut body)?;
             app.place.put(&mut body);
-            put(&mut body, "dockerfile", Some(dockerfile(&app.dockerfile)?));
+            // Coolify wants the Dockerfile base64-encoded.
+            let text = dockerfile(&app.dockerfile)?;
+            put(
+                &mut body,
+                "dockerfile",
+                Some(resource::base64(text.as_bytes())),
+            );
             app.fields.put(&mut body);
             app.settings.put(&mut body);
             ("dockerfile", app.place.api.clone(), body)

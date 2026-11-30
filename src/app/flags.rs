@@ -87,7 +87,14 @@ impl Fields {
         put(body, "install_command", self.install_command.as_ref());
         put(body, "base_directory", self.base_directory.as_ref());
         put(body, "publish_directory", self.publish_directory.as_ref());
-        put(body, "dockerfile", self.dockerfile.as_ref());
+        // Coolify wants the Dockerfile base64-encoded.
+        put(
+            body,
+            "dockerfile",
+            self.dockerfile
+                .as_ref()
+                .map(|d| resource::base64(d.as_bytes())),
+        );
         put(
             body,
             "docker_registry_image_name",

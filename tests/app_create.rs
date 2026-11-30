@@ -116,7 +116,7 @@ fn dockerfile_and_image() {
         dockerfile,
     );
     assert_eq!(line, "POST /api/v1/applications/dockerfile HTTP/1.1");
-    assert_eq!(body["dockerfile"], dockerfile);
+    assert_eq!(body["dockerfile"], "RlJPTSBuZ2lueDphbHBpbmUK");
     assert_eq!(body["ports_exposes"], "80");
 
     let (_, line, body) = create(

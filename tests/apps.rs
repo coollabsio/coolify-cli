@@ -285,3 +285,17 @@ fn move_migrate_clone_rollback_and_destinations() {
         "DELETE /api/v1/applications/a1/destinations/d3 HTTP/1.1"
     );
 }
+
+/// Coolify takes the Dockerfile only base64-encoded.
+#[test]
+fn update_sends_the_dockerfile_base64_encoded() {
+    let (out, _, sent) = call(
+        &["app", "update", "a1", "--dockerfile", "FROM nginx:alpine\n"],
+        "",
+        "200 OK",
+        "{}",
+    );
+    text(&out);
+    let body: Value = serde_json::from_str(&sent).unwrap();
+    assert_eq!(body["dockerfile"], "RlJPTSBuZ2lueDphbHBpbmUK");
+}
