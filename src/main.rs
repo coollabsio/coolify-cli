@@ -1,4 +1,5 @@
 mod config;
+mod error;
 mod project;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
@@ -111,8 +112,12 @@ fn main() -> ExitCode {
             .and_then(|cfg| project::list(&cfg, api.context.as_deref(), json)),
     };
     if let Err(error) = result {
-        eprintln!("error: {error}");
-        return ExitCode::FAILURE;
+        if json {
+            eprintln!("{}", error.to_json());
+        } else {
+            eprintln!("error: {error}");
+        }
+        return ExitCode::from(error.exit_code());
     }
     ExitCode::SUCCESS
 }

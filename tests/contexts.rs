@@ -91,7 +91,7 @@ fn invalid_configs_are_unchanged() {
     for data in [duplicate.to_string(), "{first-secret".into()] {
         fs::write(&f.path, &data).unwrap();
         let out = f.run(&["context", "use", "first"]);
-        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(out.status.code(), Some(3));
         assert!(out.stdout.is_empty());
         assert!(!String::from_utf8(out.stderr).unwrap().contains("secret"));
         assert_eq!(fs::read_to_string(&f.path).unwrap(), data);
@@ -100,14 +100,17 @@ fn invalid_configs_are_unchanged() {
 
 #[test]
 fn project_list_contract() {
-    for (status, body) in [
+    for (status, body, code, kind) in [
         (
             "200 OK",
             r#"[{"uuid":"u","name":"test","description":null}]"#,
+            0,
+            "",
         ),
-        ("401 Unauthorized", "second-secret"),
-        ("302 Found", "second-secret"),
-        ("200 OK", "{}"),
+        ("401 Unauthorized", "second-secret", 4, "auth"),
+        ("404 Not Found", "second-secret", 5, "not_found"),
+        ("302 Found", "second-secret", 1, "api"),
+        ("200 OK", "{}", 1, "api"),
     ] {
         let server = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = server.local_addr().unwrap();
@@ -135,12 +138,14 @@ fn project_list_contract() {
                 serde_json::from_str::<Value>(body).unwrap()
             );
         } else {
-            assert_eq!(out.status.code(), Some(1));
+            assert_eq!(out.status.code(), Some(code));
             assert!(out.stdout.is_empty());
-            let error = String::from_utf8(out.stderr).unwrap();
-            assert!(!error.contains("secret"));
+            let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+            assert_eq!(error["error"]["kind"], kind);
+            let message = error["error"]["message"].as_str().unwrap();
+            assert!(!message.contains("secret"));
             if status != "200 OK" {
-                assert!(error.contains(&status[..3]));
+                assert!(message.contains(&status[..3]));
             }
         }
         handle.join().unwrap();
@@ -152,6 +157,6 @@ fn remote_http_is_rejected_before_sending_credentials() {
     let f = Fixture::new("http://example.invalid");
     assert!(f.run(&["context", "use", "second"]).status.success());
     let out = f.run(&["project", "list"]);
-    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(out.status.code(), Some(3));
     assert!(String::from_utf8(out.stderr).unwrap().contains("HTTPS"));
 }

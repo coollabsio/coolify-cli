@@ -29,7 +29,21 @@ coolify project list --context production --format json
 
 Context output includes the name, URL, and default flag. Switching contexts updates the config atomically. The project command requires HTTPS for remote instances and accepts HTTP for loopback addresses. Use `--context` for a single request or `context use` to change the default.
 
-The project list follows the [pinned Coolify API schema](https://github.com/coollabsio/coolify/blob/7b3511c73ff9f62863675c1f0ffd0c0f9a388e23/openapi.json) for `GET /api/v1/projects`. Commands return exit code 0 on success, 1 for configuration or API errors, and 2 for usage errors.
+The project list follows the [pinned Coolify API schema](https://github.com/coollabsio/coolify/blob/7b3511c73ff9f62863675c1f0ffd0c0f9a388e23/openapi.json) for `GET /api/v1/projects`.
+
+## Exit codes and errors
+
+With `--format json`, a failed command prints one JSON line on stderr: `{"error":{"kind":"auth","message":"..."}}`. Argument errors are always plain text.
+
+| Code | Kind | Meaning |
+|---|---|---|
+| 0 | | Success |
+| 1 | `api` | Unexpected HTTP status or invalid API response |
+| 2 | | Invalid command or arguments |
+| 3 | `config` | Missing or invalid config, or no usable context |
+| 4 | `auth` | The API rejected the token (HTTP 401 or 403) |
+| 5 | `not_found` | The API has no such resource (HTTP 404) |
+| 6 | `network` | No HTTP response (DNS, connection, TLS, or timeout) |
 
 ## Releases
 

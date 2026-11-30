@@ -8,7 +8,7 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-type Result<T> = std::result::Result<T, String>;
+use crate::error::{Error, Result};
 
 pub fn path() -> Result<PathBuf> {
     #[cfg(windows)]
@@ -21,38 +21,48 @@ pub fn path() -> Result<PathBuf> {
         .map(|p| p.join(".config"));
     base.filter(|p| p.is_absolute())
         .map(|p| p.join("coolify/config.json"))
-        .ok_or_else(|| "cannot locate the Coolify config directory".into())
+        .ok_or_else(|| Error::Config("cannot locate the Coolify config directory".into()))
 }
 
 pub struct Config(Value);
 
 impl Config {
     pub fn load(path: &Path) -> Result<Self> {
-        let file = File::open(path).map_err(|e| format!("cannot open Coolify config: {e}"))?;
-        let doc: Value = serde_json::from_reader(file).map_err(|_| "invalid config JSON")?;
+        let file = File::open(path)
+            .map_err(|e| Error::Config(format!("cannot open Coolify config: {e}")))?;
+        let doc: Value = serde_json::from_reader(file)
+            .map_err(|_| Error::Config("invalid config JSON".into()))?;
         let rows = doc["instances"]
             .as_array()
-            .ok_or("expected an instances array")?;
+            .ok_or_else(|| Error::Config("expected an instances array".into()))?;
         let mut names = HashSet::new();
         for row in rows {
-            let name = row["name"].as_str().ok_or("missing context name")?;
+            let name = row["name"]
+                .as_str()
+                .ok_or_else(|| Error::Config("missing context name".into()))?;
             if name.trim().is_empty() || name.chars().any(char::is_control) || !names.insert(name) {
-                return Err("empty, invalid, or duplicate context name".into());
+                return Err(Error::Config(
+                    "empty, invalid, or duplicate context name".into(),
+                ));
             }
-            let host = row["fqdn"].as_str().ok_or("missing context URL")?;
-            let uri: ureq::http::Uri = host.parse().map_err(|_| "invalid context URL")?;
+            let host = row["fqdn"]
+                .as_str()
+                .ok_or_else(|| Error::Config("missing context URL".into()))?;
+            let uri: ureq::http::Uri = host
+                .parse()
+                .map_err(|_| Error::Config("invalid context URL".into()))?;
             if !matches!(uri.scheme_str(), Some("https" | "http"))
                 || uri.host().is_none()
                 || host.contains(['@', '?', '#', '\\'])
                 || host.chars().any(char::is_control)
             {
-                return Err(
+                return Err(Error::Config(
                     "expected an HTTP(S) context URL without credentials, query, or fragment"
                         .into(),
-                );
+                ));
             }
             if row.get("default").is_some_and(|v| !v.is_boolean()) {
-                return Err("invalid context default flag".into());
+                return Err(Error::Config("invalid context default flag".into()));
             }
         }
         Ok(Self(doc))
@@ -68,12 +78,16 @@ impl Config {
                 .rows()
                 .iter()
                 .find(|r| r["name"] == name)
-                .ok_or_else(|| "context not found".into());
+                .ok_or_else(|| Error::Config(format!("context '{name}' not found")));
         }
         let mut defaults = self.rows().iter().filter(|r| r["default"] == true);
-        let row = defaults.next().ok_or("no default context configured")?;
+        let row = defaults
+            .next()
+            .ok_or_else(|| Error::Config("no default context configured".into()))?;
         if defaults.next().is_some() {
-            return Err("multiple default contexts; select one with context use".into());
+            return Err(Error::Config(
+                "multiple default contexts; select one with context use".into(),
+            ));
         }
         Ok(row)
     }
@@ -82,8 +96,10 @@ impl Config {
         // Resolve a linked config once so atomic replacement preserves the link.
         let path = path
             .canonicalize()
-            .map_err(|e| format!("cannot open Coolify config: {e}"))?;
-        let dir = path.parent().ok_or("missing config directory")?;
+            .map_err(|e| Error::Config(format!("cannot open Coolify config: {e}")))?;
+        let dir = path
+            .parent()
+            .ok_or_else(|| Error::Config("missing config directory".into()))?;
         // Lock a stable sibling: replacing the config changes its file identity.
         let lock = File::options()
             .create(true)
@@ -91,9 +107,9 @@ impl Config {
             .read(true)
             .write(true)
             .open(path.with_extension("json.lock"))
-            .map_err(|e| format!("cannot open config lock: {e}"))?;
+            .map_err(|e| Error::Config(format!("cannot open config lock: {e}")))?;
         lock.lock()
-            .map_err(|e| format!("cannot lock config: {e}"))?;
+            .map_err(|e| Error::Config(format!("cannot lock config: {e}")))?;
         let mut cfg = Self::load(&path)?;
         let mut selected = summary(cfg.select(Some(name))?);
         selected["default"] = Value::Bool(true);
@@ -110,14 +126,14 @@ impl Config {
         }
         if changed {
             let mut tmp = NamedTempFile::new_in(dir)
-                .map_err(|e| format!("cannot create private config file: {e}"))?;
+                .map_err(|e| Error::Config(format!("cannot create private config file: {e}")))?;
             serde_json::to_writer_pretty(&mut tmp, &cfg.0)
-                .map_err(|_| "cannot write config JSON")?;
+                .map_err(|_| Error::Config("cannot write config JSON".into()))?;
             tmp.write_all(b"\n")
                 .and_then(|()| tmp.as_file().sync_all())
-                .map_err(|e| format!("cannot flush config: {e}"))?;
+                .map_err(|e| Error::Config(format!("cannot flush config: {e}")))?;
             tmp.persist(&path)
-                .map_err(|e| format!("cannot replace config: {}", e.error))?;
+                .map_err(|e| Error::Config(format!("cannot replace config: {}", e.error)))?;
         }
         Ok(selected)
     }
