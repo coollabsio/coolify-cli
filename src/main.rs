@@ -21,6 +21,7 @@ mod app;
 mod call;
 mod config;
 mod context;
+mod database;
 mod deploy;
 mod destination;
 mod envs;
@@ -90,6 +91,9 @@ enum Command {
     /// Manage services: one-click services and Docker Compose services.
     #[command(subcommand, aliases = ["services", "svc"])]
     Service(service::Command),
+    /// Manage standalone databases.
+    #[command(subcommand, aliases = ["databases", "db"])]
+    Database(database::Command),
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
@@ -309,6 +313,7 @@ fn main() -> ExitCode {
         Command::Api(request) => api_request(request, ui),
         Command::App(command) => app::run(command, ui, json),
         Command::Deploy(command) => deploy::run(command, ui, json),
+        Command::Database(command) => database::run(command, ui, json),
         Command::Server(command) => server::run(command, ui, json),
         Command::Service(command) => service::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),
