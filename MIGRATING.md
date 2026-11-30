@@ -58,7 +58,7 @@ Items marked **Breaking** can stop a script that works with v1.
 
 ## Deleting
 
-**Breaking.** v1 deletes without asking. v2 asks at a terminal, and needs `--yes` (`-y`) without a terminal, so a script can't delete by accident:
+v2 asks before every delete and every change that can't be undone. Without a terminal it needs `--yes` (`-y`), so a script can't delete by accident. Where v1 asked too (for example `app delete`), its `-f` and `--force` still work. **Breaking:** where v1 deleted without asking (for example `server remove` and `destination delete`), scripts must add `--yes`:
 
 ```sh
 coolify server remove UUID --yes
@@ -85,16 +85,26 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `server docker-cleanup`, `log-drains`, `sentinel`, `cloudflare-tunnel`, and `proxy` keep their sub-commands and flags. Set a flag to false with `=`, as in v1: `--force=false`. `--proxy-type` accepts any case (`TRAEFIK` or `traefik`), and adds `nginx`.
 - `server log-drains update --json` and `server sentinel update --json` also accept `-` to read the JSON from stdin, so keys in it stay out of shell history. `server proxy set-config --configuration-file -` reads stdin too.
 - `server proxy update` adds `--error-page` and `--certificate-resolver`.
-- `server registry logout` asks first. **Breaking:** v1 skipped the question with `-f`; v2 uses `--yes` (`-y`). `--force` still works.
+- `server registry logout` asks first, like v1. `-f` and `--force` still skip the question; `--yes` (`-y`) does the same.
 - `server registry login` asks for the password, hidden, at a terminal. Elsewhere it needs `--password-stdin`, as in v1.
 - New: `server image-scanning`, `server host-key reset`, `server migrate` (move a server to another instance), and `server transfer status` / `complete`.
+
+## Applications
+
+- `app` (also `apps`, `application`, `applications`) keeps `list`, `get`, `update`, `delete`, `start` (also `deploy`), `stop`, `restart`, `logs`, `move`, `clone`, `rollback images` / `run`, and `destinations list` / `add` / `remove`, with the same arguments and flags.
+- `app update` keeps v1's flags (`--name`, `--domains`, `--compose-domain`, `--git-branch`, the build and settings flags, and the others). Set a flag to false with `=`: `--is-gzip-enabled=false`. New: `--set key=value` and `--json` change any other field of the API.
+- `app delete` asks first, like v1; `-f` and `--force` still skip the question. New: `--keep-volumes`, `--keep-configurations`, `--keep-networks`, `--no-docker-cleanup`, and `--delete-backups`.
+- `app start` and `app restart` print `Deploying application UUID.` and then the deployment UUID on its own line.
+- `app logs` keeps `-n`, `-f`, `--show-timestamps`, and `--service`; `-n all` returns all lines. With `--follow`, v2 prints only the new lines; v1 printed the whole window again when it moved. At a terminal, control characters in log lines are dropped.
+- `app destinations remove` asks first. **Breaking:** without a terminal it needs `--yes`.
+- New: `app migrate` (move to another destination or server), and `app stop --no-docker-cleanup`.
 
 ## Cloud providers
 
 - `server hetzner`, `digitalocean` (also `do`), `vultr`, and `hostinger` keep their list commands, `create`, and the `create` flags (`--cloud-token`, `--private-key`, `--name`, `--cloud-init`, `--validate`, and the provider flags).
 - `create` prints `Created a server at PROVIDER.` and then the new UUID on its own line.
 - The DigitalOcean and Vultr tables take their columns from the data, because the API doesn't describe those lists.
-- `server hostinger create` buys a VPS, so it asks first. **Breaking:** v1 read `yes` from stdin and skipped the question with `-f`. v2 needs `--yes` (`-y`) without a terminal; `--force` still works.
+- `server hostinger create` buys a VPS, so it asks first, like v1. `-f` and `--force` still skip the question. **Breaking:** v1 also read `yes` from stdin; v2 doesn't, so without a terminal it needs `-f` or `--yes`.
 - `server hostinger catalog` shows prices in the currency (`USD 13.99`), not in cents. **Breaking:** with `--format json`, it prints the API answer (catalog items with their `prices`), not v1's rows with one billing option each.
 
 ## Destinations
@@ -117,5 +127,6 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `application`, `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
+- `app create`, `app env`, `app storage`, `app previews`, `app tag`, `app task`, `app deployments`, `app secret-manager`, and `app run-storage-backup`
+- `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

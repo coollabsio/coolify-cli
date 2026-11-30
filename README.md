@@ -77,6 +77,20 @@ COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=... coolify project list
 
 The project list follows `GET /api/v1/projects` in the pinned API schema. See [API schema](#api-schema).
 
+## Applications
+
+```sh
+coolify app list --tag web
+coolify app deploy UUID --force       # also: start, stop, restart
+coolify app logs UUID -n 200 --follow
+coolify app update UUID --domains https://shop.example.com --is-gzip-enabled=false
+coolify app update UUID --set limits_memory=512m
+coolify app rollback images UUID
+coolify app delete UUID               # asks first; --yes skips the question
+```
+
+`app update` has flags for the common fields and settings. `--set key=value` and `--json` change any other field that the API accepts.
+
 ## Servers
 
 ```sh

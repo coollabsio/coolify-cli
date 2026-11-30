@@ -60,7 +60,7 @@ At a terminal it asks for the password, hidden. Elsewhere, pipe it in:
         #[arg(value_parser = registry)]
         registry: String,
         /// Don't ask. Needed without a terminal.
-        #[arg(long, short, alias = "force")]
+        #[arg(long, short, alias = "force", short_alias = 'f')]
         yes: bool,
     },
 }

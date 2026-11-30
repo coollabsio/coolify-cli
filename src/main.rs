@@ -17,6 +17,7 @@ macro_rules! outln {
 }
 
 mod api;
+mod app;
 mod call;
 mod config;
 mod context;
@@ -73,6 +74,9 @@ enum Command {
     /// Manage projects on a Coolify instance.
     #[command(subcommand)]
     Project(ProjectCommand),
+    /// Manage applications.
+    #[command(subcommand, aliases = ["apps", "application", "applications"])]
+    App(app::Command),
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
@@ -290,6 +294,7 @@ fn main() -> ExitCode {
             styles::run(ui, json, name, list, current, style_warning.as_ref())
         }
         Command::Api(request) => api_request(request, ui),
+        Command::App(command) => app::run(command, ui, json),
         Command::Server(command) => server::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),
         Command::Project(ProjectCommand::List(api)) => {

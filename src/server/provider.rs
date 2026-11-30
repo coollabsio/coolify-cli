@@ -513,7 +513,7 @@ pub struct HostingerCreate {
     #[arg(long)]
     post_install_script_id: Option<u64>,
     /// Don't ask. Needed without a terminal.
-    #[arg(long, short, alias = "force")]
+    #[arg(long, short, alias = "force", short_alias = 'f')]
     yes: bool,
     #[command(flatten)]
     common: HostingerCommon,
