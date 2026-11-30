@@ -133,6 +133,54 @@ pub fn serve(response: Vec<u8>) -> (String, thread::JoinHandle<Vec<String>>) {
     (url, handle)
 }
 
+/// Like `serve`, but also reads the request body (by its Content-Length)
+/// and returns it after the head.
+pub fn serve_body(response: Vec<u8>) -> (String, thread::JoinHandle<(Vec<String>, String)>) {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", server.local_addr().unwrap());
+    server.set_nonblocking(true).unwrap();
+    let handle = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let stream = loop {
+            match server.accept() {
+                Ok((stream, _)) => break stream,
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(e) => panic!("the CLI sent no request: {e}"),
+            }
+        };
+        stream.set_nonblocking(false).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let mut reader = BufReader::new(&stream);
+        let mut head = Vec::new();
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            let line = line.trim_end().to_owned();
+            if line.is_empty() {
+                break;
+            }
+            head.push(line);
+        }
+        let length = head
+            .iter()
+            .find_map(|h| {
+                let (name, value) = h.split_once(':')?;
+                name.eq_ignore_ascii_case("content-length")
+                    .then(|| value.trim().parse::<usize>().unwrap())
+            })
+            .unwrap_or(0);
+        let mut body = vec![0; length];
+        io::Read::read_exact(&mut reader, &mut body).unwrap();
+        (&stream).write_all(&response).ok();
+        (head, String::from_utf8(body).unwrap())
+    });
+    (url, handle)
+}
+
 /// Serves one response per request, chosen by path, for `count` requests.
 /// Returns the request heads in order. Like `serve`, it gives up after 10
 /// seconds without a request.

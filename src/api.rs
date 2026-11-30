@@ -2,7 +2,10 @@ use crate::error::{Error, Kind, Result};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::{io, net::IpAddr, time::Duration};
-use ureq::{Agent, http::Uri};
+use ureq::{
+    Agent,
+    http::{Method, Request, Uri},
+};
 
 const USER_AGENT: &str = concat!("coolify-cli/", env!("CARGO_PKG_VERSION"));
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -183,6 +186,36 @@ pub fn network_error(host: &str, error: &ureq::Error) -> Error {
 
 /// Explains an unsuccessful HTTP status in plain words. Coolify puts the
 /// reason for a 403 in the `message` field of a JSON body.
+/// The field errors of a Coolify validation answer (`{"errors": {"name":
+/// ["The name field is required."]}}`) as one line, without control
+/// characters and cut short, so server text cannot take over a terminal.
+fn field_errors(body: &[u8]) -> Option<String> {
+    let value: Value = serde_json::from_slice(body).ok()?;
+    let errors = value["errors"].as_object()?;
+    let text = errors
+        .iter()
+        .take(5)
+        .map(|(field, messages)| {
+            let message = match messages {
+                Value::Array(list) => list.first().and_then(Value::as_str).unwrap_or_default(),
+                other => other.as_str().unwrap_or_default(),
+            };
+            if message.is_empty() {
+                field.clone()
+            } else {
+                message.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    let text: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(300)
+        .collect();
+    (!text.trim().is_empty()).then_some(text)
+}
+
 pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
     let reason = serde_json::from_slice::<Value>(body)
         .ok()
@@ -218,6 +251,13 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
             }
         }
         404 => Error::not_found(format!("{host} doesn't have that (404).")),
+        400 | 422 => {
+            let error = Error::api(format!("{host} turned the request down ({status})."));
+            match field_errors(body) {
+                Some(fields) => error.hint(fields),
+                None => error.hint("Check the values against the API reference."),
+            }
+        }
         300..=399 => Error::api(format!("{host} redirected the request ({status})."))
             .hint("Use the address it redirects to, for example https:// instead of http://."),
         500..=599 => {
@@ -301,14 +341,41 @@ impl Client {
         }
     }
 
+    /// Sends `method /api/v1{path}`, with `body` as JSON, and returns the
+    /// body of the answer.
+    pub fn send(&self, method: Method, path: &str, body: Option<Vec<u8>>) -> Result<Vec<u8>> {
+        self.request(method, path, "application/json", body)
+    }
+
     fn call(&self, path: &str, accept: &str) -> Result<Vec<u8>> {
-        let mut response = self
-            .agent
-            .get(format!("{}{path}", self.base))
+        self.request(Method::GET, path, accept, None)
+    }
+
+    fn request(
+        &self,
+        method: Method,
+        path: &str,
+        accept: &str,
+        body: Option<Vec<u8>>,
+    ) -> Result<Vec<u8>> {
+        let request = Request::builder()
+            .method(method)
+            .uri(format!("{}{path}", self.base))
             .header("Authorization", &self.authorization)
-            .header("Accept", accept)
-            .call()
-            .map_err(|e| network_error(&self.host, &e))?;
+            .header("Accept", accept);
+        let invalid = |e: ureq::http::Error| {
+            Error::config("That isn't a valid API path.").cause(e.to_string())
+        };
+        let sent = match body {
+            Some(body) => self.agent.run(
+                request
+                    .header("Content-Type", "application/json")
+                    .body(body)
+                    .map_err(invalid)?,
+            ),
+            None => self.agent.run(request.body(()).map_err(invalid)?),
+        };
+        let mut response = sent.map_err(|e| network_error(&self.host, &e))?;
         let status = response.status().as_u16();
         if !(200..=299).contains(&status) {
             let body = response

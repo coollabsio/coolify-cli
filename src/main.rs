@@ -17,6 +17,7 @@ macro_rules! outln {
 }
 
 mod api;
+mod call;
 mod config;
 mod context;
 mod error;
@@ -65,6 +66,17 @@ enum Command {
     /// Manage projects on a Coolify instance.
     #[command(subcommand)]
     Project(ProjectCommand),
+    /// Send a request to any Coolify API endpoint and print the answer.
+    #[command(after_help = "\
+The path is the part after /api/v1. The API reference lists every
+endpoint: https://coolify.io/docs/api/overview
+
+Examples:
+  coolify api /servers
+  coolify api /projects -F name=shop -f description='Web shop'
+  coolify api /applications/UUID -X DELETE
+  coolify api /applications/UUID/envs/bulk -X PATCH --input envs.json")]
+    Api(ApiRequest),
     /// Choose how the CLI looks at a terminal. Without a name, pick one
     /// from a list with a preview.
     #[command(after_help = "\
@@ -141,6 +153,36 @@ enum ProjectCommand {
 }
 
 #[derive(Args)]
+struct ApiRequest {
+    /// The endpoint after /api/v1, for example /servers.
+    #[arg(value_parser = call::parse_path)]
+    path: String,
+    /// The HTTP method. The default is GET, or POST when there is a body.
+    #[arg(long, short = 'X', value_enum, ignore_case = true)]
+    method: Option<HttpMethod>,
+    /// A body field. true, false, null, and numbers keep their JSON type.
+    #[arg(long, short = 'F', value_name = "KEY=VALUE", value_parser = call::typed_field)]
+    field: Vec<(String, serde_json::Value)>,
+    /// A body field that is always a string.
+    #[arg(long, short = 'f', value_name = "KEY=VALUE", value_parser = call::raw_field)]
+    raw_field: Vec<(String, serde_json::Value)>,
+    /// The body as JSON, from a file or `-` for stdin.
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["field", "raw_field"])]
+    input: Option<String>,
+    #[command(flatten)]
+    api: ApiArgs,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum HttpMethod {
+    Get,
+    Post,
+    Put,
+    Patch,
+    Delete,
+}
+
+#[derive(Args)]
 struct ApiArgs {
     /// Use this saved context instead of `COOLIFY_URL` and `COOLIFY_TOKEN` or
     /// the default context.
@@ -185,6 +227,7 @@ fn main() -> ExitCode {
         Command::Style { name, list } => {
             styles::run(ui, json, name, list, current, style_warning.as_ref())
         }
+        Command::Api(request) => api_request(request, ui),
         Command::Project(ProjectCommand::List(api)) => {
             client(&api).and_then(|(client, label)| project::list(client, &label, ui, json))
         }
@@ -222,6 +265,33 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
     // one for a remote host only with --insecure.
     let client = api::Client::new(&row.fqdn, row.token.as_deref(), true)?;
     Ok((client, row.name.clone()))
+}
+
+fn api_request(request: ApiRequest, ui: ui::Ui) -> error::Result<()> {
+    use ureq::http::Method;
+    let has_body =
+        request.input.is_some() || !request.field.is_empty() || !request.raw_field.is_empty();
+    let method = match request.method {
+        None if has_body => Method::POST,
+        None | Some(HttpMethod::Get) => Method::GET,
+        Some(HttpMethod::Post) => Method::POST,
+        Some(HttpMethod::Put) => Method::PUT,
+        Some(HttpMethod::Patch) => Method::PATCH,
+        Some(HttpMethod::Delete) => Method::DELETE,
+    };
+    if has_body && matches!(method, Method::GET | Method::DELETE) {
+        Cli::command()
+            .error(
+                clap::error::ErrorKind::ArgumentConflict,
+                format!("a {method} request has no body; put parameters in the path"),
+            )
+            .exit();
+    }
+    let mut fields = request.field;
+    fields.extend(request.raw_field);
+    let body = call::body(fields, request.input.as_deref())?;
+    let (client, label) = client(&request.api)?;
+    call::run(client, &label, ui, method, request.path, body)
 }
 
 fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()> {
