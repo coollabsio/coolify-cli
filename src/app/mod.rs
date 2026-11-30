@@ -17,6 +17,11 @@ use ureq::http::Method;
 
 const NOUN: Noun = Noun("application", "applications");
 
+const ENV_OWNER: crate::envs::Owner = crate::envs::Owner {
+    path: "applications",
+    command: "app",
+};
+
 const COLUMNS: &[Column] = &[
     col("UUID", "uuid"),
     col("NAME", "name"),
@@ -111,6 +116,9 @@ Examples:
     Lifecycle(Lifecycle),
     #[command(flatten)]
     Relocate(Relocate),
+    /// The environment variables of an application.
+    #[command(subcommand, aliases = ["envs", "environment"])]
+    Env(crate::envs::Env),
     /// Go back to an earlier image.
     #[command(subcommand)]
     Rollback(Rollback),
@@ -366,6 +374,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
         Command::Create(command) => create::run(command, ui, json),
         Command::Lifecycle(command) => lifecycle(command, ui, json),
         Command::Relocate(command) => relocate(command, ui, json),
+        Command::Env(command) => crate::envs::run(&ENV_OWNER, command, ui, json),
         Command::Rollback(command) => rollback(command, ui, json),
         Command::Destinations(command) => destinations(command, ui, json),
     }

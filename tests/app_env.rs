@@ -1,0 +1,199 @@
+mod common;
+
+use common::{Fixture, response, serve_body, serve_requests};
+use serde_json::{Value, json};
+
+const ENVS: &str = r#"[
+    {"uuid":"e1","key":"API_KEY","value":"secret-1","real_value":"secret-1","is_preview":false,"is_buildtime":true,"is_runtime":true,"is_literal":false},
+    {"uuid":"e2","key":"API_KEY","value":"preview-secret","is_preview":true,"is_buildtime":true,"is_runtime":true,"is_literal":false},
+    {"uuid":"e3","key":"PORT","value":"3000","is_preview":false,"is_buildtime":false,"is_runtime":true,"is_literal":true}]"#;
+
+fn run(f: &Fixture, args: &[&str], stdin: &str) -> std::process::Output {
+    let mut args = args.to_vec();
+    args.extend(["--context", "second"]);
+    f.run_with_stdin(&args, &[], stdin)
+}
+
+fn text(out: &std::process::Output) -> String {
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout.clone()).unwrap()
+}
+
+#[test]
+fn list_filters_previews_and_hides_values() {
+    for (args, expected) in [
+        (
+            &["app", "env", "list", "a1"][..],
+            "UUID\tKEY\tVALUE\tBUILD\tRUNTIME\tPREVIEW\tLITERAL\ne1\tAPI_KEY\t********\ttrue\ttrue\tfalse\tfalse\ne3\tPORT\t********\tfalse\ttrue\tfalse\ttrue\n",
+        ),
+        (
+            &["app", "envs", "list", "a1", "--preview"],
+            "UUID\tKEY\tVALUE\tBUILD\tRUNTIME\tPREVIEW\tLITERAL\ne2\tAPI_KEY\t********\ttrue\ttrue\ttrue\tfalse\n",
+        ),
+    ] {
+        let (url, server) = serve_body(response("200 OK", ENVS.as_bytes()));
+        let out = run(&Fixture::new(&url), args, "");
+        assert_eq!(
+            server.join().unwrap().0[0],
+            "GET /api/v1/applications/a1/envs HTTP/1.1"
+        );
+        assert_eq!(text(&out), expected, "{args:?}");
+    }
+    let (url, server) = serve_body(response("200 OK", ENVS.as_bytes()));
+    let out = run(
+        &Fixture::new(&url),
+        &[
+            "app", "env", "list", "a1", "--all", "--format", "json", "-s",
+        ],
+        "",
+    );
+    server.join().unwrap();
+    let items: Value = serde_json::from_str(&text(&out)).unwrap();
+    assert_eq!(items[0]["real_value"], "secret-1");
+    assert_eq!(items[2]["uuid"], "e2", "previews come last");
+}
+
+#[test]
+fn get_finds_by_key_or_uuid() {
+    for key in ["PORT", "e3"] {
+        let (url, server) = serve_body(response("200 OK", ENVS.as_bytes()));
+        let out = run(
+            &Fixture::new(&url),
+            &["app", "env", "get", "a1", key, "-s"],
+            "",
+        );
+        server.join().unwrap();
+        assert!(text(&out).contains("\nKey\tPORT\nValue\t3000\n"), "{key}");
+    }
+    let (url, server) = serve_body(response("200 OK", ENVS.as_bytes()));
+    let out = run(
+        &Fixture::new(&url),
+        &["app", "env", "get", "a1", "NOPE"],
+        "",
+    );
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(5));
+}
+
+#[test]
+fn create_update_and_delete() {
+    let (url, server) = serve_body(response("201 Created", br#"{"uuid":"e9"}"#));
+    let out = run(
+        &Fixture::new(&url),
+        &[
+            "app",
+            "env",
+            "create",
+            "a1",
+            "--key",
+            "TOKEN",
+            "--value",
+            "-",
+            "--is-literal",
+        ],
+        "s3cr3t\n",
+    );
+    let (head, sent) = server.join().unwrap();
+    assert_eq!(text(&out), "Added TOKEN.\n");
+    assert_eq!(head[0], "POST /api/v1/applications/a1/envs HTTP/1.1");
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap(),
+        json!({"key": "TOKEN", "value": "s3cr3t", "is_literal": true})
+    );
+
+    // Update by UUID: the CLI looks up the key, then sends it.
+    let list = response("200 OK", ENVS.as_bytes());
+    let (url, server) = serve_requests(
+        vec![
+            ("GET /api/v1/applications/a1/envs", list.clone()),
+            (
+                "PATCH /api/v1/applications/a1/envs",
+                response("201 Created", b"{}"),
+            ),
+        ],
+        2,
+    );
+    let out = run(
+        &Fixture::new(&url),
+        &[
+            "app",
+            "env",
+            "update",
+            "a1",
+            "e3",
+            "--value",
+            "8080",
+            "--runtime=false",
+        ],
+        "",
+    );
+    assert_eq!(text(&out), "Updated PORT.\n");
+    let requests = server.join().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&requests[1].1).unwrap(),
+        json!({"key": "PORT", "value": "8080", "is_runtime": false})
+    );
+
+    // Delete by key: the CLI looks up the UUID.
+    let f = Fixture::new("http://127.0.0.1:1");
+    assert_eq!(
+        run(&f, &["app", "env", "delete", "a1", "PORT"], "")
+            .status
+            .code(),
+        Some(6),
+        "a lookup comes first"
+    );
+    let (url, server) = serve_requests(
+        vec![
+            ("GET /api/v1/applications/a1/envs", list),
+            (
+                "DELETE /api/v1/applications/a1/envs/e3",
+                response("200 OK", b"{}"),
+            ),
+        ],
+        2,
+    );
+    let out = run(
+        &Fixture::new(&url),
+        &["app", "env", "delete", "a1", "PORT", "-f"],
+        "",
+    );
+    assert_eq!(text(&out), "Deleted PORT.\n");
+    server.join().unwrap();
+}
+
+#[test]
+fn sync_changes_existing_keys_and_adds_new_ones() {
+    let file = "# app\nPORT=8080\nNEW_ONE=\"multi\nline\"\n";
+    let ok = response("200 OK", b"{}");
+    let (url, server) = serve_requests(
+        vec![
+            (
+                "GET /api/v1/applications/a1/envs",
+                response("200 OK", ENVS.as_bytes()),
+            ),
+            ("PATCH /api/v1/applications/a1/envs/bulk", ok.clone()),
+            ("POST /api/v1/applications/a1/envs", ok),
+        ],
+        3,
+    );
+    let out = run(
+        &Fixture::new(&url),
+        &["app", "env", "sync", "a1", "-f", "-", "--build-time=false"],
+        file,
+    );
+    assert_eq!(text(&out), "Synced 2 variables: 1 changed, 1 added.\n");
+    let requests = server.join().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&requests[1].1).unwrap(),
+        json!({"data": [{"key": "PORT", "value": "8080", "is_buildtime": false}]})
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&requests[2].1).unwrap(),
+        json!({"key": "NEW_ONE", "value": "multi\nline", "is_buildtime": false, "is_multiline": true})
+    );
+}

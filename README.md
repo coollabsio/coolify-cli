@@ -96,6 +96,14 @@ coolify app create public --server-uuid SERVER --project-uuid PROJECT --environm
   --git-repository https://github.com/coollabsio/coolify-examples --git-branch main --build-pack nixpacks
 ```
 
+`app env` manages environment variables. Values are hidden unless you pass `-s`.
+
+```sh
+printf '%s' "$SECRET" | coolify app env create UUID --key API_KEY --value -
+coolify app env sync UUID -f .env.production
+coolify app env list UUID --all
+```
+
 `app update` has flags for the common fields and settings. `--set key=value` and `--json` change any other field that the API accepts.
 
 ## Servers

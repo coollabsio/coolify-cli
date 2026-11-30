@@ -100,6 +100,11 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - New: `app migrate` (move to another destination or server), and `app stop --no-docker-cleanup`.
 - `app create public`, `github`, `deploy-key`, `dockerfile`, and `dockerimage` keep their flags (`--server-uuid`, `--project-uuid`, `--environment-name` or `--environment-uuid`, `--git-repository`, `--git-branch`, `--build-pack`, `--tag`, `--tags`, and the build and settings flags). They print `Created the application.` and then the new UUID on its own line.
 - `app create`: `--ports-exposes` is optional (Docker Compose apps don't need it), `--build-pack` adds `railpack`, `--dockerfile -` reads the Dockerfile from stdin, and `--set` and `--json` reach every other field. New: `app create gitea`.
+- `app env` (also `envs`, `environment`) keeps `list` (`--preview`, `--all`), `get`, `create`, `update`, `delete`, and `sync`, with the same flags. Values show as `********` in every format, like v1; `-s` shows them.
+- `app env create` and `update` accept `--value -` to read the value from stdin, so it stays out of shell history. New: `--is-shown-once`.
+- `app env update` drops `--key`. **Breaking:** the API finds the variable by its key, so v1's rename didn't change the variable you named. To rename, delete the variable and create it again.
+- `app env delete` takes the key or the UUID, and asks first; `-f` and `--force` skip the question.
+- `app env sync` keeps `-f FILE` and its flags; `-f -` reads the file from stdin, and `export KEY=value` lines work. It prints one summary line.
 - `app create dockerfile` and `dockerimage` drop `--dockerfile-target-build` and the build-command flags: the API doesn't take them for these kinds.
 
 ## Cloud providers
@@ -130,6 +135,6 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `app env`, `app storage`, `app previews`, `app tag`, `app task`, `app deployments`, `app secret-manager`, and `app run-storage-backup`
+- `app storage`, `app previews`, `app tag`, `app task`, `app deployments`, `app secret-manager`, and `app run-storage-backup`
 - `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

@@ -228,6 +228,69 @@ pub fn serve_routes(
     (url, handle)
 }
 
+/// Serves `count` requests. Each request gets the reply of the route whose
+/// key is its `METHOD /path` (with the query). Returns each request line and
+/// body, in order. Like `serve`, it gives up after 10 seconds.
+pub fn serve_requests(
+    routes: Vec<(&'static str, Vec<u8>)>,
+    count: usize,
+) -> (String, thread::JoinHandle<Vec<(String, String)>>) {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", server.local_addr().unwrap());
+    server.set_nonblocking(true).unwrap();
+    let handle = thread::spawn(move || {
+        let mut seen = Vec::new();
+        while seen.len() < count {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            let stream = loop {
+                match server.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(e)
+                        if e.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+                    {
+                        thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(e) => panic!("the CLI sent {} of {count} requests: {e}", seen.len()),
+                }
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(10)))
+                .unwrap();
+            let mut reader = BufReader::new(&stream);
+            let mut head = Vec::new();
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                let line = line.trim_end().to_owned();
+                if line.is_empty() {
+                    break;
+                }
+                head.push(line);
+            }
+            let length = head
+                .iter()
+                .find_map(|h| {
+                    let (name, value) = h.split_once(':')?;
+                    name.eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse::<usize>().unwrap())
+                })
+                .unwrap_or(0);
+            let mut body = vec![0; length];
+            io::Read::read_exact(&mut reader, &mut body).unwrap();
+            let line = head[0].trim_end_matches(" HTTP/1.1").to_owned();
+            let (_, reply) = routes
+                .iter()
+                .find(|(key, _)| *key == line)
+                .unwrap_or_else(|| panic!("unexpected request: {line}"));
+            (&stream).write_all(reply).ok();
+            seen.push((line, String::from_utf8(body).unwrap()));
+        }
+        seen
+    });
+    (url, handle)
+}
+
 /// A healthy Coolify: health, version, and team.
 pub fn coolify_routes() -> Vec<(&'static str, Vec<u8>)> {
     vec![
