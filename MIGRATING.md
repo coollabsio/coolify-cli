@@ -89,6 +89,12 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `server registry login` asks for the password, hidden, at a terminal. Elsewhere it needs `--password-stdin`, as in v1.
 - New: `server image-scanning`, `server host-key reset`, `server migrate` (move a server to another instance), and `server transfer status` / `complete`.
 
+## Projects
+
+- `project` (also `projects`) keeps `list`, `get`, `create`, `update`, `delete`, `environments` (also `environment`, `env`) with `list`, `get`, and `create`, and `update-environment`, with the same arguments and flags.
+- `project delete` asks first, like v1; `-f` and `--force` skip the question.
+- New: `project environments update` and `delete`. An environment name with spaces works in the path.
+
 ## Applications
 
 - `app` (also `apps`, `application`, `applications`) keeps `list`, `get`, `update`, `delete`, `start` (also `deploy`), `stop`, `restart`, `logs`, `move`, `clone`, `rollback images` / `run`, and `destinations list` / `add` / `remove`, with the same arguments and flags.
@@ -174,5 +180,5 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
+- `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

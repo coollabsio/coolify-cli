@@ -238,3 +238,131 @@ fn errors_carry_a_next_step() {
     );
     assert!(text.contains("\nhint: Use an https:// address"), "{text}");
 }
+
+fn call(args: &[&str], status: &str, body: &str) -> (std::process::Output, String, String) {
+    let (url, server) = common::serve_body(response(status, body.as_bytes()));
+    let f = Fixture::new(&url);
+    let mut args = args.to_vec();
+    args.extend(["--context", "second"]);
+    let out = f.run(&args);
+    let (head, sent) = server.join().unwrap();
+    assert!(
+        out.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out, head[0].trim_end_matches(" HTTP/1.1").to_owned(), sent)
+}
+
+#[test]
+fn project_changes() {
+    let (out, line, sent) = call(
+        &[
+            "project",
+            "create",
+            "--name",
+            "shop",
+            "--description",
+            "Web shop",
+        ],
+        "201 Created",
+        r#"{"uuid":"p9"}"#,
+    );
+    assert_eq!(line, "POST /api/v1/projects");
+    assert_eq!(sent, r#"{"description":"Web shop","name":"shop"}"#);
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "Created project shop.\np9\n"
+    );
+    let (_, line, _) = call(
+        &["projects", "get", "p9"],
+        "200 OK",
+        r#"{"uuid":"p9","name":"shop"}"#,
+    );
+    assert_eq!(line, "GET /api/v1/projects/p9");
+    let (_, line, sent) = call(
+        &["project", "update", "p9", "--name", "store"],
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "PATCH /api/v1/projects/p9");
+    assert_eq!(sent, r#"{"name":"store"}"#);
+    let f = Fixture::new("http://127.0.0.1:1");
+    for args in [
+        &["project", "update", "p9", "--context", "second"][..],
+        &["project", "delete", "p9", "--context", "second"],
+        &[
+            "project",
+            "env",
+            "delete",
+            "p9",
+            "staging",
+            "--context",
+            "second",
+        ],
+    ] {
+        assert_eq!(f.run(args).status.code(), Some(2), "{args:?}");
+    }
+    let (_, line, _) = call(&["project", "delete", "p9", "-f"], "200 OK", "{}");
+    assert_eq!(line, "DELETE /api/v1/projects/p9");
+}
+
+#[test]
+fn environments() {
+    let envs = r#"[{"id":1,"name":"production","description":null,"created_at":"2026-11-30"}]"#;
+    let (out, line, _) = call(&["project", "environments", "list", "p1"], "200 OK", envs);
+    assert_eq!(line, "GET /api/v1/projects/p1/environments");
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "NAME\tDESCRIPTION\tCREATED\nproduction\t\t2026-11-30\n"
+    );
+    let (_, line, _) = call(
+        &["project", "env", "get", "p1", "eu west"],
+        "200 OK",
+        &envs[1..envs.len() - 1],
+    );
+    assert_eq!(line, "GET /api/v1/projects/p1/eu%20west");
+    let (_, line, sent) = call(
+        &[
+            "project",
+            "environment",
+            "create",
+            "p1",
+            "--name",
+            "staging",
+        ],
+        "201 Created",
+        r#"{"uuid":"e2"}"#,
+    );
+    assert_eq!(line, "POST /api/v1/projects/p1/environments");
+    assert_eq!(sent, r#"{"name":"staging"}"#);
+    for args in [
+        &[
+            "project",
+            "env",
+            "update",
+            "p1",
+            "staging",
+            "--description",
+            "Test",
+        ][..],
+        &[
+            "project",
+            "update-environment",
+            "p1",
+            "staging",
+            "--description",
+            "Test",
+        ],
+    ] {
+        let (_, line, sent) = call(args, "200 OK", "{}");
+        assert_eq!(line, "PATCH /api/v1/projects/p1/environments/staging");
+        assert_eq!(sent, r#"{"description":"Test"}"#);
+    }
+    let (_, line, _) = call(
+        &["project", "env", "delete", "p1", "staging", "--yes"],
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "DELETE /api/v1/projects/p1/environments/staging");
+}

@@ -79,9 +79,9 @@ enum Command {
     /// Manage local Coolify contexts.
     #[command(subcommand)]
     Context(ContextCommand),
-    /// Manage projects on a Coolify instance.
-    #[command(subcommand)]
-    Project(ProjectCommand),
+    /// Manage projects and their environments.
+    #[command(subcommand, alias = "projects")]
+    Project(project::Command),
     /// Manage applications.
     #[command(subcommand, aliases = ["apps", "application", "applications"])]
     App(app::Command),
@@ -228,12 +228,6 @@ At a terminal it asks for the token, hidden. Elsewhere, pipe it in:
     Version(ApiArgs),
 }
 
-#[derive(Subcommand)]
-enum ProjectCommand {
-    /// List projects.
-    List(ApiArgs),
-}
-
 #[derive(Args)]
 struct ApiRequest {
     /// The endpoint after /api/v1, for example /servers.
@@ -317,9 +311,7 @@ fn main() -> ExitCode {
         Command::Server(command) => server::run(command, ui, json),
         Command::Service(command) => service::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),
-        Command::Project(ProjectCommand::List(api)) => {
-            client(&api).and_then(|(client, label)| project::list(client, &label, ui, json))
-        }
+        Command::Project(command) => project::run(command, ui, json),
     };
     if let Err(error) = result {
         ui.error(&error);
