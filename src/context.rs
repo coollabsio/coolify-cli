@@ -292,8 +292,13 @@ fn host_name(url: &str) -> String {
 /// `-3`, ... when the name is taken.
 pub fn default_name(host: &str, taken: &[String]) -> String {
     let host = host.trim_matches(['[', ']']).to_ascii_lowercase();
-    let base = if host.parse::<IpAddr>().is_ok() {
-        host.replace(['.', ':'], "-")
+    let base = if let Ok(ip) = host.parse::<IpAddr>() {
+        if ip.is_loopback() {
+            "local".to_owned()
+        } else {
+            // `fd00::1` becomes `fd00--1`; a name never starts with a dash.
+            host.replace(['.', ':'], "-").trim_matches('-').to_owned()
+        }
     } else {
         host.split('.')
             .find(|label| !label.is_empty() && !matches!(*label, "coolify" | "www" | "app"))
@@ -314,6 +319,11 @@ pub fn default_name(host: &str, taken: &[String]) -> String {
 fn check_new_name(name: &str, taken: &[String]) -> Result<()> {
     if config::check_name(name).is_err() {
         return Err(Error::config("Give it a name."));
+    }
+    // `--context -x` and `context use -x` would read the name as a flag.
+    if name.starts_with('-') {
+        return Err(Error::config("A name can't start with a dash.")
+            .hint("Commands would read it as an option."));
     }
     if taken.iter().any(|n| n == name) {
         return Err(
@@ -368,7 +378,9 @@ mod tests {
         assert_eq!(default_name("Panel.Example.COM", &none), "panel");
         assert_eq!(default_name("localhost", &none), "localhost");
         assert_eq!(default_name("10.0.0.5", &none), "10-0-0-5");
-        assert_eq!(default_name("[::1]", &none), "--1");
+        assert_eq!(default_name("[::1]", &none), "local");
+        assert_eq!(default_name("127.0.0.1", &none), "local");
+        assert_eq!(default_name("[fd00::1]", &none), "fd00--1");
         assert_eq!(default_name("coolify", &none), "coolify");
     }
 

@@ -218,6 +218,20 @@ fn invalid_input_fails_before_the_network() {
         assert_eq!(out.status.code(), Some(3), "{url} {name}");
         assert_eq!(json_error(&out).1, message);
     }
+    // A name that starts with a dash would read as a flag later.
+    let out = f.run(&[
+        "context",
+        "add",
+        "--url",
+        "https://x.invalid",
+        "--name=-x",
+        "--token",
+        "secret",
+        "--format",
+        "json",
+    ]);
+    assert_eq!(out.status.code(), Some(3));
+    assert_eq!(json_error(&out).1, "A name can't start with a dash.");
     assert_eq!(fs::read(&f.path).unwrap(), before);
 }
 
