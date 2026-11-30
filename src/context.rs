@@ -5,9 +5,8 @@ use crate::{
     config::{self, Config, Instance},
     error::{Error, Result},
     ui::{
-        Face, Ui,
-        prompt::{self, Field, Header, Session},
-        theme::{self, Tone, paint},
+        self, Face, Ui,
+        prompt::{Field, Session},
     },
 };
 use std::{io::Read, net::IpAddr, path::Path, sync::Arc};
@@ -15,8 +14,10 @@ use ureq::http::Uri;
 
 /// The longest token that `--token -` reads from stdin.
 const TOKEN_LIMIT: u64 = 4096;
-/// The command to try after adding a context.
-const NEXT: &str = "coolify project list";
+/// The commands to try after adding a context.
+const NEXT: &[(&str, &str)] = &[("coolify project list", "see your projects")];
+/// What the mascot says when `context add` starts.
+const GREETING: &str = "hey, let's connect a Coolify instance.";
 
 pub struct AddArgs {
     pub url: Option<String>,
@@ -65,15 +66,10 @@ pub fn switch(ui: Ui, json: bool, name: Option<String>) -> Result<()> {
         pick(ui, &path)?
     };
     let cfg = Config::switch(&path, &name)?;
-    let row = cfg.select(Some(&name))?;
     if ui.rich() {
-        ui.success(
-            &format!("{name} is active now."),
-            std::slice::from_ref(&row.fqdn),
-            None,
-        );
+        ui.celebrate(&format!("{name} is active now."));
     } else {
-        config::print(ui, &[row.into()], json);
+        config::print(ui, &[cfg.select(Some(&name))?.into()], json);
     }
     Ok(())
 }
@@ -92,11 +88,7 @@ fn pick(ui: Ui, path: &Path) -> Result<String> {
         .collect();
     let current = cfg.instances().iter().position(|r| r.default).unwrap_or(0);
     let mut session = Session::start(ui)?;
-    let index = session.select(
-        &Header::new(Face::Idle, "which one should be active?"),
-        &items,
-        current,
-    )?;
+    let index = session.select("use", "which one should be active?", &items, current)?;
     Ok(items[index].0.clone())
 }
 
@@ -124,6 +116,7 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     let name = name.trim().to_owned();
     check_new_name(&name, &existing)?;
     let host = api::host_of(&url);
+    ui.banner(Face::Idle, GREETING);
     let check_url = url.clone();
     ui.check(&format!("looking for {host}…"), move || {
         api::health(&check_url)
@@ -137,11 +130,13 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     if json {
         config::print(ui, &[cfg.select(Some(&name))?.into()], true);
     } else if ui.rich() {
-        ui.success(
-            &format!("you're all set. {name} is live."),
-            &[details(version, team.as_deref())],
-            Some(NEXT),
-        );
+        ui.lines(&ui::checklist(
+            ui,
+            "connected.",
+            &done_items(&host, version, team.as_deref(), &name),
+        ));
+        ui.lines(&ui::next(NEXT));
+        ui.celebrate(&format!("you're all set. {name} is live."));
     } else {
         println!("{}", added_line(&name, version, team.as_deref()));
     }
@@ -157,97 +152,96 @@ fn add_guided(
     name: Option<String>,
 ) -> Result<()> {
     let mut session = Session::start(ui)?;
-    let mut header = Header::new(Face::Idle, "hey, let's connect a Coolify instance.");
+    session.banner(Face::Idle, GREETING);
 
-    let url = session.ask(
-        &header,
-        &Field {
-            question: paint("where does it live?", Tone::Dim),
-            placeholder: None,
-            initial: url,
-            mask: false,
-            checking: Some(Box::new(|input: &str| {
-                let host =
-                    normalize_url(input).map_or_else(|_| input.to_owned(), |u| api::host_of(&u));
-                format!("looking for {host}…")
-            })),
-            check: Arc::new(|input: String| {
-                let url = normalize_url(&input)?;
-                api::health(&url)?;
-                Ok(url)
-            }),
-        },
-    )?;
+    let url = session.ask(&Field {
+        label: "url",
+        question: "where does it live?".to_owned(),
+        link: None,
+        placeholder: None,
+        initial: url,
+        mask: false,
+        checking: Some(Box::new(|input: &str| {
+            let host = normalize_url(input).map_or_else(|_| input.to_owned(), |u| api::host_of(&u));
+            format!("looking for {host}…")
+        })),
+        check: Arc::new(|input: String| {
+            let url = normalize_url(&input)?;
+            api::health(&url)?;
+            Ok(url)
+        }),
+        reaction: Some(Box::new(|_: &String| (Face::Found, "found it.".to_owned()))),
+    })?;
     let host = api::host_of(&url);
-    header = Header::new(Face::Found, "found it.");
-    header.notes = vec![host.clone()];
 
-    let page = format!("{url}/security/api-tokens");
     let arrow = if ui.unicode() { "↗" } else { "->" };
     let token_url = url.clone();
-    let (token, version, team) = session.ask(
-        &header,
-        &Field {
-            question: format!(
-                "{} {}",
-                paint("paste an API token ·", Tone::Dim),
-                theme::link(&page, &format!("{host}/security/api-tokens {arrow}"))
-            ),
-            placeholder: None,
-            initial: token,
-            mask: true,
-            checking: Some(Box::new(|_: &str| "checking the token…".to_owned())),
-            check: Arc::new(move |input: String| {
-                check_token_text(&input)?;
-                let (version, team) = verify_token(&token_url, &input)?;
-                Ok((input, version, team))
-            }),
-        },
-    )?;
-    header = Header::new(
-        Face::Happy,
-        match &team {
-            Some(team) => format!("token works. you're in {team}."),
-            None => "token works.".to_owned(),
-        },
-    );
-    header.notes = vec![format!(
-        "{host} · {}",
-        prompt::mask_short(&token, ui.bullet())
-    )];
+    let (token, version, team) = session.ask(&Field {
+        label: "token",
+        question: "paste an API token".to_owned(),
+        link: Some((
+            format!("{url}/security/api-tokens"),
+            format!("{host}/security/api-tokens {arrow}"),
+        )),
+        placeholder: None,
+        initial: token,
+        mask: true,
+        checking: Some(Box::new(|_: &str| "checking the token…".to_owned())),
+        check: Arc::new(move |input: String| {
+            check_token_text(&input)?;
+            let (version, team) = verify_token(&token_url, &input)?;
+            Ok((input, version, team))
+        }),
+        reaction: Some(Box::new(
+            |(_, _, team): &(String, String, Option<String>)| {
+                let message = team.as_ref().map_or_else(
+                    || "token works.".to_owned(),
+                    |team| format!("token works. you're in {team}."),
+                );
+                (Face::Happy, message)
+            },
+        )),
+    })?;
 
     let names = existing.to_vec();
-    let name = session.ask(
-        &header,
-        &Field {
-            question: paint("what should we call it?", Tone::Dim),
-            placeholder: Some(default_name(&host_name(&url), existing)),
-            initial: name,
-            mask: false,
-            checking: None,
-            check: Arc::new(move |input: String| {
-                let name = input.trim().to_owned();
-                check_new_name(&name, &names)?;
-                Ok(name)
-            }),
-        },
-    )?;
+    let name = session.ask(&Field {
+        label: "name",
+        question: "what should we call it?".to_owned(),
+        link: None,
+        placeholder: Some(default_name(&host_name(&url), existing)),
+        initial: name,
+        mask: false,
+        checking: None,
+        check: Arc::new(move |input: String| {
+            let name = input.trim().to_owned();
+            check_new_name(&name, &names)?;
+            Ok(name)
+        }),
+        reaction: None,
+    })?;
 
     Config::add(path, Instance::new(name.clone(), url, token), true)?;
-    session.celebrate(
-        &format!("you're all set. {name} is live."),
-        &[details(version.trim_start_matches('v'), team.as_deref())],
-        Some(NEXT),
-    );
+    let version = version.trim_start_matches('v');
+    session.lines(&ui::checklist(
+        ui,
+        "connected.",
+        &done_items(&host, version, team.as_deref(), &name),
+    ));
+    session.lines(&ui::next(NEXT));
+    session.celebrate(&format!("you're all set. {name} is live."));
     Ok(())
 }
 
-/// `Coolify 4.0.0 · Root Team · now active`
-fn details(version: &str, team: Option<&str>) -> String {
-    let mut parts = vec![format!("Coolify {version}")];
-    parts.extend(team.map(str::to_owned));
-    parts.push("now active".to_owned());
-    parts.join(" · ")
+/// What `context add` did, for the checklist.
+fn done_items(host: &str, version: &str, team: Option<&str>, name: &str) -> Vec<String> {
+    vec![
+        format!("found Coolify {version} at {host}"),
+        team.map_or_else(
+            || "token works".to_owned(),
+            |team| format!("token works · {team}"),
+        ),
+        format!("saved as {name} · now active"),
+    ]
 }
 
 /// The plain-mode result: `context example added (Coolify 4.0.0, Root Team)`.
@@ -362,7 +356,7 @@ fn read_stdin_token() -> Result<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{added_line, default_name, details, normalize_url};
+    use super::{added_line, default_name, done_items, normalize_url};
 
     #[test]
     fn names_come_from_the_host() {
@@ -407,10 +401,14 @@ mod tests {
     #[test]
     fn result_lines() {
         assert_eq!(
-            details("4.0.0", Some("Root Team")),
-            "Coolify 4.0.0 · Root Team · now active"
+            done_items("coolify.example.com", "4.0.0", Some("Root Team"), "example"),
+            [
+                "found Coolify 4.0.0 at coolify.example.com",
+                "token works · Root Team",
+                "saved as example · now active",
+            ]
         );
-        assert_eq!(details("4.0.0", None), "Coolify 4.0.0 · now active");
+        assert_eq!(done_items("h", "4.0.0", None, "x")[1], "token works");
         assert_eq!(
             added_line("example", "4.0.0", Some("Root Team")),
             "context example added (Coolify 4.0.0, Root Team)"

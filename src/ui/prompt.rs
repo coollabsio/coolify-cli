@@ -1,42 +1,29 @@
-//! One question at a time, redrawn in place.
+//! Astro-style steps: one question at a time, with a label badge, and the
+//! answered steps stay on the screen.
 //!
 //! ```text
-//! ( •_•)      hey, let's connect a Coolify instance.
+//!     url   where does it live?
+//!           coolify.example.com
 //!
-//! where does it live?
-//! › https://coolify.example▍
+//!   token   paste an API token · coolify.example.com/security/api-tokens ↗
+//!           › ••••••••3f9a▍
 //! ```
 //!
-//! A failed check never ends the flow: the mascot shows the problem, the
-//! typed text stays, and the user fixes it and presses Enter again.
+//! A failed check never ends the flow: the mascot shows the problem under
+//! the input, the typed text stays, and the user fixes it and presses Enter.
 
 use super::{
     Face, NOTHING_SAVED, Raw, Region, Ui, animate_checking, is_cancel,
     mascot::COLUMN,
-    play_success,
-    theme::{Tone, paint},
+    play_banner,
+    theme::{self, Badge, Tone, badge, paint},
 };
 use crate::error::{Error, Result};
 use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
-use std::{io, sync::Arc};
-
-/// The mascot line and dim notes above the question.
-#[derive(Clone)]
-pub struct Header {
-    pub face: Face,
-    pub message: String,
-    pub notes: Vec<String>,
-}
-
-impl Header {
-    pub fn new(face: Face, message: impl Into<String>) -> Self {
-        Self {
-            face,
-            message: message.into(),
-            notes: Vec::new(),
-        }
-    }
-}
+use std::{
+    io::{self, Write},
+    sync::Arc,
+};
 
 /// Why an answer did not pass its check, in plain words.
 pub struct Problem {
@@ -60,9 +47,15 @@ pub type Check<T> = Arc<dyn Fn(String) -> std::result::Result<T, Problem> + Send
 /// Makes the mascot's message while a check runs from the answer.
 pub type Checking = Box<dyn Fn(&str) -> String>;
 
+/// Makes what the mascot says under an answered step from the result.
+pub type Reaction<T> = Box<dyn Fn(&T) -> (Face, String)>;
+
 pub struct Field<T> {
-    /// The question line, already styled (it may hold a link).
+    /// The step label, like `url`. At most 7 characters.
+    pub label: &'static str,
     pub question: String,
+    /// A link after the question: (address, text).
+    pub link: Option<(String, String)>,
     /// A dim default; Enter on an empty field accepts it.
     pub placeholder: Option<String>,
     /// A value given on the command line: it is checked at once and stays
@@ -73,11 +66,13 @@ pub struct Field<T> {
     /// The mascot's message while the check runs, made from the answer.
     pub checking: Option<Checking>,
     pub check: Check<T>,
+    /// What the mascot says under the step once the answer passes.
+    pub reaction: Option<Reaction<T>>,
 }
 
-/// An interactive session: raw mode, a hidden cursor, and one region that
-/// is redrawn in place. Dropping it clears the region and restores the
-/// terminal, unless [`Session::celebrate`] kept the last frame.
+/// An interactive session: raw mode, a hidden cursor, and one region for
+/// the current step. Dropping it removes an unfinished step and restores
+/// the terminal.
 pub struct Session {
     ui: Ui,
     region: Region,
@@ -151,20 +146,13 @@ pub fn mask(value: &str, bullet: &str) -> String {
     format!("{}{tail}", bullet.repeat(8))
 }
 
-/// `••3f9a`: the short form for the summary line.
-pub fn mask_short(value: &str, bullet: &str) -> String {
-    let chars: Vec<char> = value.chars().collect();
-    if chars.len() <= 8 {
-        return bullet.repeat(4);
-    }
-    let tail: String = chars[chars.len() - 4..].iter().collect();
-    format!("{}{tail}", bullet.repeat(2))
-}
-
-enum State {
+/// What a step shows under its question.
+enum Step<'a> {
     Editing,
-    Checking,
-    Problem,
+    Checking(Face, &'a str),
+    Problem(&'a Problem),
+    /// The answer, and what the mascot says about it.
+    Done(&'a str, Option<(Face, String)>),
 }
 
 impl Session {
@@ -178,71 +166,70 @@ impl Session {
         })
     }
 
-    fn header_lines(&self, header: &Header, cause: Option<&str>) -> Vec<String> {
-        let pad = " ".repeat(COLUMN);
-        let mut lines = vec![format!(
-            "{}{}",
-            header.face.render(self.ui.unicode()),
-            paint(&header.message, Tone::Bright)
-        )];
-        lines.extend(
-            header
-                .notes
-                .iter()
-                .map(|n| format!("{pad}{}", paint(n, Tone::Dim))),
-        );
-        if let (true, Some(cause)) = (self.ui.verbose(), cause) {
-            lines.push(format!(
-                "{pad}{}",
-                paint(&format!("cause: {cause}"), Tone::Dim)
-            ));
-        }
-        lines
+    /// The mascot in its box, typing `message`. It stays on the screen.
+    pub fn banner(&mut self, face: Face, message: &str) {
+        let frames = [face.text(self.ui.unicode())];
+        let _ = play_banner(&mut self.region, self.ui, &frames, face.tone(), message);
+    }
+
+    /// Ends with the sunglasses: the mascot puts them on in its box.
+    pub fn celebrate(&mut self, message: &str) {
+        let frames = super::mascot::success_frames(self.ui.unicode());
+        let _ = play_banner(&mut self.region, self.ui, &frames, Tone::Purple, message);
+    }
+
+    /// Lines that stay on the screen, such as a checklist.
+    pub fn lines(&mut self, lines: &[String]) {
+        let _ = self.region.draw(lines).and_then(|()| self.region.finish());
+    }
+
+    fn question_line(
+        label: &str,
+        question: &str,
+        link: Option<&(String, String)>,
+        kind: Badge,
+    ) -> String {
+        let text = if kind == Badge::Done {
+            paint(question, Tone::Dim)
+        } else {
+            paint(question, Tone::Bright)
+        };
+        let link = link.map_or_else(String::new, |(url, text)| {
+            format!(" {} {}", paint("·", Tone::Dim), theme::link(url, text))
+        });
+        format!("{}{text}{link}", badge(label, kind))
     }
 
     fn input_line(
-        &self,
+        ui: Ui,
         input: &Input,
         placeholder: Option<&str>,
         masked: bool,
-        state: &State,
+        problem: bool,
     ) -> String {
-        let ui = self.ui;
-        let arrow = paint(
-            ui.arrow(),
-            if matches!(state, State::Problem) {
-                Tone::Rose
-            } else {
-                Tone::Purple
-            },
-        );
+        let arrow = paint(ui.arrow(), if problem { Tone::Rose } else { Tone::Purple });
         let caret = paint(if ui.unicode() { "▍" } else { "_" }, Tone::Purple);
-        let shown = if masked {
-            mask(&input.value(), ui.bullet())
+        let body = if input.text.is_empty() {
+            format!(
+                "{caret}{}",
+                placeholder.map(|p| paint(p, Tone::Dim)).unwrap_or_default()
+            )
+        } else if masked {
+            // The mask hides positions, so the caret stays at the end.
+            format!(
+                "{}{caret}",
+                paint(&mask(&input.value(), ui.bullet()), Tone::Bright)
+            )
         } else {
-            input.value()
+            let before: String = input.text[..input.cursor].iter().collect();
+            let after: String = input.text[input.cursor..].iter().collect();
+            format!(
+                "{}{caret}{}",
+                paint(&before, Tone::Bright),
+                paint(&after, Tone::Bright)
+            )
         };
-        let body = match state {
-            State::Checking => paint(&shown, Tone::Bright),
-            _ if input.text.is_empty() => {
-                format!(
-                    "{caret}{}",
-                    placeholder.map(|p| paint(p, Tone::Dim)).unwrap_or_default()
-                )
-            }
-            // A masked value has its caret at the end; the mask hides positions.
-            _ if masked => format!("{}{caret}", paint(&shown, Tone::Bright)),
-            _ => {
-                let before: String = input.text[..input.cursor].iter().collect();
-                let after: String = input.text[input.cursor..].iter().collect();
-                format!(
-                    "{}{caret}{}",
-                    paint(&before, Tone::Bright),
-                    paint(&after, Tone::Bright)
-                )
-            }
-        };
-        let hint = if matches!(state, State::Problem) {
+        let hint = if problem {
             format!("    {}", paint("fix it and hit enter", Tone::Dim))
         } else {
             String::new()
@@ -250,27 +237,95 @@ impl Session {
         format!("{arrow} {body}{hint}")
     }
 
-    fn draw_field<T>(
-        &mut self,
-        header: &Header,
-        cause: Option<&str>,
-        field: &Field<T>,
-        input: &Input,
-        state: &State,
-    ) -> Result<()> {
-        let mut lines = self.header_lines(header, cause);
-        lines.push(String::new());
-        lines.push(field.question.clone());
-        lines.push(self.input_line(input, field.placeholder.as_deref(), field.mask, state));
-        self.region.draw(&lines).map_err(terminal_error)
+    fn step_lines<T>(ui: Ui, field: &Field<T>, input: &Input, step: &Step) -> Vec<String> {
+        let pad = " ".repeat(COLUMN);
+        let kind = match step {
+            Step::Problem(_) => Badge::Error,
+            Step::Done(..) => Badge::Done,
+            _ => Badge::Active,
+        };
+        let mut lines = vec![Self::question_line(
+            field.label,
+            &field.question,
+            field.link.as_ref(),
+            kind,
+        )];
+        let shown = |value: &str| {
+            if field.mask {
+                mask(value, ui.bullet())
+            } else {
+                value.to_owned()
+            }
+        };
+        match step {
+            Step::Editing => {
+                lines.push(format!(
+                    "{pad}{}",
+                    Self::input_line(ui, input, field.placeholder.as_deref(), field.mask, false)
+                ));
+            }
+            Step::Checking(face, message) => {
+                lines.push(format!(
+                    "{pad}{}",
+                    paint(&shown(&input.value()), Tone::Bright)
+                ));
+                lines.push(format!(
+                    "{pad}{} {}",
+                    paint(face.text(ui.unicode()), face.tone()),
+                    paint(message, Tone::Bright)
+                ));
+            }
+            Step::Problem(problem) => {
+                lines.push(format!(
+                    "{pad}{}",
+                    Self::input_line(ui, input, field.placeholder.as_deref(), field.mask, true)
+                ));
+                let face = Face::Problem;
+                lines.push(format!(
+                    "{pad}{} {}",
+                    paint(face.text(ui.unicode()), face.tone()),
+                    paint(&problem.message, Tone::Bright)
+                ));
+                if let (true, Some(cause)) = (ui.verbose(), &problem.cause) {
+                    lines.push(format!(
+                        "{pad}{}",
+                        paint(&format!("cause: {cause}"), Tone::Dim)
+                    ));
+                }
+            }
+            Step::Done(value, reaction) => {
+                lines.push(format!("{pad}{}", paint(&shown(value), Tone::Dim)));
+                if let Some((face, message)) = reaction {
+                    lines.push(format!(
+                        "{pad}{} {}",
+                        paint(face.text(ui.unicode()), face.tone()),
+                        paint(message, Tone::Bright)
+                    ));
+                }
+            }
+        }
+        lines
     }
 
-    /// Asks one question until the answer passes its check.
-    pub fn ask<T: Send + 'static>(&mut self, header: &Header, field: &Field<T>) -> Result<T> {
+    fn draw(&mut self, lines: &[String]) -> Result<()> {
+        self.region.draw(lines).map_err(terminal_error)
+    }
+
+    /// Keeps the current step on the screen, with a blank line under it.
+    fn keep(&mut self, lines: &[String]) -> Result<()> {
+        self.draw(lines)?;
+        self.region.finish().map_err(terminal_error)?;
+        let mut out = io::stdout().lock();
+        write!(out, "\r\n")
+            .and_then(|()| out.flush())
+            .map_err(terminal_error)
+    }
+
+    /// Asks one question until the answer passes its check. The answered
+    /// step stays on the screen.
+    pub fn ask<T: Send + 'static>(&mut self, field: &Field<T>) -> Result<T> {
         let mut input = Input::new(field.initial.as_deref().unwrap_or_default());
-        let mut shown = header.clone();
-        let mut cause: Option<String> = None;
-        let mut problem = false;
+        let mut problem: Option<Problem> = None;
         let mut submit = field.initial.is_some();
         loop {
             if submit {
@@ -278,49 +333,47 @@ impl Session {
                 let mut value = input.value().trim().to_owned();
                 if let (true, Some(placeholder)) = (value.is_empty(), &field.placeholder) {
                     value.clone_from(placeholder);
+                    input = Input::new(placeholder);
                 }
                 let result = if let Some(checking) = &field.checking {
+                    let message = checking(&value);
                     let check = Arc::clone(&field.check);
                     let job = value.clone();
-                    let mut frame = shown.clone();
-                    frame.message = checking(&value);
-                    let outcome = {
-                        let state = State::Checking;
-                        let me = &mut *self;
-                        animate_checking(
-                            move || check(job),
-                            |face| {
-                                frame.face = face;
-                                me.draw_field(&frame, None, field, &input, &state)
-                                    .map_err(|e| io::Error::other(e.to_string()))
-                            },
-                        )
-                        .map_err(terminal_error)?
-                    };
+                    let ui = self.ui;
+                    let region = &mut self.region;
+                    let outcome = animate_checking(
+                        move || check(job),
+                        |face| {
+                            region.draw(&Self::step_lines(
+                                ui,
+                                field,
+                                &input,
+                                &Step::Checking(face, &message),
+                            ))
+                        },
+                    )
+                    .map_err(terminal_error)?;
                     match outcome {
                         Some(result) => result,
                         None => return self.cancel(),
                     }
                 } else {
-                    (field.check)(value)
+                    (field.check)(value.clone())
                 };
                 match result {
-                    Ok(value) => return Ok(value),
-                    Err(p) => {
-                        shown = header.clone();
-                        shown.face = Face::Problem;
-                        shown.message = p.message;
-                        cause = p.cause;
-                        problem = true;
+                    Ok(answer) => {
+                        let reaction = field.reaction.as_ref().map(|react| react(&answer));
+                        let lines =
+                            Self::step_lines(self.ui, field, &input, &Step::Done(&value, reaction));
+                        self.keep(&lines)?;
+                        return Ok(answer);
                     }
+                    Err(p) => problem = Some(p),
                 }
             }
-            let state = if problem {
-                State::Problem
-            } else {
-                State::Editing
-            };
-            self.draw_field(&shown, cause.as_deref(), field, &input, &state)?;
+            let step = problem.as_ref().map_or(Step::Editing, Step::Problem);
+            let lines = Self::step_lines(self.ui, field, &input, &step);
+            self.draw(&lines)?;
             let event = event::read().map_err(terminal_error)?;
             if is_cancel(&event) {
                 return self.cancel();
@@ -340,10 +393,11 @@ impl Session {
     }
 
     /// Lets the user pick one of `items` (label, dim detail) with the arrow
-    /// keys. Returns the index.
+    /// keys. Returns the index; the step stays with the choice.
     pub fn select(
         &mut self,
-        header: &Header,
+        label: &'static str,
+        question: &str,
         items: &[(String, String)],
         initial: usize,
     ) -> Result<usize> {
@@ -353,51 +407,51 @@ impl Session {
             .map(|(l, _)| l.chars().count())
             .max()
             .unwrap_or(0);
+        let pad = " ".repeat(COLUMN);
         loop {
-            let mut lines = self.header_lines(header, None);
-            lines.push(String::new());
-            for (i, (label, detail)) in items.iter().enumerate() {
-                let label = format!("{label:<width$}");
+            let mut lines = vec![Self::question_line(label, question, None, Badge::Active)];
+            for (i, (name, detail)) in items.iter().enumerate() {
+                let name = format!("{name:<width$}");
                 lines.push(if i == selected {
                     format!(
-                        "{} {}   {}",
+                        "{pad}{} {}   {}",
                         paint(self.ui.arrow(), Tone::Purple),
-                        paint(&label, Tone::Bright),
+                        paint(&name, Tone::Bright),
                         paint(detail, Tone::Dim)
                     )
                 } else {
                     format!(
-                        "  {}   {}",
-                        paint(&label, Tone::Dim),
+                        "{pad}  {}   {}",
+                        paint(&name, Tone::Dim),
                         paint(detail, Tone::Dim)
                     )
                 });
             }
-            self.region.draw(&lines).map_err(terminal_error)?;
+            self.draw(&lines)?;
             let event = event::read().map_err(terminal_error)?;
             if is_cancel(&event) {
                 return self.cancel();
             }
-            if let Event::Key(key) = event {
-                if key.kind != KeyEventKind::Press {
-                    continue;
+            let Event::Key(key) = event else { continue };
+            if key.kind != KeyEventKind::Press {
+                continue;
+            }
+            match key.code {
+                KeyCode::Up | KeyCode::Char('k') => selected = selected.saturating_sub(1),
+                KeyCode::Down | KeyCode::Char('j') => {
+                    selected = (selected + 1).min(items.len() - 1);
                 }
-                match key.code {
-                    KeyCode::Up | KeyCode::Char('k') => selected = selected.saturating_sub(1),
-                    KeyCode::Down | KeyCode::Char('j') => {
-                        selected = (selected + 1).min(items.len() - 1);
-                    }
-                    KeyCode::Enter => return Ok(selected),
-                    _ => {}
+                KeyCode::Enter => {
+                    let lines = [
+                        Self::question_line(label, question, None, Badge::Done),
+                        format!("{pad}{}", paint(&items[selected].0, Tone::Dim)),
+                    ];
+                    self.keep(&lines)?;
+                    return Ok(selected);
                 }
+                _ => {}
             }
         }
-    }
-
-    /// Ends the session with the sunglasses animation and keeps the last
-    /// frame on the screen.
-    pub fn celebrate(&mut self, message: &str, notes: &[String], next: Option<&str>) {
-        let _ = play_success(&mut self.region, self.ui, message, notes, next);
     }
 
     fn cancel<T>(&mut self) -> Result<T> {
@@ -420,16 +474,15 @@ fn terminal_error(error: impl std::fmt::Display) -> Error {
 
 #[cfg(test)]
 mod tests {
-    use super::{Input, mask, mask_short};
+    use super::{Input, mask};
     use crossterm::event::{KeyCode, KeyModifiers};
 
     #[test]
     fn mask_shows_only_the_last_four() {
         assert_eq!(mask("1|abcdefgh3f9a", "•"), "••••••••3f9a");
-        assert_eq!(mask_short("1|abcdefgh3f9a", "•"), "••3f9a");
         // Short values: bullets only.
         assert_eq!(mask("abc", "•"), "•••");
-        assert_eq!(mask_short("abcdefgh", "*"), "****");
+        assert_eq!(mask("abcdefgh", "*"), "********");
     }
 
     #[test]

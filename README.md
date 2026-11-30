@@ -72,16 +72,22 @@ The project list follows `GET /api/v1/projects` in the pinned API schema. See [A
 
 ## Output
 
-At a terminal, a small mascot reports what happens, and everything else stays quiet:
+At a terminal, the CLI works like Astro's installer. A small mascot in a box greets you, each question is a step with a label, answered steps stay on the screen, and the end shows a checklist and the next command:
 
 ```text
-( •_•)      hey, let's connect a Coolify instance.
+╭────────╮  coolify
+│ ( •_•) │  hey, let's connect a Coolify instance.
+╰────────╯
 
-where does it live?
-› coolify.example.com▍
+    url   where does it live?
+          coolify.example.com
+          ( •o•) found it.
+
+  token   paste an API token · coolify.example.com/security/api-tokens ↗
+          › ••••••••3f9a▍
 ```
 
-It glances around while it checks something, shows `(•_• ;)` when something needs fixing, and puts on sunglasses `(⌐■_■)` when it's done. Terminals without UTF-8 get ASCII faces. Colors use true color where `COLORTERM=truecolor` is set, else 256 colors; `NO_COLOR=1` turns them off.
+The mascot glances around while it checks something, shows `(•_• ;)` under a step that needs fixing, and puts on sunglasses `(⌐■_■)` when it's done. Terminals without UTF-8 get ASCII faces and box lines. Colors use true color where `COLORTERM=truecolor` is set, else 256 colors; `NO_COLOR=1` turns them off.
 
 When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, or you pass `--quiet`, the output is plain and stable: no mascot, no animation, tab-separated rows with a header line, and one line for a result such as `context prod added (Coolify 4.0.0, Root Team)`. `--format json` always prints JSON.
 

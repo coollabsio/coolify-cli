@@ -6,8 +6,9 @@ use super::theme::{self, Tone};
 use std::{env, time::Duration};
 use unicode_width::UnicodeWidthStr;
 
-/// Messages start at this column; faces are padded to it.
-pub const COLUMN: usize = 12;
+/// Messages start at this column; faces are padded to it. It matches the
+/// label column plus one space, so faces and step labels line up.
+pub const COLUMN: usize = 10;
 /// One frame of the checking glance.
 pub const CHECK_FRAME: Duration = Duration::from_millis(400);
 /// One frame of putting on sunglasses.
@@ -112,8 +113,9 @@ mod tests {
                 assert!(face.text(unicode).width() < COLUMN, "{face:?}");
                 assert_eq!(super::super::theme::width(&face.render(unicode)), COLUMN);
             }
+            // The sunglasses frames play inside the banner box, not the column.
             for frame in success_frames(unicode) {
-                assert!(frame.width() < COLUMN, "{frame}");
+                assert!(frame.width() <= 11, "{frame}");
             }
         }
     }

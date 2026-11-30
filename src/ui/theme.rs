@@ -16,7 +16,24 @@ pub enum Tone {
     Rose,
     /// #c4b5fd, underlined: links.
     Link,
+    /// #4ade80: the check mark of a finished task.
+    Green,
 }
+
+/// A step label in the label column, like `  token `.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Badge {
+    /// White on violet: the question being asked.
+    Active,
+    /// Purple text: an answered question.
+    Done,
+    /// White on rose: an answer that needs fixing.
+    Error,
+}
+
+/// The label column: badges are right-aligned in these cells, and step
+/// content starts one cell after it.
+pub const LABEL_WIDTH: usize = 9;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Colors {
@@ -69,7 +86,48 @@ fn rgb(tone: Tone) -> ((u8, u8, u8), u8) {
         Tone::Dim => ((95, 95, 107), 59),
         Tone::Rose => ((251, 113, 133), 204),
         Tone::Link => ((196, 181, 253), 183),
+        Tone::Green => ((74, 222, 128), 114),
     }
+}
+
+fn color(rgb: (u8, u8, u8), n: u8, layer: u8) -> Option<String> {
+    let (r, g, b) = rgb;
+    match settings().colors {
+        Colors::Off => None,
+        Colors::TrueColor => Some(format!("{layer}8;2;{r};{g};{b}")),
+        Colors::Ansi256 => Some(format!("{layer}8;5;{n}")),
+    }
+}
+
+/// Bold and colored, for names like the `coolify` next to the mascot.
+pub fn strong(text: &str, tone: Tone) -> String {
+    let (rgb, n) = rgb(tone);
+    match color(rgb, n, 3) {
+        Some(fg) => format!("\x1b[1;{fg}m{text}\x1b[0m"),
+        None => text.to_owned(),
+    }
+}
+
+/// A step label, right-aligned in the label column and followed by one
+/// space, so the step text starts right after it.
+pub fn badge(text: &str, kind: Badge) -> String {
+    let cell = format!(" {text} ");
+    let pad = " ".repeat(LABEL_WIDTH.saturating_sub(cell.width()));
+    let styled = match kind {
+        Badge::Done => paint(&cell, Tone::Purple),
+        Badge::Active | Badge::Error => {
+            let bg = if kind == Badge::Active {
+                color((124, 58, 237), 92, 4)
+            } else {
+                color((225, 29, 72), 161, 4)
+            };
+            match (bg, color((250, 250, 250), 255, 3)) {
+                (Some(bg), Some(fg)) => format!("\x1b[1;{fg};{bg}m{cell}\x1b[0m"),
+                _ => cell,
+            }
+        }
+    };
+    format!("{pad}{styled} ")
 }
 
 /// Colors `text`, or returns it unchanged when colors are off.
@@ -130,6 +188,16 @@ pub fn width(text: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::width;
+
+    #[test]
+    fn badges_fill_the_label_column() {
+        use super::{Badge, LABEL_WIDTH, badge};
+        for kind in [Badge::Active, Badge::Done, Badge::Error] {
+            assert_eq!(width(&badge("token", kind)), LABEL_WIDTH + 1);
+            assert_eq!(width(&badge("url", kind)), LABEL_WIDTH + 1);
+        }
+        assert_eq!(badge("url", Badge::Done), "     url  ");
+    }
 
     #[test]
     fn width_ignores_escape_codes() {

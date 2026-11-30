@@ -27,7 +27,8 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use theme::{Tone, paint};
+pub use theme::Badge;
+use theme::{Tone, badge, paint, strong};
 
 /// What a cancelled prompt says. Prompts come before any change.
 pub const NOTHING_SAVED: &str = "no worries, nothing was saved.";
@@ -154,19 +155,35 @@ impl Ui {
         }
     }
 
-    /// The sunglasses moment: plays the animation once, then holds the last
-    /// frame with the message, dim notes, and the next command. Rich only.
-    pub fn success(self, message: &str, notes: &[String], next: Option<&str>) {
+    /// The mascot in its box, typing `message`. Rich only.
+    pub fn banner(self, face: Face, message: &str) {
+        self.play(&[face.text(self.unicode)], face.tone(), message);
+    }
+
+    /// The sunglasses moment: the mascot puts them on in its box and says
+    /// `message`. Rich only.
+    pub fn celebrate(self, message: &str) {
+        self.play(&mascot::success_frames(self.unicode), Tone::Purple, message);
+    }
+
+    fn play(self, frames: &[&str], tone: Tone, message: &str) {
         if !self.rich() {
             return;
         }
         let mut region = Region::default();
         if let Ok(raw) = Raw::enter() {
-            let _ = play_success(&mut region, self, message, notes, next);
+            let _ = play_banner(&mut region, self, frames, tone, message);
             drop(raw);
         } else {
-            let last = mascot::success_frames(self.unicode)[2];
-            println!("{}", success_lines(last, message, notes, next).join("\n"));
+            let last = frames[frames.len() - 1];
+            println!("{}\n", banner_lines(self, last, tone, message).join("\n"));
+        }
+    }
+
+    /// Lines that stay on the screen, such as a checklist. Rich only.
+    pub fn lines(self, lines: &[String]) {
+        if self.rich() {
+            println!("{}", lines.join("\n"));
         }
     }
 
@@ -348,62 +365,137 @@ pub(crate) fn animate_checking<T: Send + 'static>(
     }
 }
 
-fn success_lines(face: &str, message: &str, notes: &[String], next: Option<&str>) -> Vec<String> {
+/// The mascot's box, like Astro's Houston, with `coolify` on top and the
+/// message beside it.
+///
+/// ```text
+/// ╭────────╮  coolify
+/// │ ( •_•) │  hey, let's connect a Coolify instance.
+/// ╰────────╯
+/// ```
+pub(crate) fn banner_lines(ui: Ui, face: &str, tone: Tone, message: &str) -> Vec<String> {
+    let (corner, side, h) = if ui.unicode {
+        (["╭", "╮", "╰", "╯"], "│", "─")
+    } else {
+        (["+", "+", "+", "+"], "|", "-")
+    };
+    let bar = h.repeat(theme::width(face) + 2);
+    vec![
+        format!(
+            "{}  {}",
+            paint(&format!("{}{bar}{}", corner[0], corner[1]), Tone::Dim),
+            strong("coolify", Tone::Purple)
+        ),
+        format!(
+            "{} {} {}  {}",
+            paint(side, Tone::Dim),
+            paint(face, tone),
+            paint(side, Tone::Dim),
+            paint(message, Tone::Bright)
+        ),
+        paint(&format!("{}{bar}{}", corner[2], corner[3]), Tone::Dim),
+    ]
+}
+
+/// Waits for `time`. Returns true if the user pressed Ctrl+C or Esc to skip.
+fn pause(time: Duration) -> io::Result<bool> {
+    let deadline = Instant::now() + time;
+    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+        if event::poll(left)? && is_cancel(&event::read()?) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Types `message` beside the first face, then plays the other faces, and
+/// leaves the last frame with a blank line under it. Ctrl+C or Esc skips to
+/// the end: an animation never stops work that is done.
+pub(crate) fn play_banner(
+    region: &mut Region,
+    ui: Ui,
+    frames: &[&str],
+    tone: Tone,
+    message: &str,
+) -> io::Result<()> {
+    let chars: Vec<char> = message.chars().collect();
+    // Typing takes at most about 450 ms, however long the message is.
+    let step = Duration::from_millis((450 / chars.len().max(1) as u64).clamp(4, 18));
+    let mut skip = false;
+    for typed in 1..=chars.len() {
+        let text: String = chars[..typed].iter().collect();
+        region.draw(&banner_lines(ui, frames[0], tone, &text))?;
+        if pause(step)? {
+            skip = true;
+            break;
+        }
+    }
+    if !skip {
+        for face in &frames[1..] {
+            if pause(SUCCESS_FRAME)? {
+                break;
+            }
+            region.draw(&banner_lines(ui, face, tone, message))?;
+        }
+    }
+    region.draw(&banner_lines(ui, frames[frames.len() - 1], tone, message))?;
+    region.finish()?;
+    let mut out = io::stdout().lock();
+    write!(out, "\r\n")?;
+    out.flush()
+}
+
+/// An Astro-style checklist of what happened:
+///
+/// ```text
+///        ✔  connected.
+///           ■ found Coolify 4.0.0 at coolify.example.com
+/// ```
+pub fn checklist(ui: Ui, title: &str, items: &[String]) -> Vec<String> {
+    let (check, square) = if ui.unicode {
+        ("✔", "■")
+    } else {
+        ("v", "-")
+    };
     let pad = " ".repeat(COLUMN);
     let mut lines = vec![format!(
-        "{}{}",
-        mascot::frame(face, Tone::Purple),
-        paint(message, Tone::Bright)
+        "{}{}  {}",
+        " ".repeat(COLUMN - 3),
+        paint(check, Tone::Green),
+        strong(title, Tone::Bright)
     )];
-    lines.extend(
-        notes
-            .iter()
-            .map(|n| format!("{pad}{}", paint(n, Tone::Dim))),
-    );
-    if let Some(next) = next {
-        lines.push(String::new());
-        lines.push(format!(
-            "{pad}{}  {}",
-            paint("next", Tone::Dim),
-            paint(next, Tone::Bright)
-        ));
-    }
+    lines.extend(items.iter().map(|item| {
+        format!(
+            "{pad}{} {}",
+            paint(square, Tone::Purple),
+            paint(item, Tone::Dim)
+        )
+    }));
+    lines.push(String::new());
     lines
 }
 
-/// Plays the sunglasses animation in `region` and leaves the last frame.
-/// Ctrl+C skips to the end: the work is already done.
-pub(crate) fn play_success(
-    region: &mut Region,
-    ui: Ui,
-    message: &str,
-    notes: &[String],
-    next: Option<&str>,
-) -> io::Result<()> {
-    let frames = mascot::success_frames(ui.unicode);
-    for (i, face) in frames.iter().enumerate() {
-        region.draw(&success_lines(face, message, notes, next))?;
-        if i + 1 < frames.len() {
-            let deadline = Instant::now() + SUCCESS_FRAME;
-            let mut skip = false;
-            while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-                if event::poll(left)? && is_cancel(&event::read()?) {
-                    skip = true;
-                    break;
-                }
-            }
-            if skip {
-                region.draw(&success_lines(
-                    frames[frames.len() - 1],
-                    message,
-                    notes,
-                    next,
-                ))?;
-                break;
-            }
-        }
-    }
-    region.finish()
+/// The `next` step: a label, then commands with a dim description.
+pub fn next(commands: &[(&str, &str)]) -> Vec<String> {
+    let width = commands.iter().map(|(c, _)| c.len()).max().unwrap_or(0);
+    let mut lines: Vec<String> = commands
+        .iter()
+        .enumerate()
+        .map(|(i, (command, about))| {
+            let label = if i == 0 {
+                badge("next", Badge::Done)
+            } else {
+                " ".repeat(COLUMN)
+            };
+            format!(
+                "{label}{}   {}",
+                paint(&format!("{command:<width$}"), Tone::Bright),
+                paint(about, Tone::Dim)
+            )
+        })
+        .collect();
+    lines.push(String::new());
+    lines
 }
 
 fn render_table(header: &[&str], rows: &[Vec<String>], rich: bool) -> String {
@@ -471,7 +563,7 @@ mod tests {
 
     #[test]
     fn rich_table_lines_up_with_the_message_column() {
-        let pad = " ".repeat(12);
+        let pad = " ".repeat(10);
         assert_eq!(
             render_table(&["NAME", "URL", "DEFAULT"], &rows(), true),
             format!(
