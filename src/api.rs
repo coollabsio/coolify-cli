@@ -16,18 +16,18 @@ const ERROR_BODY_LIMIT: u64 = 64 * 1024;
 pub fn check_transport(base: &str) -> Result<bool> {
     let uri: Uri = base
         .parse()
-        .map_err(|_| Error::config("that doesn't look like a URL."))?;
+        .map_err(|_| Error::config("That doesn't look like a URL."))?;
     let host = uri
         .host()
-        .ok_or_else(|| Error::config("that URL has no host."))?;
+        .ok_or_else(|| Error::config("That URL has no host."))?;
     let local = host.eq_ignore_ascii_case("localhost")
         || host
             .trim_matches(['[', ']'])
             .parse::<IpAddr>()
             .is_ok_and(|ip| ip.is_loopback());
     if uri.scheme_str() != Some("https") && !local {
-        return Err(Error::config("plain http only works for localhost.")
-            .hint("use an https:// address, so the token stays encrypted"));
+        return Err(Error::config("Plain HTTP only works for localhost.")
+            .hint("Use an https:// address, so the token stays encrypted."));
     }
     Ok(local)
 }
@@ -75,11 +75,11 @@ pub fn health(base: &str) -> Result<()> {
         503 if body.contains("migrations") => Err(Error::api(format!(
             "Coolify on {host} is updating right now."
         ))
-        .hint("try again in a minute")
+        .hint("Try again in a minute.")
         .cause(format!("GET /api/health returned 503: {}", body.trim()))),
         300..=399 => Err(status_error(status, &[], &host)),
-        _ => Err(Error::api("that's a website, but not Coolify.")
-            .hint("check the address of your Coolify dashboard")
+        _ => Err(Error::api("That's a website, but not Coolify.")
+            .hint("Check the address of your Coolify dashboard.")
             .cause(format!("GET /api/health returned {status}"))),
     }
 }
@@ -140,16 +140,16 @@ fn classify_io(error: &io::Error) -> Net {
 /// the cause, which only `--verbose` shows.
 pub fn network_error(host: &str, error: &ureq::Error) -> Error {
     let message = match classify(error) {
-        Net::Dns => format!("hmm, {host} doesn't seem to exist."),
-        Net::Down => format!("{host} is there but not answering. is Coolify running?"),
-        Net::Tls => format!("couldn't verify {host}'s certificate."),
-        Net::Other => format!("couldn't reach {host}."),
+        Net::Dns => format!("Hmm, {host} doesn't seem to exist."),
+        Net::Down => format!("{host} is there but not answering. Is Coolify running?"),
+        Net::Tls => format!("Couldn't verify {host}'s certificate."),
+        Net::Other => format!("Couldn't reach {host}."),
     };
     let hint = match classify(error) {
-        Net::Dns => "check the spelling of the address",
-        Net::Down => "check that Coolify is up and the port is right",
-        Net::Tls => "Coolify needs a valid certificate for https",
-        Net::Other => "check the address and your connection",
+        Net::Dns => "Check the spelling of the address.",
+        Net::Down => "Check that Coolify is up and the port is right.",
+        Net::Tls => "Coolify needs a valid certificate for HTTPS.",
+        Net::Other => "Check the address and your connection.",
     };
     Error::network(message).hint(hint).cause(error.to_string())
 }
@@ -162,8 +162,8 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
         .and_then(|v| v["message"].as_str().map(str::to_owned))
         .unwrap_or_default();
     let error = match status {
-        401 => Error::auth("that token didn't work.")
-            .hint("create a new one in Coolify under Keys & Tokens"),
+        401 => Error::auth("That token didn't work.")
+            .hint("Create a new one in Coolify under Keys & Tokens."),
         403 => {
             if let Some(list) = reason.strip_prefix("Missing required permissions: ") {
                 // Only permission names; never echo arbitrary server text.
@@ -175,26 +175,26 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
                     .take(80)
                     .collect();
                 Error::auth(format!(
-                    "that token is missing the {} permission.",
+                    "That token is missing the {} permission.",
                     list.trim()
                 ))
-                .hint("create a token with that permission in Coolify under Keys & Tokens")
+                .hint("Create a token with that permission in Coolify under Keys & Tokens.")
             } else if reason == "API is disabled." {
-                Error::api(format!("the API is turned off on {host}."))
-                    .hint("turn on API access in Coolify's settings")
+                Error::api(format!("The API is turned off on {host}."))
+                    .hint("Turn on API access in Coolify's settings.")
             } else if reason.starts_with("This API token is limited") {
-                Error::auth("that token only covers some projects, so it can't do this.")
-                    .hint("use a token for the whole team")
+                Error::auth("That token only covers some projects, so it can't do this.")
+                    .hint("Use a token for the whole team.")
             } else {
                 Error::auth(format!("{host} turned that token away."))
-                    .hint("check the token's permissions in Coolify under Keys & Tokens")
+                    .hint("Check the token's permissions in Coolify under Keys & Tokens.")
             }
         }
         404 => Error::not_found(format!("{host} doesn't have that (404).")),
         300..=399 => Error::api(format!("{host} redirected the request ({status})."))
-            .hint("use the address it redirects to, for example https:// instead of http://"),
+            .hint("Use the address it redirects to, for example https:// instead of http://."),
         500..=599 => {
-            Error::api(format!("{host} had a problem ({status}).")).hint("try again in a moment")
+            Error::api(format!("{host} had a problem ({status}).")).hint("Try again in a moment.")
         }
         _ => Error::api(format!("{host} answered with {status}.")),
     };
@@ -216,7 +216,7 @@ impl Client {
         let local = check_transport(base)?;
         let token = token
             .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_graphic()))
-            .ok_or_else(|| Error::config("this context has no usable API token."))?;
+            .ok_or_else(|| Error::config("This context has no usable API token."))?;
         Ok(Self {
             agent: agent(local),
             base: format!("{}/api/v1", base.trim_end_matches('/')),
@@ -250,7 +250,7 @@ impl Client {
             || version.len() > 64
             || !version.chars().all(|c| c.is_ascii_graphic())
         {
-            return Err(Error::api("that's a website, but not Coolify.")
+            return Err(Error::api("That's a website, but not Coolify.")
                 .cause("GET /api/v1/version did not return a version"));
         }
         Ok(version.to_owned())
@@ -298,7 +298,7 @@ impl Client {
             .limit(BODY_LIMIT)
             .read_to_vec()
             .map_err(|e| {
-                Error::api(format!("couldn't read the answer from {}.", self.host))
+                Error::api(format!("Couldn't read the answer from {}.", self.host))
                     .cause(e.to_string())
             })
     }
@@ -357,12 +357,12 @@ mod tests {
         let dns = network_error("coolify.example.com", &cases[0].0);
         assert_eq!(
             dns.message(),
-            "hmm, coolify.example.com doesn't seem to exist."
+            "Hmm, coolify.example.com doesn't seem to exist."
         );
         let down = network_error("coolify.example.com", &cases[3].0);
         assert_eq!(
             down.message(),
-            "coolify.example.com is there but not answering. is Coolify running?"
+            "coolify.example.com is there but not answering. Is Coolify running?"
         );
         assert_eq!(
             down.raw_cause(),
@@ -371,7 +371,7 @@ mod tests {
         let tls = network_error("coolify.example.com", &cases[6].0);
         assert_eq!(
             tls.message(),
-            "couldn't verify coolify.example.com's certificate."
+            "Couldn't verify coolify.example.com's certificate."
         );
     }
 
@@ -381,20 +381,20 @@ mod tests {
         let e = status_error(401, b"{\"message\":\"Unauthenticated.\"}", host);
         assert_eq!(
             (e.kind(), e.message()),
-            (Kind::Auth, "that token didn't work.")
+            (Kind::Auth, "That token didn't work.")
         );
         let e = status_error(
             403,
             b"{\"message\":\"Missing required permissions: read\"}",
             host,
         );
-        assert_eq!(e.message(), "that token is missing the read permission.");
+        assert_eq!(e.message(), "That token is missing the read permission.");
         let e = status_error(
             403,
             b"{\"success\":false,\"message\":\"API is disabled.\"}",
             host,
         );
-        assert_eq!(e.message(), "the API is turned off on coolify.example.com.");
+        assert_eq!(e.message(), "The API is turned off on coolify.example.com.");
         // Unknown server text is never echoed.
         let e = status_error(403, b"{\"message\":\"<script>secret</script>\"}", host);
         assert!(!e.message().contains("secret"));

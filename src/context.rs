@@ -15,9 +15,9 @@ use ureq::http::Uri;
 /// The longest token that `--token -` reads from stdin.
 const TOKEN_LIMIT: u64 = 4096;
 /// The commands to try after adding a context.
-const NEXT: &[(&str, &str)] = &[("coolify project list", "see your projects")];
+const NEXT: &[(&str, &str)] = &[("coolify project list", "See your projects")];
 /// What the mascot says when `context add` starts.
-const GREETING: &str = "hey, let's connect a Coolify instance.";
+const GREETING: &str = "Hey, let's connect a Coolify instance.";
 
 pub struct AddArgs {
     pub url: Option<String>,
@@ -32,12 +32,12 @@ pub fn list(ui: Ui, json: bool) -> Result<()> {
     if ui.rich() {
         match rows.len() {
             0 => {
-                ui.say(Face::Idle, "no contexts yet.");
+                ui.say(Face::Idle, "No contexts yet.");
                 ui.note("add one with coolify context add");
                 return Ok(());
             }
-            1 => ui.say(Face::Idle, "you have 1 context."),
-            n => ui.say(Face::Idle, &format!("you have {n} contexts.")),
+            1 => ui.say(Face::Idle, "You have 1 context."),
+            n => ui.say(Face::Idle, &format!("You have {n} contexts.")),
         }
     }
     config::print(ui, &rows, json);
@@ -50,7 +50,7 @@ pub fn get(ui: Ui, json: bool, name: &str) -> Result<()> {
     if ui.rich() {
         ui.say(Face::Idle, &row.name);
         ui.note(&row.fqdn);
-        ui.note(if row.default { "active" } else { "not active" });
+        ui.note(if row.default { "Active" } else { "Not active" });
         return Ok(());
     }
     config::print(ui, &[row.into()], json);
@@ -78,7 +78,7 @@ fn pick(ui: Ui, path: &Path) -> Result<String> {
     let cfg = Config::load(path)?;
     if cfg.instances().is_empty() {
         return Err(
-            Error::config("there are no contexts yet.").hint("add one with coolify context add")
+            Error::config("There are no contexts yet.").hint("Add one with coolify context add.")
         );
     }
     let items: Vec<(String, String)> = cfg
@@ -88,7 +88,7 @@ fn pick(ui: Ui, path: &Path) -> Result<String> {
         .collect();
     let current = cfg.instances().iter().position(|r| r.default).unwrap_or(0);
     let mut session = Session::start(ui)?;
-    let index = session.select("use", "which one should be active?", &items, current)?;
+    let index = session.select("use", "Which one should be active?", &items, current)?;
     Ok(items[index].0.clone())
 }
 
@@ -107,7 +107,7 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     }
     let (Some(url), Some(token), Some(name)) = (args.url, token, args.name) else {
         return Err(Error::config(
-            "context add needs --url, --token, and --name here.",
+            "`context add` needs --url, --token, and --name here.",
         ));
     };
     // Check what needs no network first, so a typo fails fast.
@@ -118,11 +118,11 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     let host = api::host_of(&url);
     ui.banner(Face::Idle, GREETING);
     let check_url = url.clone();
-    ui.check(&format!("looking for {host}…"), move || {
+    ui.check(&format!("Looking for {host}…"), move || {
         api::health(&check_url)
     })?;
     let (check_url, check_token) = (url.clone(), token.clone());
-    let (version, team) = ui.check("checking the token…", move || {
+    let (version, team) = ui.check("Checking the token…", move || {
         verify_token(&check_url, &check_token)
     })?;
     let cfg = Config::add(&path, Instance::new(name.clone(), url, token), true)?;
@@ -132,11 +132,11 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     } else if ui.rich() {
         ui.lines(&ui::checklist(
             ui,
-            "connected.",
+            "Connected.",
             &done_items(&host, version, team.as_deref(), &name),
         ));
         ui.lines(&ui::next(NEXT));
-        ui.celebrate(&format!("you're all set. {name} is live."));
+        ui.celebrate(&format!("You're all set. {name} is live."));
     } else {
         println!("{}", added_line(&name, version, team.as_deref()));
     }
@@ -156,21 +156,21 @@ fn add_guided(
 
     let url = session.ask(&Field {
         label: "url",
-        question: "where does it live?".to_owned(),
+        question: "Where does it live?".to_owned(),
         link: None,
         placeholder: None,
         initial: url,
         mask: false,
         checking: Some(Box::new(|input: &str| {
             let host = normalize_url(input).map_or_else(|_| input.to_owned(), |u| api::host_of(&u));
-            format!("looking for {host}…")
+            format!("Looking for {host}…")
         })),
         check: Arc::new(|input: String| {
             let url = normalize_url(&input)?;
             api::health(&url)?;
             Ok(url)
         }),
-        reaction: Some(Box::new(|_: &String| (Face::Found, "found it.".to_owned()))),
+        reaction: Some(Box::new(|_: &String| (Face::Found, "Found it.".to_owned()))),
     })?;
     let host = api::host_of(&url);
 
@@ -178,7 +178,7 @@ fn add_guided(
     let token_url = url.clone();
     let (token, version, team) = session.ask(&Field {
         label: "token",
-        question: "paste an API token".to_owned(),
+        question: "Paste an API token".to_owned(),
         link: Some((
             format!("{url}/security/api-tokens"),
             format!("{host}/security/api-tokens {arrow}"),
@@ -186,7 +186,7 @@ fn add_guided(
         placeholder: None,
         initial: token,
         mask: true,
-        checking: Some(Box::new(|_: &str| "checking the token…".to_owned())),
+        checking: Some(Box::new(|_: &str| "Checking the token…".to_owned())),
         check: Arc::new(move |input: String| {
             check_token_text(&input)?;
             let (version, team) = verify_token(&token_url, &input)?;
@@ -195,8 +195,8 @@ fn add_guided(
         reaction: Some(Box::new(
             |(_, _, team): &(String, String, Option<String>)| {
                 let message = team.as_ref().map_or_else(
-                    || "token works.".to_owned(),
-                    |team| format!("token works. you're in {team}."),
+                    || "Token works.".to_owned(),
+                    |team| format!("Token works. You're in {team}."),
                 );
                 (Face::Happy, message)
             },
@@ -206,7 +206,7 @@ fn add_guided(
     let names = existing.to_vec();
     let name = session.ask(&Field {
         label: "name",
-        question: "what should we call it?".to_owned(),
+        question: "What should we call it?".to_owned(),
         link: None,
         placeholder: Some(default_name(&host_name(&url), existing)),
         initial: name,
@@ -224,31 +224,31 @@ fn add_guided(
     let version = version.trim_start_matches('v');
     session.lines(&ui::checklist(
         ui,
-        "connected.",
+        "Connected.",
         &done_items(&host, version, team.as_deref(), &name),
     ));
     session.lines(&ui::next(NEXT));
-    session.celebrate(&format!("you're all set. {name} is live."));
+    session.celebrate(&format!("You're all set. {name} is live."));
     Ok(())
 }
 
 /// What `context add` did, for the checklist.
 fn done_items(host: &str, version: &str, team: Option<&str>, name: &str) -> Vec<String> {
     vec![
-        format!("found Coolify {version} at {host}"),
+        format!("Found Coolify {version} at {host}"),
         team.map_or_else(
-            || "token works".to_owned(),
-            |team| format!("token works · {team}"),
+            || "Token works".to_owned(),
+            |team| format!("Token works · {team}"),
         ),
-        format!("saved as {name} · now active"),
+        format!("Saved as {name} · now active"),
     ]
 }
 
-/// The plain-mode result: `context example added (Coolify 4.0.0, Root Team)`.
+/// The plain-mode result: `Context example added (Coolify 4.0.0, Root Team)`.
 fn added_line(name: &str, version: &str, team: Option<&str>) -> String {
     match team {
-        Some(team) => format!("context {name} added (Coolify {version}, {team})"),
-        None => format!("context {name} added (Coolify {version})"),
+        Some(team) => format!("Context {name} added (Coolify {version}, {team})"),
+        None => format!("Context {name} added (Coolify {version})"),
     }
 }
 
@@ -267,7 +267,7 @@ fn names(path: &Path) -> Result<Vec<String>> {
 pub fn normalize_url(input: &str) -> Result<String> {
     let input = input.trim();
     if input.is_empty() {
-        return Err(Error::config("type the address of your Coolify dashboard."));
+        return Err(Error::config("Type the address of your Coolify dashboard."));
     }
     let url = if input.contains("://") {
         input.to_owned()
@@ -313,11 +313,12 @@ pub fn default_name(host: &str, taken: &[String]) -> String {
 
 fn check_new_name(name: &str, taken: &[String]) -> Result<()> {
     if config::check_name(name).is_err() {
-        return Err(Error::config("give it a name."));
+        return Err(Error::config("Give it a name."));
     }
     if taken.iter().any(|n| n == name) {
         return Err(
-            Error::config(format!("you already have one called {name}.")).hint("pick another name"),
+            Error::config(format!("You already have one called {name}."))
+                .hint("Pick another name."),
         );
     }
     Ok(())
@@ -325,10 +326,10 @@ fn check_new_name(name: &str, taken: &[String]) -> Result<()> {
 
 fn check_token_text(token: &str) -> Result<()> {
     if token.is_empty() {
-        return Err(Error::config("paste a token first."));
+        return Err(Error::config("Paste a token first."));
     }
     if !token.bytes().all(|b| b.is_ascii_graphic()) {
-        return Err(Error::config("that doesn't look like an API token."));
+        return Err(Error::config("That doesn't look like an API token."));
     }
     Ok(())
 }
@@ -347,9 +348,9 @@ fn read_stdin_token() -> Result<String> {
     std::io::stdin()
         .take(TOKEN_LIMIT + 1)
         .read_to_string(&mut token)
-        .map_err(|e| Error::config("couldn't read the token from stdin.").cause(e.to_string()))?;
+        .map_err(|e| Error::config("Couldn't read the token from stdin.").cause(e.to_string()))?;
     if token.len() as u64 > TOKEN_LIMIT {
-        return Err(Error::config("the token on stdin is too long."));
+        return Err(Error::config("The token on stdin is too long."));
     }
     Ok(token.trim().to_owned())
 }
@@ -392,7 +393,7 @@ mod tests {
             normalize_url("http://coolify.example.com")
                 .unwrap_err()
                 .message(),
-            "plain http only works for localhost."
+            "Plain HTTP only works for localhost."
         );
         assert!(normalize_url("").is_err());
         assert!(normalize_url("https://user@x.example").is_err());
@@ -403,15 +404,15 @@ mod tests {
         assert_eq!(
             done_items("coolify.example.com", "4.0.0", Some("Root Team"), "example"),
             [
-                "found Coolify 4.0.0 at coolify.example.com",
-                "token works · Root Team",
-                "saved as example · now active",
+                "Found Coolify 4.0.0 at coolify.example.com",
+                "Token works · Root Team",
+                "Saved as example · now active",
             ]
         );
-        assert_eq!(done_items("h", "4.0.0", None, "x")[1], "token works");
+        assert_eq!(done_items("h", "4.0.0", None, "x")[1], "Token works");
         assert_eq!(
             added_line("example", "4.0.0", Some("Root Team")),
-            "context example added (Coolify 4.0.0, Root Team)"
+            "Context example added (Coolify 4.0.0, Root Team)"
         );
     }
 }

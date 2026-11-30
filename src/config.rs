@@ -29,7 +29,7 @@ pub fn path() -> Result<PathBuf> {
         .map(|p| p.join(".config"));
     base.filter(|p| p.is_absolute())
         .map(|p| p.join("coolify/config.json"))
-        .ok_or_else(|| Error::config("cannot locate the Coolify config directory"))
+        .ok_or_else(|| Error::config("Can't find the Coolify config folder."))
 }
 
 /// One saved Coolify instance. There is no `Debug`, so the token cannot be
@@ -92,17 +92,17 @@ impl Config {
     pub fn load(path: &Path) -> Result<Self> {
         let file = File::open(path).map_err(|e| {
             if e.kind() == io::ErrorKind::NotFound {
-                Error::config(format!("no contexts yet (nothing at {}).", path.display()))
-                    .hint("add one with coolify context add")
+                Error::config(format!("No contexts yet (nothing at {}).", path.display()))
+                    .hint("Add one with coolify context add.")
             } else {
-                Error::config(format!("cannot open Coolify config: {e}"))
+                Error::config(format!("Cannot open Coolify config: {e}"))
             }
         })?;
         // serde_json messages can quote values, such as a misplaced token.
         // Report only the position of the problem.
         let cfg: Self = serde_json::from_reader(io::BufReader::new(file)).map_err(|e| {
             Error::config(format!(
-                "invalid Coolify config ({:?} error at line {}, column {})",
+                "Invalid Coolify config ({:?} error at line {}, column {})",
                 e.classify(),
                 e.line(),
                 e.column()
@@ -113,7 +113,7 @@ impl Config {
             check_name(&row.name)?;
             if !names.insert(&row.name) {
                 return Err(Error::config(format!(
-                    "duplicate context name '{}'",
+                    "Duplicate context name '{}'",
                     row.name
                 )));
             }
@@ -133,17 +133,17 @@ impl Config {
                 .iter()
                 .find(|r| r.name == name)
                 .ok_or_else(|| {
-                    Error::config(format!("there's no context called {name}."))
-                        .hint("see them all with coolify context list")
+                    Error::config(format!("There's no context called {name}."))
+                        .hint("See them all with coolify context list.")
                 });
         }
         let mut defaults = self.instances.iter().filter(|r| r.default);
         let row = defaults.next().ok_or_else(|| {
-            Error::config("no context is active.").hint("pick one with coolify context use")
+            Error::config("No context is active.").hint("Pick one with coolify context use.")
         })?;
         if defaults.next().is_some() {
-            return Err(Error::config("more than one context is marked active.")
-                .hint("pick one with coolify context use"));
+            return Err(Error::config("More than one context is marked active.")
+                .hint("Pick one with coolify context use."));
         }
         Ok(row)
     }
@@ -181,8 +181,8 @@ impl Config {
         Self::update(path, |cfg| {
             if cfg.instances.iter().any(|r| r.name == row.name) {
                 return Err(
-                    Error::config(format!("you already have one called {}.", row.name))
-                        .hint("pick another name"),
+                    Error::config(format!("You already have one called {}.", row.name))
+                        .hint("Pick another name."),
                 );
             }
             row.default = make_default || !cfg.instances.iter().any(|r| r.default);
@@ -201,18 +201,18 @@ impl Config {
     fn update(path: &Path, change: impl FnOnce(&mut Self) -> Result<bool>) -> Result<Self> {
         let dir = path
             .parent()
-            .ok_or_else(|| Error::config("missing config directory"))?;
+            .ok_or_else(|| Error::config("The config folder is missing."))?;
         create_private_dir(dir)?;
         // Resolve a linked config once so atomic replacement preserves the link.
         let path = match path.try_exists() {
             Ok(true) => path
                 .canonicalize()
-                .map_err(|e| Error::config(format!("cannot open Coolify config: {e}")))?,
+                .map_err(|e| Error::config(format!("Cannot open Coolify config: {e}")))?,
             _ => path.to_owned(),
         };
         let dir = path
             .parent()
-            .ok_or_else(|| Error::config("missing config directory"))?;
+            .ok_or_else(|| Error::config("The config folder is missing."))?;
         // Lock a stable sibling: replacing the config changes its file
         // identity. The lock file stays, because deleting it would let two
         // writers lock different files.
@@ -222,20 +222,20 @@ impl Config {
             .read(true)
             .write(true)
             .open(path.with_extension("json.lock"))
-            .map_err(|e| Error::config(format!("cannot open config lock: {e}")))?;
+            .map_err(|e| Error::config(format!("Cannot open config lock: {e}")))?;
         lock.lock()
-            .map_err(|e| Error::config(format!("cannot lock config: {e}")))?;
+            .map_err(|e| Error::config(format!("Cannot lock config: {e}")))?;
         let mut cfg = Self::load_or_empty(&path)?;
         if change(&mut cfg)? {
             let mut tmp = NamedTempFile::new_in(dir)
-                .map_err(|e| Error::config(format!("cannot create private config file: {e}")))?;
+                .map_err(|e| Error::config(format!("Cannot create private config file: {e}")))?;
             serde_json::to_writer_pretty(&mut tmp, &cfg)
-                .map_err(|_| Error::config("cannot write config JSON"))?;
+                .map_err(|_| Error::config("Cannot write config JSON"))?;
             tmp.write_all(b"\n")
                 .and_then(|()| tmp.as_file().sync_all())
-                .map_err(|e| Error::config(format!("cannot flush config: {e}")))?;
+                .map_err(|e| Error::config(format!("Cannot flush config: {e}")))?;
             tmp.persist(&path)
-                .map_err(|e| Error::config(format!("cannot replace config: {}", e.error)))?;
+                .map_err(|e| Error::config(format!("Cannot replace config: {}", e.error)))?;
         }
         Ok(cfg)
     }
@@ -249,13 +249,13 @@ fn create_private_dir(dir: &Path) -> Result<()> {
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder
         .create(dir)
-        .map_err(|e| Error::config(format!("cannot create {}: {e}", dir.display())))
+        .map_err(|e| Error::config(format!("Cannot create {}: {e}", dir.display())))
 }
 
 /// A context name must be visible text without control characters.
 pub fn check_name(name: &str) -> Result<()> {
     if name.trim().is_empty() || name.chars().any(char::is_control) {
-        return Err(Error::config("a context name needs some visible text."));
+        return Err(Error::config("A context name needs some visible text."));
     }
     Ok(())
 }
@@ -265,14 +265,14 @@ pub fn check_name(name: &str) -> Result<()> {
 pub fn check_url(url: &str) -> Result<()> {
     let uri: ureq::http::Uri = url
         .parse()
-        .map_err(|_| Error::config("that doesn't look like a URL."))?;
+        .map_err(|_| Error::config("That doesn't look like a URL."))?;
     if !matches!(uri.scheme_str(), Some("https" | "http"))
         || uri.host().is_none()
         || url.contains(['@', '?', '#', '\\'])
         || url.chars().any(char::is_control)
     {
-        return Err(Error::config("that doesn't look like a Coolify address.")
-            .hint("use just the address, like https://coolify.example.com"));
+        return Err(Error::config("That doesn't look like a Coolify address.")
+            .hint("Use just the address, like https://coolify.example.com."));
     }
     Ok(())
 }

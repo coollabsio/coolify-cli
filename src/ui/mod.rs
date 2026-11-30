@@ -31,7 +31,7 @@ pub use theme::Badge;
 use theme::{Tone, badge, paint, strong};
 
 /// What a cancelled prompt says. Prompts come before any change.
-pub const NOTHING_SAVED: &str = "no worries, nothing was saved.";
+pub const NOTHING_SAVED: &str = "No worries, nothing was saved.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -150,8 +150,8 @@ impl Ui {
         drop(raw);
         match result {
             Ok(Some(result)) => result,
-            Ok(None) => Err(Error::cancelled("stopped. nothing was changed.")),
-            Err(e) => Err(Error::config("the terminal stopped working.").cause(e.to_string())),
+            Ok(None) => Err(Error::cancelled("Stopped. Nothing was changed.")),
+            Err(e) => Err(Error::config("The terminal stopped working.").cause(e.to_string())),
         }
     }
 
@@ -355,7 +355,7 @@ pub(crate) fn animate_checking<T: Send + 'static>(
         match receiver.try_recv() {
             Ok(value) => return Ok(Some(value)),
             Err(mpsc::TryRecvError::Disconnected) => {
-                return Err(io::Error::other("the check stopped unexpectedly"));
+                return Err(io::Error::other("The check stopped unexpectedly."));
             }
             Err(mpsc::TryRecvError::Empty) => {}
         }
@@ -384,7 +384,7 @@ pub(crate) fn banner_lines(ui: Ui, face: &str, tone: Tone, message: &str) -> Vec
         format!(
             "{}  {}",
             paint(&format!("{}{bar}{}", corner[0], corner[1]), Tone::Dim),
-            strong("coolify", Tone::Purple)
+            strong("Coolify", Tone::Purple)
         ),
         format!(
             "{} {} {}  {}",

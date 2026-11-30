@@ -151,7 +151,7 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
             (None, None) => {}
             _ => {
                 return Err(error::Error::config(
-                    "set both COOLIFY_URL and COOLIFY_TOKEN, or neither.",
+                    "Set both COOLIFY_URL and COOLIFY_TOKEN, or neither.",
                 ));
             }
         }

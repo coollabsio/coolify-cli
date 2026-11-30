@@ -158,7 +158,7 @@ enum Step<'a> {
 impl Session {
     pub fn start(ui: Ui) -> Result<Self> {
         let raw = Raw::enter()
-            .map_err(|e| Error::config("the terminal can't take input.").cause(e.to_string()))?;
+            .map_err(|e| Error::config("The terminal can't take input.").cause(e.to_string()))?;
         Ok(Self {
             ui,
             region: Region::default(),
@@ -230,7 +230,7 @@ impl Session {
             )
         };
         let hint = if problem {
-            format!("    {}", paint("fix it and hit enter", Tone::Dim))
+            format!("    {}", paint("Fix it and press Enter", Tone::Dim))
         } else {
             String::new()
         };
@@ -469,7 +469,7 @@ impl Drop for Session {
 }
 
 fn terminal_error(error: impl std::fmt::Display) -> Error {
-    Error::config("the terminal stopped working.").cause(error.to_string())
+    Error::config("The terminal stopped working.").cause(error.to_string())
 }
 
 #[cfg(test)]

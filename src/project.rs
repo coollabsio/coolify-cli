@@ -24,7 +24,7 @@ pub struct Project {
 /// Lists the projects of the instance that `label` names.
 pub fn list(client: Client, label: &str, ui: Ui, json: bool) -> Result<()> {
     let projects: Vec<Project> = ui
-        .check(&format!("looking up projects on {label}…"), move || {
+        .check(&format!("Looking up projects on {label}…"), move || {
             client.get("/projects")
         })?;
     if json {
@@ -37,7 +37,7 @@ pub fn list(client: Client, label: &str, ui: Ui, json: bool) -> Result<()> {
     if ui.rich() {
         match projects.len() {
             0 => {
-                ui.say(Face::Idle, &format!("no projects on {label} yet."));
+                ui.say(Face::Idle, &format!("No projects on {label} yet."));
                 return Ok(());
             }
             1 => ui.say(Face::Happy, &format!("1 project on {label}.")),

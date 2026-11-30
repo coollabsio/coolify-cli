@@ -81,7 +81,7 @@ fn oversized_response_is_rejected() {
         error["error"]["message"]
             .as_str()
             .unwrap()
-            .starts_with("couldn't read")
+            .starts_with("Couldn't read")
     );
     assert!(
         error["error"]["cause"]
@@ -104,7 +104,7 @@ fn unreachable_instance_is_a_network_error() {
     let (kind, message) = json_error(&out);
     assert_eq!(kind, "network");
     assert!(
-        message.ends_with("is there but not answering. is Coolify running?"),
+        message.ends_with("is there but not answering. Is Coolify running?"),
         "{message}"
     );
     // The raw cause appears only with --verbose.
@@ -121,7 +121,7 @@ fn remote_http_is_rejected_before_sending_credentials() {
     assert!(
         String::from_utf8(out.stderr)
             .unwrap()
-            .contains("plain http only works for localhost")
+            .contains("Plain HTTP only works for localhost")
     );
 }
 
@@ -213,8 +213,8 @@ fn errors_carry_a_next_step() {
     let out = f.run(&["project", "list", "--context", "second"]);
     let text = String::from_utf8(out.stderr).unwrap();
     assert!(
-        text.starts_with("plain http only works for localhost."),
+        text.starts_with("Plain HTTP only works for localhost."),
         "{text}"
     );
-    assert!(text.contains("\nhint: use an https:// address"), "{text}");
+    assert!(text.contains("\nhint: Use an https:// address"), "{text}");
 }

@@ -68,7 +68,7 @@ fn plain_output_is_one_line() {
     assert_eq!(text(&out.stderr), "");
     assert_eq!(
         text(&out.stdout),
-        "context prod added (Coolify 4.0.0-beta.460, Root Team)\n"
+        "Context prod added (Coolify 4.0.0-beta.460, Root Team)\n"
     );
 }
 
@@ -106,7 +106,7 @@ fn a_scoped_token_has_no_team() {
     server.join().unwrap();
     assert_eq!(
         text(&out.stdout),
-        "context scoped added (Coolify 4.0.0-beta.460)\n"
+        "Context scoped added (Coolify 4.0.0-beta.460)\n"
     );
 }
 
@@ -118,7 +118,7 @@ fn failures_are_explained_and_nothing_is_saved() {
             vec![("/api/health", response("404 Not Found", b"<html>"))],
             1,
             1,
-            "that's a website, but not Coolify.\nhint: check the address of your Coolify dashboard\n",
+            "That's a website, but not Coolify.\nhint: Check the address of your Coolify dashboard.\n",
         ),
         (
             vec![
@@ -127,7 +127,7 @@ fn failures_are_explained_and_nothing_is_saved() {
             ],
             2,
             4,
-            "that token didn't work.\nhint: create a new one in Coolify under Keys & Tokens\n",
+            "That token didn't work.\nhint: Create a new one in Coolify under Keys & Tokens.\n",
         ),
         (
             vec![
@@ -142,7 +142,7 @@ fn failures_are_explained_and_nothing_is_saved() {
             ],
             2,
             4,
-            "that token is missing the read permission.\nhint: create a token with that permission in Coolify under Keys & Tokens\n",
+            "That token is missing the read permission.\nhint: Create a token with that permission in Coolify under Keys & Tokens.\n",
         ),
         (
             vec![(
@@ -198,19 +198,19 @@ fn invalid_input_fails_before_the_network() {
         (
             "https://x.invalid",
             "first",
-            "you already have one called first.",
+            "You already have one called first.",
         ),
         (
             "http://x.invalid",
             "new",
-            "plain http only works for localhost.",
+            "Plain HTTP only works for localhost.",
         ),
         (
             "https://u@x.invalid",
             "new",
-            "that doesn't look like a Coolify address.",
+            "That doesn't look like a Coolify address.",
         ),
-        ("https://x.invalid", " ", "give it a name."),
+        ("https://x.invalid", " ", "Give it a name."),
     ] {
         let mut args = add(url, name);
         args.extend(["--token", "secret", "--format", "json"]);
@@ -243,5 +243,5 @@ fn missing_config_points_to_context_add() {
     let out = f.run(&["context", "list", "--format", "json"]);
     assert_eq!(out.status.code(), Some(3));
     let error: Value = serde_json::from_slice(&out.stderr).unwrap();
-    assert_eq!(error["error"]["hint"], "add one with coolify context add");
+    assert_eq!(error["error"]["hint"], "Add one with coolify context add.");
 }

@@ -47,7 +47,7 @@ fn errors_go_to_stderr_without_a_prefix() {
     assert_eq!(text(&out.stdout), "");
     assert_eq!(
         text(&out.stderr),
-        "there's no context called nope.\nhint: see them all with coolify context list\n"
+        "There's no context called nope.\nhint: See them all with coolify context list.\n"
     );
 }
 

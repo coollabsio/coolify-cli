@@ -70,13 +70,13 @@ fn ambiguous_or_missing_default_is_a_config_error() {
     f.write(&doc);
     let out = f.run(&["project", "list", "--format", "json"]);
     assert_eq!(out.status.code(), Some(3));
-    assert!(common::json_error(&out).1.contains("more than one context"));
+    assert!(common::json_error(&out).1.contains("More than one context"));
     doc["instances"][0]["default"] = false.into();
     doc["instances"][1]["default"] = false.into();
     f.write(&doc);
     let out = f.run(&["project", "list", "--format", "json"]);
     assert_eq!(out.status.code(), Some(3));
-    assert!(common::json_error(&out).1.contains("no context is active"));
+    assert!(common::json_error(&out).1.contains("No context is active"));
 }
 
 #[test]

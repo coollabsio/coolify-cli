@@ -75,21 +75,21 @@ The project list follows `GET /api/v1/projects` in the pinned API schema. See [A
 At a terminal, the CLI works like Astro's installer. A small mascot in a box greets you, each question is a step with a label, answered steps stay on the screen, and the end shows a checklist and the next command:
 
 ```text
-╭────────╮  coolify
-│ ( •_•) │  hey, let's connect a Coolify instance.
+╭────────╮  Coolify
+│ ( •_•) │  Hey, let's connect a Coolify instance.
 ╰────────╯
 
-    url   where does it live?
+    url   Where does it live?
           coolify.example.com
-          ( •o•) found it.
+          ( •o•) Found it.
 
-  token   paste an API token · coolify.example.com/security/api-tokens ↗
+  token   Paste an API token · coolify.example.com/security/api-tokens ↗
           › ••••••••3f9a▍
 ```
 
 The mascot glances around while it checks something, shows `(•_• ;)` under a step that needs fixing, and puts on sunglasses `(⌐■_■)` when it's done. Terminals without UTF-8 get ASCII faces and box lines. Colors use true color where `COLORTERM=truecolor` is set, else 256 colors; `NO_COLOR=1` turns them off.
 
-When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, or you pass `--quiet`, the output is plain and stable: no mascot, no animation, tab-separated rows with a header line, and one line for a result such as `context prod added (Coolify 4.0.0, Root Team)`. `--format json` always prints JSON.
+When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, or you pass `--quiet`, the output is plain and stable: no mascot, no animation, tab-separated rows with a header line, and one line for a result such as `Context prod added (Coolify 4.0.0, Root Team)`. `--format json` always prints JSON.
 
 ## Docker
 
@@ -108,7 +108,7 @@ To use saved contexts, mount the config folder at `/home/coolify/.config/coolify
 
 ## Exit codes and errors
 
-A failed command says what went wrong in plain words on stderr, for example `that token didn't work.`, followed by a `hint:` line when there is a clear next step. `--verbose` adds the raw cause (`cause: …`), such as the TLS or DNS error. With `--format json`, it prints one JSON line instead: `{"error":{"kind":"auth","message":"...","hint":"..."}}`. The `hint` field is present only when there is a hint, and `cause` only with `--verbose`. Argument errors are always plain text.
+A failed command says what went wrong in plain words on stderr, for example `That token didn't work.`, followed by a `hint:` line when there is a clear next step. `--verbose` adds the raw cause (`cause: …`), such as the TLS or DNS error. With `--format json`, it prints one JSON line instead: `{"error":{"kind":"auth","message":"...","hint":"..."}}`. The `hint` field is present only when there is a hint, and `cause` only with `--verbose`. Argument errors are always plain text.
 
 | Code | Kind | Meaning |
 |---|---|---|
