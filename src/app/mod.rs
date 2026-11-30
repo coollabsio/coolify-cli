@@ -1,5 +1,6 @@
 //! `coolify app`: applications.
 
+mod create;
 mod flags;
 
 use crate::{
@@ -73,6 +74,9 @@ pub enum Command {
     },
     /// Show an application.
     Get(Target),
+    /// Create an application from Git, a Dockerfile, or a Docker image.
+    #[command(subcommand)]
+    Create(create::Create),
     /// Change an application. Only the given values change.
     #[command(after_help = "\
 Examples:
@@ -207,6 +211,8 @@ pub struct Update {
     #[command(flatten)]
     fields: flags::Fields,
     #[command(flatten)]
+    compose: flags::ComposeDomains,
+    #[command(flatten)]
     settings: flags::Settings,
     #[command(flatten)]
     extra: flags::Extra,
@@ -316,11 +322,13 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             let Update {
                 target,
                 fields,
+                compose,
                 settings,
                 extra,
             } = *update;
             let mut map = Map::new();
             extra.put(&mut map)?;
+            compose.put(&mut map)?;
             fields.put(&mut map);
             settings.put(&mut map);
             if map.is_empty() {
@@ -355,6 +363,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             target.send(ui, json, (Method::DELETE, &suffix, None), &message)?;
             Ok(())
         }
+        Command::Create(command) => create::run(command, ui, json),
         Command::Lifecycle(command) => lifecycle(command, ui, json),
         Command::Relocate(command) => relocate(command, ui, json),
         Command::Rollback(command) => rollback(command, ui, json),

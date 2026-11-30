@@ -247,7 +247,7 @@ enum HttpMethod {
     Delete,
 }
 
-#[derive(Args)]
+#[derive(Args, Clone)]
 struct ApiArgs {
     /// Use this saved context instead of `COOLIFY_URL` and `COOLIFY_TOKEN` or
     /// the default context.

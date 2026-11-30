@@ -1,9 +1,11 @@
-//! The body flags of `app update` (and later `app create`). Each flag maps
-//! to one API field; a flag that isn't given leaves the field as it is.
-//! Set a flag to false with `=`: `--is-gzip-enabled=false`.
+//! The body flags of `app update` and `app create`. Each flag maps to one
+//! API field; a flag that isn't given leaves the field out. Set a flag to
+//! false with `=`: `--is-gzip-enabled=false`.
 //!
 //! The flag lists follow the Go CLI. `--set key=value` and `--json` reach
-//! every other field of the API.
+//! every other field of the API. This file is written from one table of
+//! flags, API keys, and help texts; the tests check every key against the
+//! pinned API schema.
 
 use crate::{
     error::{Error, Result},
@@ -12,7 +14,7 @@ use crate::{
 use clap::Args;
 use serde_json::{Map, Value, json};
 
-/// The common application fields.
+/// The fields of `app update`.
 #[derive(Args)]
 #[command(next_help_heading = "Application")]
 pub struct Fields {
@@ -128,6 +130,128 @@ impl Fields {
         "ports_mappings",
         "health_check_enabled",
         "health_check_path",
+    ];
+}
+
+/// The fields of every `app create`.
+#[derive(Args)]
+#[command(next_help_heading = "Application")]
+pub struct CreateFields {
+    /// The name.
+    #[arg(long)]
+    pub name: Option<String>,
+    /// The description.
+    #[arg(long)]
+    pub description: Option<String>,
+    /// Domains, comma-separated, with the scheme: `https://a.example.com,https://b.example.com`.
+    #[arg(long)]
+    pub domains: Option<String>,
+    /// The ports that the app listens on, comma-separated: 3000 or 3000,8080.
+    #[arg(long)]
+    pub ports_exposes: Option<String>,
+    /// Host port mappings, comma-separated: 8080:80.
+    #[arg(long)]
+    pub ports_mappings: Option<String>,
+    /// The CPU limit, for example 1.5.
+    #[arg(long)]
+    pub limits_cpus: Option<String>,
+    /// The memory limit, for example 512m.
+    #[arg(long)]
+    pub limits_memory: Option<String>,
+    /// The health check.
+    #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
+    pub health_check_enabled: Option<bool>,
+    /// The health check path.
+    #[arg(long)]
+    pub health_check_path: Option<String>,
+}
+
+impl CreateFields {
+    /// Adds the given values to a request body.
+    pub fn put(&self, body: &mut Map<String, Value>) {
+        put(body, "name", self.name.as_ref());
+        put(body, "description", self.description.as_ref());
+        put(body, "domains", self.domains.as_ref());
+        put(body, "ports_exposes", self.ports_exposes.as_ref());
+        put(body, "ports_mappings", self.ports_mappings.as_ref());
+        put(body, "limits_cpus", self.limits_cpus.as_ref());
+        put(body, "limits_memory", self.limits_memory.as_ref());
+        put(
+            body,
+            "health_check_enabled",
+            self.health_check_enabled.as_ref(),
+        );
+        put(body, "health_check_path", self.health_check_path.as_ref());
+    }
+
+    /// The API keys that these flags set.
+    #[cfg(test)]
+    pub const KEYS: &[&str] = &[
+        "name",
+        "description",
+        "domains",
+        "ports_exposes",
+        "ports_mappings",
+        "limits_cpus",
+        "limits_memory",
+        "health_check_enabled",
+        "health_check_path",
+    ];
+}
+
+/// The build fields of the `app create` commands that build from Git.
+#[derive(Args)]
+#[command(next_help_heading = "Build")]
+pub struct BuildFields {
+    /// The Dockerfile build stage to use.
+    #[arg(long)]
+    pub dockerfile_target_build: Option<String>,
+    /// Deploy this commit instead of the latest one.
+    #[arg(long)]
+    pub git_commit_sha: Option<String>,
+    /// The build command.
+    #[arg(long)]
+    pub build_command: Option<String>,
+    /// The start command.
+    #[arg(long)]
+    pub start_command: Option<String>,
+    /// The install command.
+    #[arg(long)]
+    pub install_command: Option<String>,
+    /// The base directory in the repository.
+    #[arg(long)]
+    pub base_directory: Option<String>,
+    /// The publish directory of a static build.
+    #[arg(long)]
+    pub publish_directory: Option<String>,
+}
+
+impl BuildFields {
+    /// Adds the given values to a request body.
+    pub fn put(&self, body: &mut Map<String, Value>) {
+        put(
+            body,
+            "dockerfile_target_build",
+            self.dockerfile_target_build.as_ref(),
+        );
+        put(body, "git_commit_sha", self.git_commit_sha.as_ref());
+        put(body, "build_command", self.build_command.as_ref());
+        put(body, "start_command", self.start_command.as_ref());
+        put(body, "install_command", self.install_command.as_ref());
+        put(body, "base_directory", self.base_directory.as_ref());
+        put(body, "publish_directory", self.publish_directory.as_ref());
+    }
+
+    /// The API keys that these flags set.
+    #[cfg(test)]
+    pub const KEYS: &[&str] = &[
+        "dockerfile_target_build",
+        "git_commit_sha",
+        "build_command",
+        "start_command",
+        "install_command",
+        "base_directory",
+        "publish_directory",
     ];
 }
 
@@ -333,14 +457,44 @@ impl Settings {
     ];
 }
 
-/// Docker Compose domains, and the fields that have no flag of their own.
+/// The domains of Docker Compose services.
 #[derive(Args)]
-#[command(next_help_heading = "More fields")]
-pub struct Extra {
+#[command(next_help_heading = "Application")]
+pub struct ComposeDomains {
     /// The domains of one Docker Compose service: `SERVICE=URL[,URL]`.
     /// Repeat it for more services.
     #[arg(long, value_name = "SERVICE=URLS", conflicts_with = "domains")]
     pub compose_domain: Vec<String>,
+}
+
+impl ComposeDomains {
+    /// Adds `docker_compose_domains` to a request body when it is given.
+    pub fn put(&self, body: &mut Map<String, Value>) -> Result<()> {
+        if self.compose_domain.is_empty() {
+            return Ok(());
+        }
+        let domains = self
+            .compose_domain
+            .iter()
+            .map(|value| {
+                let (name, domain) = value
+                    .split_once('=')
+                    .filter(|(name, _)| !name.trim().is_empty())
+                    .ok_or_else(|| {
+                        Error::config(format!("--compose-domain {value} needs SERVICE=URL."))
+                    })?;
+                Ok(json!({ "name": name.trim(), "domain": domain.trim() }))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        body.insert("docker_compose_domains".to_owned(), Value::Array(domains));
+        Ok(())
+    }
+}
+
+/// The fields that have no flag of their own.
+#[derive(Args)]
+#[command(next_help_heading = "More fields")]
+pub struct Extra {
     /// Any other API field, `key=value`. true, false, null, and numbers
     /// keep their JSON type. Repeat it for more fields.
     #[arg(long, value_name = "KEY=VALUE", value_parser = crate::call::typed_field)]
@@ -357,22 +511,6 @@ impl Extra {
         if let Some(json) = &self.json {
             body.extend(resource::json_object(json)?);
         }
-        if !self.compose_domain.is_empty() {
-            let domains = self
-                .compose_domain
-                .iter()
-                .map(|value| {
-                    let (name, domain) = value
-                        .split_once('=')
-                        .filter(|(name, _)| !name.trim().is_empty())
-                        .ok_or_else(|| {
-                            Error::config(format!("--compose-domain {value} needs SERVICE=URL."))
-                        })?;
-                    Ok(json!({ "name": name.trim(), "domain": domain.trim() }))
-                })
-                .collect::<Result<Vec<_>>>()?;
-            body.insert("docker_compose_domains".to_owned(), Value::Array(domains));
-        }
         body.extend(self.set.iter().cloned());
         Ok(())
     }
@@ -380,25 +518,61 @@ impl Extra {
 
 #[cfg(test)]
 mod tests {
-    use super::{Fields, Settings};
+    use super::{BuildFields, CreateFields, Fields, Settings};
     use serde_json::Value;
 
-    /// Every flag sets a field that the update endpoint accepts.
-    #[test]
-    fn keys_match_openapi() {
+    fn body(path: &str, method: &str) -> Value {
         let spec: Value = serde_json::from_str(
             &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
                 .unwrap(),
         )
         .unwrap();
-        let fields = &spec["paths"]["/applications/{uuid}"]["patch"]["requestBody"]["content"]["application/json"]
-            ["schema"]["properties"];
-        for key in Fields::KEYS
-            .iter()
-            .chain(Settings::KEYS)
-            .chain(&["docker_compose_domains"])
-        {
-            assert!(!fields[key].is_null(), "update has no {key}");
+        spec["paths"][path][method]["requestBody"]["content"]["application/json"]["schema"]
+            ["properties"]
+            .clone()
+    }
+
+    fn check(path: &str, method: &str, keys: &[&[&str]]) {
+        let fields = body(path, method);
+        assert!(fields.is_object(), "{path} has no body");
+        for key in keys.iter().copied().flatten() {
+            assert!(!fields[key].is_null(), "{method} {path} has no {key}");
+        }
+    }
+
+    /// Every flag sets a field that its endpoint accepts.
+    #[test]
+    fn keys_match_openapi() {
+        const COMPOSE: &[&str] = &["docker_compose_domains"];
+        check(
+            "/applications/{uuid}",
+            "patch",
+            &[Fields::KEYS, Settings::KEYS, COMPOSE],
+        );
+        for kind in [
+            "public",
+            "private-github-app",
+            "private-gitea-app",
+            "private-deploy-key",
+        ] {
+            let path = format!("/applications/{kind}");
+            check(
+                &path,
+                "post",
+                &[
+                    CreateFields::KEYS,
+                    BuildFields::KEYS,
+                    Settings::KEYS,
+                    COMPOSE,
+                ],
+            );
+        }
+        for kind in ["dockerfile", "dockerimage"] {
+            check(
+                &format!("/applications/{kind}"),
+                "post",
+                &[CreateFields::KEYS, Settings::KEYS],
+            );
         }
     }
 }

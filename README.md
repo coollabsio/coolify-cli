@@ -89,6 +89,13 @@ coolify app rollback images UUID
 coolify app delete UUID               # asks first; --yes skips the question
 ```
 
+`app create` makes an application from a public repository (`public`), a private one (`github`, `gitea`, `deploy-key`), a Dockerfile, or a Docker image:
+
+```sh
+coolify app create public --server-uuid SERVER --project-uuid PROJECT --environment-name production \
+  --git-repository https://github.com/coollabsio/coolify-examples --git-branch main --build-pack nixpacks
+```
+
 `app update` has flags for the common fields and settings. `--set key=value` and `--json` change any other field that the API accepts.
 
 ## Servers

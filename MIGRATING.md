@@ -98,6 +98,9 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app logs` keeps `-n`, `-f`, `--show-timestamps`, and `--service`; `-n all` returns all lines. With `--follow`, v2 prints only the new lines; v1 printed the whole window again when it moved. At a terminal, control characters in log lines are dropped.
 - `app destinations remove` asks first. **Breaking:** without a terminal it needs `--yes`.
 - New: `app migrate` (move to another destination or server), and `app stop --no-docker-cleanup`.
+- `app create public`, `github`, `deploy-key`, `dockerfile`, and `dockerimage` keep their flags (`--server-uuid`, `--project-uuid`, `--environment-name` or `--environment-uuid`, `--git-repository`, `--git-branch`, `--build-pack`, `--tag`, `--tags`, and the build and settings flags). They print `Created the application.` and then the new UUID on its own line.
+- `app create`: `--ports-exposes` is optional (Docker Compose apps don't need it), `--build-pack` adds `railpack`, `--dockerfile -` reads the Dockerfile from stdin, and `--set` and `--json` reach every other field. New: `app create gitea`.
+- `app create dockerfile` and `dockerimage` drop `--dockerfile-target-build` and the build-command flags: the API doesn't take them for these kinds.
 
 ## Cloud providers
 
@@ -127,6 +130,6 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `app create`, `app env`, `app storage`, `app previews`, `app tag`, `app task`, `app deployments`, `app secret-manager`, and `app run-storage-backup`
+- `app env`, `app storage`, `app previews`, `app tag`, `app task`, `app deployments`, `app secret-manager`, and `app run-storage-backup`
 - `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`
