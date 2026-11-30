@@ -112,3 +112,38 @@ fn list_is_plain_without_a_terminal() {
          tree\tA file tree of branches and answers\tfalse\n"
     );
 }
+
+/// A field of a newer version with another shape, a link, and a broken
+/// file all survive a save.
+#[test]
+fn saving_keeps_links_shapes_and_broken_files() {
+    let f = Fixture::new("http://127.0.0.1:1");
+    let prefs = f.path.with_file_name("cli.json");
+
+    fs::write(&prefs, r#"{"style":{"name":"retro"},"future":{"x":1}}"#).unwrap();
+    assert!(f.run(&["style", "minimal"]).status.success());
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(&prefs).unwrap()).unwrap();
+    assert_eq!(saved["style"], "minimal");
+    assert_eq!(saved["future"]["x"], 1);
+
+    fs::write(&prefs, "not json").unwrap();
+    let out = f.run(&["style", "retro"]);
+    assert_eq!(out.status.code(), Some(3));
+    assert_eq!(fs::read_to_string(&prefs).unwrap(), "not json");
+
+    #[cfg(unix)]
+    {
+        let target = f.home.path().join("dotfiles-cli.json");
+        fs::write(&target, r#"{"style":"retro"}"#).unwrap();
+        fs::remove_file(&prefs).unwrap();
+        std::os::unix::fs::symlink(&target, &prefs).unwrap();
+        assert!(f.run(&["style", "minimal"]).status.success());
+        assert!(
+            fs::symlink_metadata(&prefs)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert!(fs::read_to_string(&target).unwrap().contains("minimal"));
+    }
+}

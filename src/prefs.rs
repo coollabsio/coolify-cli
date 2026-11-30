@@ -2,18 +2,19 @@
 //! shared `config.json`, because the Go CLI drops fields that it does not
 //! know when it saves `config.json`.
 
-use crate::{config, error::Result, ui::Style};
-use serde::{Deserialize, Serialize};
+use crate::{
+    config,
+    error::{Error, Result},
+    ui::Style,
+};
+use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::{fs, path::PathBuf};
 
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Deserialize)]
 struct Prefs {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     style: Option<String>,
-    /// Fields of newer versions, kept as they are.
-    #[serde(flatten)]
-    extra: Map<String, Value>,
 }
 
 pub fn path() -> Result<PathBuf> {
@@ -30,8 +31,28 @@ pub fn saved_style() -> Option<Style> {
     Style::parse(load()?.style.as_deref()?)
 }
 
+/// Saves the style and keeps every other field, also ones of a newer
+/// version. A file that isn't a JSON object stays as it is.
 pub fn save_style(style: Style) -> Result<()> {
-    let mut prefs = load().unwrap_or_default();
-    prefs.style = Some(style.name().to_owned());
-    config::write_private(&path()?, &prefs)
+    let (path, _lock) = config::lock(&path()?)?;
+    let mut doc = match fs::read(&path) {
+        Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
+            Ok(Value::Object(doc)) => doc,
+            _ => {
+                return Err(Error::config(format!(
+                    "{} isn't a JSON object, so the style wasn't saved.",
+                    path.display()
+                ))
+                .hint("Fix or delete the file, then try again."));
+            }
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Map::new(),
+        Err(e) => {
+            return Err(
+                Error::config(format!("Couldn't read {}.", path.display())).cause(e.to_string())
+            );
+        }
+    };
+    doc.insert("style".to_owned(), Value::String(style.name().to_owned()));
+    config::write_private(&path, &doc)
 }

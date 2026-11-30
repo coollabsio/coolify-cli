@@ -259,35 +259,42 @@ impl Config {
     /// Changes the config under a lock, and saves it atomically when
     /// `change` returns true.
     fn update(path: &Path, change: impl FnOnce(&mut Self) -> Result<bool>) -> Result<Self> {
-        let dir = path
-            .parent()
-            .ok_or_else(|| Error::config("The config folder is missing."))?;
-        create_private_dir(dir)?;
-        // Resolve a linked config once so atomic replacement preserves the link.
-        let path = match path.try_exists() {
-            Ok(true) => path
-                .canonicalize()
-                .map_err(|e| Error::config(format!("Cannot open Coolify config: {e}")))?,
-            _ => path.to_owned(),
-        };
-        // Lock a stable sibling: replacing the config changes its file
-        // identity. The lock file stays, because deleting it would let two
-        // writers lock different files.
-        let lock = File::options()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(path.with_extension("json.lock"))
-            .map_err(|e| Error::config(format!("Cannot open config lock: {e}")))?;
-        lock.lock()
-            .map_err(|e| Error::config(format!("Cannot lock config: {e}")))?;
+        let (path, _lock) = lock(path)?;
         let mut cfg = Self::load_or_empty(&path)?;
         if change(&mut cfg)? {
             write_private(&path, &cfg)?;
         }
         Ok(cfg)
     }
+}
+
+/// Prepares a change of the JSON file at `path`: creates its folder,
+/// resolves a link once (so the atomic replacement keeps the link), and
+/// locks a sibling file until the returned lock is dropped.
+pub fn lock(path: &Path) -> Result<(PathBuf, File)> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| Error::config("The config folder is missing."))?;
+    create_private_dir(dir)?;
+    let path = match path.try_exists() {
+        Ok(true) => path
+            .canonicalize()
+            .map_err(|e| Error::config(format!("Cannot open {}: {e}", path.display())))?,
+        _ => path.to_owned(),
+    };
+    // Lock a stable sibling: replacing the file changes its identity. The
+    // lock file stays, because deleting it would let two writers lock
+    // different files.
+    let lock = File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(path.with_extension("json.lock"))
+        .map_err(|e| Error::config(format!("Cannot open config lock: {e}")))?;
+    lock.lock()
+        .map_err(|e| Error::config(format!("Cannot lock config: {e}")))?;
+    Ok((path, lock))
 }
 
 /// Writes `value` as JSON to `path` atomically: a temporary file in the
