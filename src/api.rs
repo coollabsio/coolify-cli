@@ -21,23 +21,22 @@ impl Client {
     pub fn new(base: &str, token: Option<&str>) -> Result<Self> {
         let uri: Uri = base
             .parse()
-            .map_err(|_| Error::Config("invalid context URL".into()))?;
+            .map_err(|_| Error::config("invalid context URL"))?;
         let host = uri
             .host()
-            .ok_or_else(|| Error::Config("missing context host".into()))?;
+            .ok_or_else(|| Error::config("missing context host"))?;
         let local = host.eq_ignore_ascii_case("localhost")
             || host
                 .trim_matches(['[', ']'])
                 .parse::<IpAddr>()
                 .is_ok_and(|ip| ip.is_loopback());
         if uri.scheme_str() != Some("https") && !local {
-            return Err(Error::Config(
-                "use HTTPS for a remote Coolify instance".into(),
-            ));
+            return Err(Error::config("use HTTPS for a remote Coolify instance")
+                .hint("Use an https:// URL. Plain HTTP is allowed only for localhost."));
         }
         let token = token
             .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_graphic()))
-            .ok_or_else(|| Error::Config("context has a missing or invalid API token".into()))?;
+            .ok_or_else(|| Error::config("context has a missing or invalid API token"))?;
         // Redirects stay off: following one could send the token to another host.
         let mut builder = Agent::config_builder()
             .max_redirects(0)
@@ -62,33 +61,40 @@ impl Client {
             .header("Authorization", &self.authorization)
             .header("Accept", "application/json")
             .call()
-            .map_err(|e| Error::Network(format!("could not reach Coolify: {e}")))?;
+            .map_err(|e| {
+                Error::network(format!("could not reach Coolify: {e}"))
+                    .hint("Check the URL and your network connection.")
+            })?;
         let status = response.status().as_u16();
         match status {
             200..=299 => {}
             300..=399 => {
-                return Err(Error::Api(format!(
-                    "Coolify redirected the request (HTTP {status}); set the context URL to the final address, for example with https://"
-                )));
+                return Err(
+                    Error::api(format!("Coolify redirected the request (HTTP {status})")).hint(
+                        "Set the URL to the final address, for example with https:// instead of http://.",
+                    ),
+                );
             }
             401 | 403 => {
-                return Err(Error::Auth(format!(
-                    "Coolify rejected the API token (HTTP {status})"
-                )));
+                return Err(
+                    Error::auth(format!("Coolify rejected the API token (HTTP {status})")).hint(
+                        "Check the token, or create a new one in Coolify under Keys & Tokens.",
+                    ),
+                );
             }
-            404 => return Err(Error::NotFound(format!("Coolify returned HTTP {status}"))),
-            _ => return Err(Error::Api(format!("Coolify returned HTTP {status}"))),
+            404 => return Err(Error::not_found(format!("Coolify returned HTTP {status}"))),
+            _ => return Err(Error::api(format!("Coolify returned HTTP {status}"))),
         }
         let body = response
             .body_mut()
             .with_config()
             .limit(BODY_LIMIT)
             .read_to_vec()
-            .map_err(|e| Error::Api(format!("cannot read the API response: {e}")))?;
+            .map_err(|e| Error::api(format!("cannot read the API response: {e}")))?;
         // serde_json messages can quote response values, which may be secrets.
         // Report only where the response stops matching the expected shape.
         serde_json::from_slice(&body).map_err(|e| {
-            Error::Api(format!(
+            Error::api(format!(
                 "unexpected API response ({:?} error at line {}, column {})",
                 e.classify(),
                 e.line(),

@@ -167,3 +167,18 @@ fn partial_or_unsafe_environment_is_rejected() {
         assert!(!json_error(&out).1.contains("secret"));
     }
 }
+
+#[test]
+fn errors_carry_a_next_step() {
+    let (url, server) = serve(response("401 Unauthorized", b""));
+    let f = Fixture::new(&url);
+    let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
+    server.join().unwrap();
+    let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert!(error["error"]["hint"].as_str().unwrap().contains("token"));
+    let f = Fixture::new("http://example.invalid");
+    let out = f.run(&["project", "list", "--context", "second"]);
+    let text = String::from_utf8(out.stderr).unwrap();
+    assert!(text.starts_with("error: use HTTPS"), "{text}");
+    assert!(text.contains("\nhint: Use an https:// URL"), "{text}");
+}

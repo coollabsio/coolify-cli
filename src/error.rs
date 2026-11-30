@@ -1,65 +1,108 @@
-use serde_json::json;
+use serde_json::{Map, Value};
 use std::fmt;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// A command failure. Each kind has a stable exit code and name, so scripts
-/// and agents can react without parsing the message. Exit code 2 (usage) is
-/// reserved for argument errors, which clap reports.
-#[derive(Debug)]
-pub enum Error {
+/// The kind of a failure. Each kind has a stable exit code and name, so
+/// scripts and agents can react without parsing the message. Exit code 2
+/// (usage) is reserved for argument errors, which clap reports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
     /// The API answered with an unexpected status or response body.
-    Api(String),
+    Api,
     /// The local config is missing, invalid, or has no usable context.
-    Config(String),
+    Config,
     /// The API rejected the token (HTTP 401 or 403).
-    Auth(String),
+    Auth,
     /// The API has no such resource (HTTP 404).
-    NotFound(String),
+    NotFound,
     /// The request did not get an HTTP response.
-    Network(String),
+    Network,
+}
+
+/// A command failure: a kind, a message, and an optional next step.
+#[derive(Debug)]
+pub struct Error {
+    kind: Kind,
+    message: String,
+    hint: Option<String>,
 }
 
 impl Error {
+    pub fn new(kind: Kind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+            hint: None,
+        }
+    }
+
+    pub fn api(message: impl Into<String>) -> Self {
+        Self::new(Kind::Api, message)
+    }
+
+    pub fn config(message: impl Into<String>) -> Self {
+        Self::new(Kind::Config, message)
+    }
+
+    pub fn auth(message: impl Into<String>) -> Self {
+        Self::new(Kind::Auth, message)
+    }
+
+    pub fn not_found(message: impl Into<String>) -> Self {
+        Self::new(Kind::NotFound, message)
+    }
+
+    pub fn network(message: impl Into<String>) -> Self {
+        Self::new(Kind::Network, message)
+    }
+
+    /// Adds the next step that the user can take.
+    #[must_use]
+    pub fn hint(mut self, hint: impl Into<String>) -> Self {
+        self.hint = Some(hint.into());
+        self
+    }
+
+    pub fn next_step(&self) -> Option<&str> {
+        self.hint.as_deref()
+    }
+
     pub fn exit_code(&self) -> u8 {
-        match self {
-            Self::Api(_) => 1,
-            Self::Config(_) => 3,
-            Self::Auth(_) => 4,
-            Self::NotFound(_) => 5,
-            Self::Network(_) => 6,
+        match self.kind {
+            Kind::Api => 1,
+            Kind::Config => 3,
+            Kind::Auth => 4,
+            Kind::NotFound => 5,
+            Kind::Network => 6,
         }
     }
 
-    pub fn kind(&self) -> &'static str {
-        match self {
-            Self::Api(_) => "api",
-            Self::Config(_) => "config",
-            Self::Auth(_) => "auth",
-            Self::NotFound(_) => "not_found",
-            Self::Network(_) => "network",
-        }
-    }
-
-    fn message(&self) -> &str {
-        match self {
-            Self::Api(m)
-            | Self::Config(m)
-            | Self::Auth(m)
-            | Self::NotFound(m)
-            | Self::Network(m) => m,
+    pub fn kind_name(&self) -> &'static str {
+        match self.kind {
+            Kind::Api => "api",
+            Kind::Config => "config",
+            Kind::Auth => "auth",
+            Kind::NotFound => "not_found",
+            Kind::Network => "network",
         }
     }
 
     /// The error as one line of JSON for `--format json`.
     pub fn to_json(&self) -> String {
-        json!({"error": {"kind": self.kind(), "message": self.message()}}).to_string()
+        let mut error = Map::new();
+        error.insert("kind".into(), self.kind_name().into());
+        error.insert("message".into(), self.message.clone().into());
+        if let Some(hint) = &self.hint {
+            error.insert("hint".into(), hint.clone().into());
+        }
+        Value::Object(Map::from_iter([("error".into(), Value::Object(error))])).to_string()
     }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.message())
+        f.write_str(&self.message)
     }
 }
 

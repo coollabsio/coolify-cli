@@ -26,7 +26,7 @@ pub fn path() -> Result<PathBuf> {
         .map(|p| p.join(".config"));
     base.filter(|p| p.is_absolute())
         .map(|p| p.join("coolify/config.json"))
-        .ok_or_else(|| Error::Config("cannot locate the Coolify config directory".into()))
+        .ok_or_else(|| Error::config("cannot locate the Coolify config directory"))
 }
 
 /// One saved Coolify instance. There is no `Debug`, so the token cannot be
@@ -76,7 +76,7 @@ impl<'a> From<&'a Instance> for Summary<'a> {
 impl Config {
     pub fn load(path: &Path) -> Result<Self> {
         let file = File::open(path).map_err(|e| {
-            Error::Config(if e.kind() == io::ErrorKind::NotFound {
+            Error::config(if e.kind() == io::ErrorKind::NotFound {
                 format!(
                     "no Coolify config at {}; this CLI cannot add contexts yet, so add one with the legacy Go CLI (coolify context add)",
                     path.display()
@@ -88,7 +88,7 @@ impl Config {
         // serde_json messages can quote values, such as a misplaced token.
         // Report only the position of the problem.
         let cfg: Self = serde_json::from_reader(io::BufReader::new(file)).map_err(|e| {
-            Error::Config(format!(
+            Error::config(format!(
                 "invalid Coolify config ({:?} error at line {}, column {})",
                 e.classify(),
                 e.line(),
@@ -99,9 +99,7 @@ impl Config {
         for row in &cfg.instances {
             let name = &row.name;
             if name.trim().is_empty() || name.chars().any(char::is_control) || !names.insert(name) {
-                return Err(Error::Config(
-                    "empty, invalid, or duplicate context name".into(),
-                ));
+                return Err(Error::config("empty, invalid, or duplicate context name"));
             }
             check_url(&row.fqdn)?;
         }
@@ -118,16 +116,19 @@ impl Config {
                 .instances
                 .iter()
                 .find(|r| r.name == name)
-                .ok_or_else(|| Error::Config(format!("context '{name}' not found")));
+                .ok_or_else(|| {
+                    Error::config(format!("context '{name}' not found"))
+                        .hint("List the saved contexts with: coolify context list")
+                });
         }
         let mut defaults = self.instances.iter().filter(|r| r.default);
-        let row = defaults
-            .next()
-            .ok_or_else(|| Error::Config("no default context configured".into()))?;
+        let row = defaults.next().ok_or_else(|| {
+            Error::config("no default context configured")
+                .hint("Choose one with: coolify context use <name>")
+        })?;
         if defaults.next().is_some() {
-            return Err(Error::Config(
-                "multiple default contexts; select one with context use".into(),
-            ));
+            return Err(Error::config("multiple default contexts")
+                .hint("Choose one with: coolify context use <name>"));
         }
         Ok(row)
     }
@@ -137,10 +138,10 @@ impl Config {
         // Resolve a linked config once so atomic replacement preserves the link.
         let path = path
             .canonicalize()
-            .map_err(|e| Error::Config(format!("cannot open Coolify config: {e}")))?;
+            .map_err(|e| Error::config(format!("cannot open Coolify config: {e}")))?;
         let dir = path
             .parent()
-            .ok_or_else(|| Error::Config("missing config directory".into()))?;
+            .ok_or_else(|| Error::config("missing config directory"))?;
         // Lock a stable sibling: replacing the config changes its file
         // identity. The lock file stays, because deleting it would let two
         // writers lock different files.
@@ -150,9 +151,9 @@ impl Config {
             .read(true)
             .write(true)
             .open(path.with_extension("json.lock"))
-            .map_err(|e| Error::Config(format!("cannot open config lock: {e}")))?;
+            .map_err(|e| Error::config(format!("cannot open config lock: {e}")))?;
         lock.lock()
-            .map_err(|e| Error::Config(format!("cannot lock config: {e}")))?;
+            .map_err(|e| Error::config(format!("cannot lock config: {e}")))?;
         let mut cfg = Self::load(&path)?;
         cfg.select(Some(name))?;
         let mut changed = false;
@@ -163,14 +164,14 @@ impl Config {
         }
         if changed {
             let mut tmp = NamedTempFile::new_in(dir)
-                .map_err(|e| Error::Config(format!("cannot create private config file: {e}")))?;
+                .map_err(|e| Error::config(format!("cannot create private config file: {e}")))?;
             serde_json::to_writer_pretty(&mut tmp, &cfg)
-                .map_err(|_| Error::Config("cannot write config JSON".into()))?;
+                .map_err(|_| Error::config("cannot write config JSON"))?;
             tmp.write_all(b"\n")
                 .and_then(|()| tmp.as_file().sync_all())
-                .map_err(|e| Error::Config(format!("cannot flush config: {e}")))?;
+                .map_err(|e| Error::config(format!("cannot flush config: {e}")))?;
             tmp.persist(&path)
-                .map_err(|e| Error::Config(format!("cannot replace config: {}", e.error)))?;
+                .map_err(|e| Error::config(format!("cannot replace config: {}", e.error)))?;
         }
         Ok(cfg)
     }
@@ -181,14 +182,14 @@ impl Config {
 pub fn check_url(url: &str) -> Result<()> {
     let uri: ureq::http::Uri = url
         .parse()
-        .map_err(|_| Error::Config("invalid context URL".into()))?;
+        .map_err(|_| Error::config("invalid context URL"))?;
     if !matches!(uri.scheme_str(), Some("https" | "http"))
         || uri.host().is_none()
         || url.contains(['@', '?', '#', '\\'])
         || url.chars().any(char::is_control)
     {
-        return Err(Error::Config(
-            "expected an HTTP(S) context URL without credentials, query, or fragment".into(),
+        return Err(Error::config(
+            "expected an HTTP(S) context URL without credentials, query, or fragment",
         ));
     }
     Ok(())

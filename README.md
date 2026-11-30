@@ -77,7 +77,7 @@ To use saved contexts, mount the config folder at `/home/coolify/.config/coolify
 
 ## Exit codes and errors
 
-With `--format json`, a failed command prints one JSON line on stderr: `{"error":{"kind":"auth","message":"..."}}`. Argument errors are always plain text.
+A failed command prints `error:` and, when there is a clear next step, `hint:` on stderr. With `--format json`, it prints one JSON line instead: `{"error":{"kind":"auth","message":"...","hint":"..."}}`. The `hint` field is present only when there is a hint. Argument errors are always plain text.
 
 | Code | Kind | Meaning |
 |---|---|---|

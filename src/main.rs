@@ -103,6 +103,9 @@ fn main() -> ExitCode {
             eprintln!("{}", error.to_json());
         } else {
             eprintln!("error: {error}");
+            if let Some(hint) = error.next_step() {
+                eprintln!("hint: {hint}");
+            }
         }
         return ExitCode::from(error.exit_code());
     }
@@ -121,8 +124,8 @@ fn client(args: &ApiArgs) -> error::Result<api::Client> {
             }
             (None, None) => {}
             _ => {
-                return Err(error::Error::Config(
-                    "set both COOLIFY_URL and COOLIFY_TOKEN, or neither".into(),
+                return Err(error::Error::config(
+                    "set both COOLIFY_URL and COOLIFY_TOKEN, or neither",
                 ));
             }
         }
