@@ -2,10 +2,10 @@ name: Security
 on:
   pull_request:
     branches: [main]
-    paths: [Cargo.toml, Cargo.lock, .github/workflows/security.yml]
+    paths: [Cargo.toml, Cargo.lock, deny.toml, .github/workflows/security.yml]
   push:
     branches: [main]
-    paths: [Cargo.toml, Cargo.lock, .github/workflows/security.yml]
+    paths: [Cargo.toml, Cargo.lock, deny.toml, .github/workflows/security.yml]
   schedule:
     - cron: '13 5 * * 1'
   workflow_call:
@@ -13,12 +13,30 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  audit:
+  deny:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Update the version and the SHA-256 of its x86_64 musl archive together.
+      CARGO_DENY_VERSION: 0.21.0
+      CARGO_DENY_SHA256: a2170b854ff697e79e39c4c538981c9c1bdd803addbae6719a4cb66b4585a903
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo install --locked --version '=0.22.1' cargo-audit
-      - run: cargo audit
+      - name: Install cargo-deny
+        run: |
+          name="cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl"
+          curl -qfsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/$name.tar.gz"
+          echo "${CARGO_DENY_SHA256}  $RUNNER_TEMP/$name.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      # Advisories (including unmaintained and yanked crates), licenses,
+      # banned crates, and crate sources. See deny.toml.
+      - run: cargo deny --locked check
