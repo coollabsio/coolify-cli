@@ -113,16 +113,31 @@ fn unreachable_instance_is_a_network_error() {
 }
 
 #[test]
-fn remote_http_is_rejected_before_sending_credentials() {
-    let f = Fixture::new("http://example.invalid");
-    assert!(f.run(&["context", "use", "second"]).status.success());
-    let out = f.run(&["project", "list"]);
+fn remote_http_needs_an_explicit_choice() {
+    let f = Fixture::new("https://two.invalid");
+    let env = [
+        ("COOLIFY_URL", "http://example.invalid"),
+        ("COOLIFY_TOKEN", "secret"),
+    ];
+    // Without --insecure, the CLI stops before it sends the token.
+    let out = f.run_with_env(&["project", "list", "--format", "json"], &env);
     assert_eq!(out.status.code(), Some(3));
-    assert!(
-        String::from_utf8(out.stderr)
-            .unwrap()
-            .contains("Plain HTTP only works for localhost")
+    assert_eq!(
+        json_error(&out).1,
+        "Plain HTTP only works for localhost without --insecure."
     );
+    // With it, the request goes out (and fails: the host does not exist).
+    let out = f.run_with_env(&["project", "list", "--insecure", "--format", "json"], &env);
+    assert_eq!(out.status.code(), Some(6));
+}
+
+#[test]
+fn a_saved_http_address_is_used() {
+    // `context add` saves a remote http:// address only with --insecure, so
+    // the saved address is the choice.
+    let f = Fixture::new("http://example.invalid");
+    let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(6));
 }
 
 #[test]
@@ -209,11 +224,16 @@ fn errors_carry_a_next_step() {
             .unwrap()
             .contains("Keys & Tokens")
     );
-    let f = Fixture::new("http://example.invalid");
-    let out = f.run(&["project", "list", "--context", "second"]);
+    let out = f.run_with_env(
+        &["project", "list"],
+        &[
+            ("COOLIFY_URL", "http://example.invalid"),
+            ("COOLIFY_TOKEN", "secret"),
+        ],
+    );
     let text = String::from_utf8(out.stderr).unwrap();
     assert!(
-        text.starts_with("Plain HTTP only works for localhost."),
+        text.starts_with("Plain HTTP only works for localhost without --insecure."),
         "{text}"
     );
     assert!(text.contains("\nhint: Use an https:// address"), "{text}");

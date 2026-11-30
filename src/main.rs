@@ -127,6 +127,10 @@ Examples:
         /// Context name. The default comes from the address.
         #[arg(long)]
         name: Option<String>,
+        /// Allow a plain http:// address on a remote host. The token is then
+        /// sent unencrypted, so use it only on a network you trust.
+        #[arg(long)]
+        insecure: bool,
     },
 }
 
@@ -142,6 +146,10 @@ struct ApiArgs {
     /// the default context.
     #[arg(long)]
     context: Option<String>,
+    /// Allow a plain http:// `COOLIFY_URL` on a remote host. The token is
+    /// then sent unencrypted.
+    #[arg(long)]
+    insecure: bool,
 }
 
 fn main() -> ExitCode {
@@ -197,7 +205,7 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
         match (var("COOLIFY_URL"), var("COOLIFY_TOKEN")) {
             (Some(url), Some(token)) => {
                 config::check_url(&url)?;
-                let client = api::Client::new(&url, Some(&token))?;
+                let client = api::Client::new(&url, Some(&token), args.insecure)?;
                 return Ok((client, api::host_of(&url)));
             }
             (None, None) => {}
@@ -210,7 +218,9 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
     }
     let cfg = config::Config::load(&config::path()?)?;
     let row = cfg.select(args.context.as_deref())?;
-    let client = api::Client::new(&row.fqdn, row.token.as_deref())?;
+    // A saved http:// address was the user's choice: `context add` saves
+    // one for a remote host only with --insecure.
+    let client = api::Client::new(&row.fqdn, row.token.as_deref(), true)?;
     Ok((client, row.name.clone()))
 }
 
@@ -224,7 +234,12 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
             }
             context::switch(ui, json, name)
         }
-        ContextCommand::Add { url, token, name } => {
+        ContextCommand::Add {
+            url,
+            token,
+            name,
+            insecure,
+        } => {
             if !ui.can_prompt() {
                 for (value, flag) in [(&url, "--url"), (&token, "--token"), (&name, "--name")] {
                     if value.is_none() {
@@ -232,7 +247,16 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
                     }
                 }
             }
-            context::add(ui, json, context::AddArgs { url, token, name })
+            context::add(
+                ui,
+                json,
+                context::AddArgs {
+                    url,
+                    token,
+                    name,
+                    insecure,
+                },
+            )
         }
     }
 }

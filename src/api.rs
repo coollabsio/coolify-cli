@@ -11,25 +11,40 @@ const BODY_LIMIT: u64 = 16 * 1024 * 1024;
 /// Error bodies are read only to find Coolify's `message` field.
 const ERROR_BODY_LIMIT: u64 = 64 * 1024;
 
-/// Refuses plain HTTP to a remote host, so a token never crosses the network
-/// unencrypted. Returns true for a loopback host, which may use HTTP.
-pub fn check_transport(base: &str) -> Result<bool> {
+/// Refuses plain HTTP to a remote host unless `insecure` allows it, so a
+/// token never crosses the network unencrypted by accident. Returns true
+/// for a loopback host, which may use HTTP.
+pub fn check_transport(base: &str, insecure: bool) -> Result<bool> {
     let uri: Uri = base
         .parse()
         .map_err(|_| Error::config("That doesn't look like a URL."))?;
-    let host = uri
-        .host()
-        .ok_or_else(|| Error::config("That URL has no host."))?;
-    let local = host.eq_ignore_ascii_case("localhost")
-        || host
-            .trim_matches(['[', ']'])
-            .parse::<IpAddr>()
-            .is_ok_and(|ip| ip.is_loopback());
-    if uri.scheme_str() != Some("https") && !local {
-        return Err(Error::config("Plain HTTP only works for localhost.")
-            .hint("Use an https:// address, so the token stays encrypted."));
+    if uri.host().is_none() {
+        return Err(Error::config("That URL has no host."));
+    }
+    let local = is_local(&uri);
+    if uri.scheme_str() != Some("https") && !local && !insecure {
+        return Err(
+            Error::config("Plain HTTP only works for localhost without --insecure.")
+                .hint("Use an https:// address. Or pass --insecure to send the token unencrypted."),
+        );
     }
     Ok(local)
+}
+
+/// True when requests to `base` cross the network over plain HTTP.
+pub fn unencrypted(base: &str) -> bool {
+    base.parse::<Uri>()
+        .is_ok_and(|uri| uri.scheme_str() != Some("https") && !is_local(&uri))
+}
+
+fn is_local(uri: &Uri) -> bool {
+    uri.host().is_some_and(|host| {
+        host.eq_ignore_ascii_case("localhost")
+            || host
+                .trim_matches(['[', ']'])
+                .parse::<IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+    })
 }
 
 /// The host and port of a base URL, as people write it: `coolify.example.com`.
@@ -55,8 +70,8 @@ fn agent(local: bool) -> Agent {
 
 /// Checks that `base` runs Coolify with `GET /api/health`, which needs no
 /// token. Coolify answers `OK`, or 503 while its migrations run.
-pub fn health(base: &str) -> Result<()> {
-    let local = check_transport(base)?;
+pub fn health(base: &str, insecure: bool) -> Result<()> {
+    let local = check_transport(base, insecure)?;
     let host = host_of(base);
     let mut response = agent(local)
         .get(format!("{}/api/health", base.trim_end_matches('/')))
@@ -218,8 +233,8 @@ pub struct Client {
 impl Client {
     /// Checks the URL and token before any request, so a token is never sent
     /// over plain HTTP to a remote host.
-    pub fn new(base: &str, token: Option<&str>) -> Result<Self> {
-        let local = check_transport(base)?;
+    pub fn new(base: &str, token: Option<&str>, insecure: bool) -> Result<Self> {
+        let local = check_transport(base, insecure)?;
         let token = token
             .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_graphic()))
             .ok_or_else(|| Error::config("This context has no usable API token."))?;
@@ -312,9 +327,26 @@ impl Client {
 
 #[cfg(test)]
 mod tests {
-    use super::{Net, classify, network_error, status_error};
+    use super::{Net, check_transport, classify, network_error, status_error, unencrypted};
     use crate::error::Kind;
     use std::io;
+
+    #[test]
+    fn plain_http_to_a_remote_host_needs_insecure() {
+        for local in [
+            "http://localhost:8000",
+            "http://127.0.0.1",
+            "http://[::1]:8000",
+        ] {
+            assert_eq!(check_transport(local, false).ok(), Some(true), "{local}");
+            assert!(!unencrypted(local), "{local}");
+        }
+        let remote = "http://203.0.113.7:8000";
+        assert!(check_transport(remote, false).is_err());
+        assert_eq!(check_transport(remote, true).ok(), Some(false));
+        assert!(unencrypted(remote));
+        assert!(!unencrypted("https://203.0.113.7"));
+    }
 
     #[test]
     fn network_failures_get_plain_copy() {

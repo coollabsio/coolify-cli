@@ -24,6 +24,8 @@ pub struct AddArgs {
     /// `-` reads the token from stdin.
     pub token: Option<String>,
     pub name: Option<String>,
+    /// Allows a plain http:// address on a remote host.
+    pub insecure: bool,
 }
 
 pub fn list(ui: Ui, json: bool) -> Result<()> {
@@ -106,7 +108,7 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
         other => other.map(str::to_owned),
     };
     if ui.can_prompt() {
-        return add_guided(ui, &path, &existing, args.url, token, args.name);
+        return add_guided(ui, &path, &existing, args, token);
     }
     let (Some(url), Some(token), Some(name)) = (args.url, token, args.name) else {
         return Err(Error::config(
@@ -114,7 +116,7 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
         ));
     };
     // Check what needs no network first, so a typo fails fast.
-    let url = normalize_url(&url)?;
+    let url = normalize_url(&url, args.insecure)?;
     check_token_text(&token)?;
     let name = name.trim().to_owned();
     check_new_name(&name, &existing)?;
@@ -122,12 +124,13 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     ui.banner(Face::Idle, GREETING);
     let check_url = url.clone();
     ui.check(&format!("Looking for {host}…"), move || {
-        api::health(&check_url)
+        api::health(&check_url, true)
     })?;
     let (check_url, check_token) = (url.clone(), token.clone());
     let (version, team) = ui.check("Checking the token…", move || {
         verify_token(&check_url, &check_token)
     })?;
+    let plain = api::unencrypted(&url);
     let cfg = Config::add(&path, Instance::new(name.clone(), url, token), true)?;
     let version = version.trim_start_matches('v');
     if json {
@@ -143,17 +146,33 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     } else {
         outln!("{}", added_line(&name, version, team.as_deref()));
     }
+    if plain {
+        warn_unencrypted(ui);
+    }
     Ok(())
+}
+
+/// A reminder after saving a plain-HTTP address for a remote host.
+fn warn_unencrypted(ui: Ui) {
+    ui.warn(
+        &Error::config("This context sends its token over plain HTTP, unencrypted.")
+            .hint("Put Coolify behind HTTPS when you can."),
+    );
 }
 
 fn add_guided(
     ui: Ui,
     path: &Path,
     existing: &[String],
-    url: Option<String>,
+    args: AddArgs,
     token: Option<String>,
-    name: Option<String>,
 ) -> Result<()> {
+    let AddArgs {
+        url,
+        name,
+        insecure,
+        ..
+    } = args;
     let mut session = Session::start(ui)?;
     session.banner(Face::Idle, GREETING);
 
@@ -164,13 +183,14 @@ fn add_guided(
         placeholder: None,
         initial: url,
         mask: false,
-        checking: Some(Box::new(|input: &str| {
-            let host = normalize_url(input).map_or_else(|_| input.to_owned(), |u| api::host_of(&u));
+        checking: Some(Box::new(move |input: &str| {
+            let host = normalize_url(input, insecure)
+                .map_or_else(|_| input.to_owned(), |u| api::host_of(&u));
             format!("Looking for {host}…")
         })),
-        check: Arc::new(|input: String| {
-            let url = normalize_url(&input)?;
-            api::health(&url)?;
+        check: Arc::new(move |input: String| {
+            let url = normalize_url(&input, insecure)?;
+            api::health(&url, insecure)?;
             Ok(url)
         }),
         reaction: Some(Box::new(|_: &String| (Face::Found, "Found it.".to_owned()))),
@@ -223,6 +243,7 @@ fn add_guided(
         reaction: None,
     })?;
 
+    let plain = api::unencrypted(&url);
     Config::add(path, Instance::new(name.clone(), url, token), true)?;
     let version = version.trim_start_matches('v');
     session.lines(&ui::checklist(
@@ -232,6 +253,9 @@ fn add_guided(
     ));
     session.lines(&ui::next(ui, NEXT));
     session.celebrate(&format!("You're all set. {name} is live."));
+    if plain {
+        warn_unencrypted(ui);
+    }
     Ok(())
 }
 
@@ -267,7 +291,7 @@ fn names(path: &Path) -> Result<Vec<String>> {
 }
 
 /// Accepts a bare host by adding `https://`, and drops a trailing slash.
-pub fn normalize_url(input: &str) -> Result<String> {
+pub fn normalize_url(input: &str, insecure: bool) -> Result<String> {
     let input = input.trim();
     if input.is_empty() {
         return Err(Error::config("Type the address of your Coolify dashboard."));
@@ -279,7 +303,7 @@ pub fn normalize_url(input: &str) -> Result<String> {
     };
     let url = url.trim_end_matches('/').to_owned();
     config::check_url(&url)?;
-    api::check_transport(&url)?;
+    api::check_transport(&url, insecure)?;
     Ok(url)
 }
 
@@ -348,9 +372,10 @@ fn check_token_text(token: &str) -> Result<()> {
 }
 
 /// Checks the token and reads the Coolify version and, if the token may
-/// read it, the team name.
+/// read it, the team name. `url` comes from [`normalize_url`], which
+/// already checked the transport.
 fn verify_token(url: &str, token: &str) -> Result<(String, Option<String>)> {
-    let client = api::Client::new(url, Some(token))?;
+    let client = api::Client::new(url, Some(token), true)?;
     let version = client.version()?;
     let team = client.team()?;
     Ok((version, team))
@@ -397,21 +422,25 @@ mod tests {
     #[test]
     fn bare_hosts_get_https() {
         assert_eq!(
-            normalize_url(" coolify.example.com/ ").unwrap(),
+            normalize_url(" coolify.example.com/ ", false).unwrap(),
             "https://coolify.example.com"
         );
         assert_eq!(
-            normalize_url("http://localhost:8000").unwrap(),
+            normalize_url("http://localhost:8000", false).unwrap(),
             "http://localhost:8000"
         );
         assert_eq!(
-            normalize_url("http://coolify.example.com")
+            normalize_url("http://coolify.example.com", false)
                 .unwrap_err()
                 .message(),
-            "Plain HTTP only works for localhost."
+            "Plain HTTP only works for localhost without --insecure."
         );
-        assert!(normalize_url("").is_err());
-        assert!(normalize_url("https://user@x.example").is_err());
+        assert_eq!(
+            normalize_url("http://203.0.113.7:8000", true).unwrap(),
+            "http://203.0.113.7:8000"
+        );
+        assert!(normalize_url("", true).is_err());
+        assert!(normalize_url("https://user@x.example", true).is_err());
     }
 
     #[test]

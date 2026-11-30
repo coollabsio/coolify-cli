@@ -60,7 +60,7 @@ Give values as flags to skip their questions. Without a terminal, all three are 
 printf '%s' "$TOKEN" | coolify context add --url coolify.example.com --token - --name prod
 ```
 
-`--token -` reads the token from stdin. A token passed as `--token VALUE` shows up in shell history and process lists, so prefer stdin. Without a terminal, a missing value is a usage error (exit code 2): the CLI never waits for input that nobody can give. Context output includes the name, URL, and default flag, never the token. Changes to the config are atomic, and a new config file is readable only by you. The project command requires HTTPS for remote instances and accepts HTTP for loopback addresses. Use `--context` for a single request or `context use` to change the default.
+`--token -` reads the token from stdin. A token passed as `--token VALUE` shows up in shell history and process lists, so prefer stdin. Without a terminal, a missing value is a usage error (exit code 2): the CLI never waits for input that nobody can give. Context output includes the name, URL, and default flag, never the token. Changes to the config are atomic, and a new config file is readable only by you. A remote instance needs HTTPS; plain HTTP works only for loopback addresses, unless you pass `--insecure` to `context add` (or with `COOLIFY_URL`). Then the token goes over the network unencrypted, and the CLI warns you. Use `--context` for a single request or `context use` to change the default.
 
 In CI and containers, set `COOLIFY_URL` and `COOLIFY_TOKEN` instead of a config file. API commands then use these values and do not read the config file. `--context` still selects a saved context. If only one of the two variables is set, the command fails.
 

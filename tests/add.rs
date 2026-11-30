@@ -203,7 +203,7 @@ fn invalid_input_fails_before_the_network() {
         (
             "http://x.invalid",
             "new",
-            "Plain HTTP only works for localhost.",
+            "Plain HTTP only works for localhost without --insecure.",
         ),
         (
             "https://u@x.invalid",
@@ -233,6 +233,17 @@ fn invalid_input_fails_before_the_network() {
     assert_eq!(out.status.code(), Some(3));
     assert_eq!(json_error(&out).1, "A name can't start with a dash.");
     assert_eq!(fs::read(&f.path).unwrap(), before);
+}
+
+#[test]
+fn insecure_allows_a_remote_http_address() {
+    let f = Fixture::new("https://two.invalid");
+    let mut args = add("http://x.invalid", "new");
+    args.extend(["--token", "secret", "--insecure", "--format", "json"]);
+    let out = f.run(&args);
+    // The address passes the checks; the lookup fails, as the host does not exist.
+    assert_eq!(out.status.code(), Some(6));
+    assert_eq!(json_error(&out).0, "network");
 }
 
 #[test]
