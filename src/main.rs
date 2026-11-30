@@ -28,6 +28,7 @@ mod envs;
 mod error;
 mod git_apps;
 mod keys;
+mod misc;
 mod prefs;
 mod project;
 mod resource;
@@ -138,6 +139,25 @@ enum Command {
     /// a server.
     #[command(subcommand, aliases = ["shared-envs", "sharedenv"])]
     SharedEnv(shared_env::SharedEnv),
+    /// Manage notification channels: email, Discord, Slack, Telegram,
+    /// Pushover, and webhooks.
+    #[command(subcommand, alias = "notifications")]
+    Notification(misc::Notification),
+    /// Manage instance settings.
+    #[command(subcommand)]
+    Settings(misc::Settings),
+    /// Show the team's audit log.
+    #[command(subcommand)]
+    Audit(misc::Audit),
+    /// Turn the MCP server of the instance on or off.
+    #[command(subcommand)]
+    Mcp(misc::Mcp),
+    /// Show vulnerabilities that image scanning found.
+    #[command(subcommand, alias = "vulnerability")]
+    Vulnerabilities(misc::Vulnerabilities),
+    /// Manage DNS records at Cloudflare for the domains of resources.
+    #[command(subcommand)]
+    Dns(misc::Dns),
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
@@ -364,6 +384,12 @@ fn main() -> ExitCode {
         Command::Gitea(command) => git_apps::gitea(command, ui, json),
         Command::Tag(command) => git_apps::tag(command, ui, json),
         Command::SharedEnv(command) => shared_env::run(command, ui, json),
+        Command::Notification(command) => misc::notification(command, ui, json),
+        Command::Settings(command) => misc::settings(command, ui, json),
+        Command::Audit(command) => misc::audit(command, ui, json),
+        Command::Mcp(command) => misc::mcp(command, ui, json),
+        Command::Vulnerabilities(command) => misc::vulnerabilities(command, ui, json),
+        Command::Dns(command) => misc::dns(command, ui, json),
         Command::Server(command) => server::run(command, ui, json),
         Command::Service(command) => service::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),

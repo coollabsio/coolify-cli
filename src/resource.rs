@@ -97,6 +97,8 @@ fn is_secret(key: &str) -> bool {
         || key.ends_with("api_key")
         || key.ends_with("license_key")
         || key.ends_with("_db_url")
+        || key.ends_with("webhook_url")
+        || key.ends_with("_user_key")
         || key == "private_key"
 }
 
@@ -523,6 +525,8 @@ mod tests {
                 "postgres_password": "p",
                 "manual_webhook_secret_github": "w",
                 "external_db_url": "postgres://u:p@host/db",
+                "discord_webhook_url": "https://discord.com/api/webhooks/1/x",
+                "pushover_user_key": "u",
                 "is_secret_enabled": true,
                 "secret_manager_uuid": "m1",
                 "token": null
@@ -537,6 +541,8 @@ mod tests {
             "postgres_password",
             "manual_webhook_secret_github",
             "external_db_url",
+            "discord_webhook_url",
+            "pushover_user_key",
         ] {
             assert_eq!(s[key], "********", "{key}");
         }

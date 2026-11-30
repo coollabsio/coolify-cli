@@ -119,6 +119,12 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - Values show as `********` unless `-s` is set, and `--value -` reads the value from stdin.
 - **Breaking:** `delete` now asks first; v1 didn't, so scripts must add `--yes`.
 
+## Notifications, settings, and more
+
+- `notification` (also `notifications`) keeps `get CHANNEL` and `update CHANNEL --json`; `settings email get` and `update --json`, `audit list` (with `--per-page`, `--page`, `--search`, `--action`, `--source`), and `mcp enable` and `disable` stay too.
+- `--json -` reads the JSON from stdin. Webhook URLs, tokens, and keys in the settings show as `********` unless `-s` is set.
+- New: `vulnerabilities list` and `vulnerabilities show app|service|database UUID`, and `dns` (`zones`, `get`, `create`, `replace`, `release`) for Cloudflare records of domains.
+
 ## Applications
 
 - `app` (also `apps`, `application`, `applications`) keeps `list`, `get`, `update`, `delete`, `start` (also `deploy`), `stop`, `restart`, `logs`, `move`, `clone`, `rollback images` / `run`, and `destinations list` / `add` / `remove`, with the same arguments and flags.
@@ -203,6 +209,7 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
-- `server metrics` (see [Coolify versions](#coolify-versions))
-- `notification`, `settings`, `firewall`, `audit`, `config` (coolify.json), and `mcp`
+- `server metrics`, `service traffic`, `deploy FOLDER`, and `config` (coolify.json): their API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
 - `update` (self-update), `docs`, and `init`
+
+`firewall` was an unregistered test command for Coolify v5 in v1, so v2 has no counterpart.
