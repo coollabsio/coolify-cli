@@ -99,6 +99,9 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     let path = config::path()?;
     let existing = names(&path)?;
     let token = match args.token.as_deref() {
+        // At a terminal, reading stdin would show the token as it is typed:
+        // the hidden token prompt asks for it instead.
+        Some("-") if ui.can_prompt() => None,
         Some("-") => Some(read_stdin_token()?),
         other => other.map(str::to_owned),
     };
