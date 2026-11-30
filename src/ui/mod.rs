@@ -92,6 +92,15 @@ impl Ui {
         }
     }
 
+    /// The width to lay out for: the terminal in rich mode, else 80.
+    pub fn columns(self) -> usize {
+        if self.mode == Mode::Rich {
+            columns()
+        } else {
+            80
+        }
+    }
+
     pub fn style(self) -> Style {
         self.style
     }
@@ -304,6 +313,15 @@ pub(crate) fn restore() {
     let _ = terminal::disable_raw_mode();
 }
 
+/// The width of the terminal. Some terminals (CI, editors) report a width
+/// of 0: then it is 80.
+fn columns() -> usize {
+    match terminal::size() {
+        Ok((columns, _)) if columns > 0 => usize::from(columns),
+        _ => 80,
+    }
+}
+
 /// Lines that are redrawn in place, so the screen never fills with old
 /// frames. Counts wrapped lines to know how far to move up.
 #[derive(Default)]
@@ -327,11 +345,7 @@ impl Region {
         // Raw mode does not turn \n into \r\n.
         write!(out, "{}", lines.join("\r\n"))?;
         out.flush()?;
-        // Some terminals (CI, editors) report a width of 0: assume 80.
-        let columns = match terminal::size() {
-            Ok((columns, _)) if columns > 0 => usize::from(columns),
-            _ => 80,
-        };
+        let columns = columns();
         self.rows = lines
             .iter()
             .map(|line| theme::width(line).max(1).div_ceil(columns))

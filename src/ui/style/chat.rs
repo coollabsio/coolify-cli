@@ -21,7 +21,7 @@ const S: Style = Style::Chat;
 
 pub(super) struct Chat;
 /// Answers are right-aligned to this width, so they never touch the edge
-/// of an 80-column terminal.
+/// of an 80-column terminal. A narrower terminal moves them left.
 pub(super) const CANVAS: usize = 64;
 /// The face column on the left of the mascot's bubbles.
 const FACE: usize = 9;
@@ -66,8 +66,14 @@ fn face_says(ui: Ui, face: Face, lines: &[String], tone: Tone) -> Vec<String> {
 
 /// The user's answer, right-aligned, with a dim `you` beside it.
 fn you(ui: Ui, lines: &[String], tone: Tone) -> Vec<String> {
+    // One free column: some terminals wrap a line that fills the width.
+    you_within(CANVAS.min(ui.columns() - 1), ui, lines, tone)
+}
+
+/// [`you`], right-aligned to `canvas` columns.
+fn you_within(canvas: usize, ui: Ui, lines: &[String], tone: Tone) -> Vec<String> {
     let rows = bubble(ui, lines, tone);
-    let indent = CANVAS.saturating_sub(theme::width(&rows[0]) + 5);
+    let indent = canvas.saturating_sub(theme::width(&rows[0]) + 5);
     rows.into_iter()
         .enumerate()
         .map(|(i, row)| {
@@ -225,5 +231,21 @@ impl Look for Chat {
         let mut out = face_says(ui, Face::Idle, &lines, Tone::Dim);
         out.push(String::new());
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::ui::{
+        Ui,
+        theme::{self, Tone},
+    };
+
+    #[test]
+    fn answers_fit_a_narrow_terminal() {
+        let ui = Ui::for_tests(true);
+        let rows = super::you_within(40, ui, &["coolify.example.com".to_owned()], Tone::Dim);
+        assert!(rows.iter().all(|row| theme::width(row) <= 40), "{rows:?}");
+        assert_eq!(theme::width(&rows[1]), 40, "{rows:?}");
     }
 }
