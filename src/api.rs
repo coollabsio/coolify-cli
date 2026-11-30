@@ -268,7 +268,9 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
     error.cause(format!("HTTP {status}"))
 }
 
-/// An authenticated client for one Coolify instance.
+/// An authenticated client for one Coolify instance. Clones share one
+/// connection pool.
+#[derive(Clone)]
 pub struct Client {
     agent: Agent,
     base: String,

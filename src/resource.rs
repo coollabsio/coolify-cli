@@ -8,12 +8,13 @@ use crate::{
     error::{Error, Result},
     ui::{
         Face, Ui,
-        prompt::Session,
+        prompt::{Field, Session},
         theme::{Tone, paint},
     },
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
+use std::sync::Arc;
 
 /// What replaces a secret in the output.
 const HIDDEN: &str = "********";
@@ -112,7 +113,7 @@ fn unreadable(label: &str) -> Error {
 
 /// Asks the API for `path` with an animation at a terminal, and hides
 /// secrets unless the user asked for them.
-fn fetch(client: Client, ui: Ui, message: &str, path: String) -> Result<Value> {
+pub fn fetch(client: Client, ui: Ui, message: &str, path: String) -> Result<Value> {
     let mut value: Value = ui.check(message, move || client.get(&path))?;
     if !ui.sensitive() {
         redact(&mut value);
@@ -138,11 +139,17 @@ pub fn list(
         outln!("{value}");
         return Ok(());
     }
+    table(ui, label, noun, items, columns);
+    Ok(())
+}
+
+/// Prints `items` as a table, after a count at a terminal.
+pub fn table(ui: Ui, label: &str, noun: &Noun, items: &[Value], columns: &[Column]) {
     if ui.rich() {
         match items.len() {
             0 => {
                 ui.say(Face::Idle, &format!("No {} on {label} yet.", noun.1));
-                return Ok(());
+                return;
             }
             1 => ui.say(Face::Happy, &format!("1 {} on {label}.", noun.0)),
             n => ui.say(Face::Happy, &format!("{n} {} on {label}.", noun.1)),
@@ -165,7 +172,6 @@ pub fn list(
         header.swap(0, 1);
     }
     ui.table(&header, &rows);
-    Ok(())
 }
 
 /// Shows one resource as a list of fields.
@@ -199,6 +205,98 @@ pub fn show(
     Ok(())
 }
 
+/// Shows every field of a settings object, for endpoints whose fields are
+/// the settings themselves.
+pub fn show_all(
+    client: Client,
+    label: &str,
+    ui: Ui,
+    json: bool,
+    title: &str,
+    path: &str,
+) -> Result<()> {
+    let message = format!("Looking up the {title} on {label}…");
+    let value = fetch(client, ui, &message, path.to_owned())?;
+    let object = value.as_object().ok_or_else(|| unreadable(label))?;
+    if json {
+        outln!("{value}");
+        return Ok(());
+    }
+    if ui.rich() {
+        let mut title = title.to_owned();
+        title[..1].make_ascii_uppercase();
+        ui.say(Face::Happy, &format!("{title} on {label}."));
+    }
+    let rows: Vec<Vec<String>> = object
+        .iter()
+        .map(|(key, value)| vec![key.clone(), cell(value)])
+        .collect();
+    ui.table(&["FIELD", "VALUE"], &rows);
+    Ok(())
+}
+
+/// A JSON object from a flag: the JSON text, or `-` to read it from stdin
+/// (so secrets in it stay out of shell history).
+pub fn json_object(input: &str) -> Result<Map<String, Value>> {
+    let text = if input == "-" {
+        let mut text = String::new();
+        std::io::Read::read_to_string(
+            &mut std::io::Read::take(std::io::stdin(), 1 << 20),
+            &mut text,
+        )
+        .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
+        text
+    } else {
+        input.to_owned()
+    };
+    match serde_json::from_str::<Value>(&text) {
+        Ok(Value::Object(map)) if !map.is_empty() => Ok(map),
+        _ => Err(
+            Error::config("--json needs a JSON object with the fields to change.")
+                .hint(r#"For example: --json '{"is_metrics_enabled": true}'"#),
+        ),
+    }
+}
+
+/// A secret such as a password: from stdin when `stdin` is set, else asked
+/// for hidden at a terminal. Without either, the command needs `flag`.
+pub fn secret(ui: Ui, stdin: bool, command: &str, flag: &str, question: &str) -> Result<String> {
+    if stdin {
+        let mut text = String::new();
+        std::io::Read::read_to_string(
+            &mut std::io::Read::take(std::io::stdin(), 64 * 1024),
+            &mut text,
+        )
+        .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
+        let text = text.trim().to_owned();
+        if text.is_empty() {
+            return Err(Error::config("Stdin was empty."));
+        }
+        return Ok(text);
+    }
+    if !ui.can_prompt() {
+        crate::missing(command, flag);
+    }
+    let mut session = Session::start(ui)?;
+    session.ask(&Field {
+        label: "secret",
+        question: question.to_owned(),
+        link: None,
+        placeholder: None,
+        initial: None,
+        mask: true,
+        checking: None,
+        check: Arc::new(|input: String| {
+            if input.is_empty() {
+                Err(Error::config("Type it first, or press Esc to stop.").into())
+            } else {
+                Ok(input)
+            }
+        }),
+        reaction: None,
+    })
+}
+
 /// Sends a change and reports it: the API's answer for `--format json`,
 /// else `message`.
 pub fn change(
@@ -215,7 +313,7 @@ pub fn change(
         client.send(method, &path, body)
     })?;
     let mut value: Value = if answer.is_empty() {
-        Value::Null
+        Value::Object(Map::new())
     } else {
         serde_json::from_slice(&answer).map_err(|_| unreadable(label))?
     };

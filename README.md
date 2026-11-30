@@ -89,6 +89,14 @@ coolify server domains UUID
 coolify server remove UUID           # asks first; --yes skips the question
 ```
 
+Each server has settings areas with `get` and `update`: `docker-cleanup` (also `run` and `executions`), `image-scanning`, `log-drains` and `sentinel` (update with `--json`), `cloudflare-tunnel`, and `proxy` (also `set-config` and `restart`). `server registry` logs servers in to Docker registries, `server host-key reset` changes the trusted SSH host key, and `server migrate` moves a server to another Coolify instance.
+
+```sh
+coolify server docker-cleanup update UUID --frequency daily --delete-unused-volumes
+printf '%s' "$PAT" | coolify server registry login UUID --registry ghcr.io -u me --password-stdin
+coolify server proxy restart UUID
+```
+
 `server remove --force` also deletes the resources on the server, and `--delete-from-provider` also deletes the server at Hetzner, Vultr, or DigitalOcean. Without a terminal, `remove` needs `--yes`, so a script never deletes by accident.
 
 Secrets in API answers (tokens, passwords, API and license keys) show as `********` in every format. Pass `-s` (`--show-sensitive`) to see them. Coolify sends them only to tokens with the `read:sensitive` permission.

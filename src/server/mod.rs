@@ -69,8 +69,73 @@ pub enum Proxy {
     None,
 }
 
+mod registry;
+mod settings;
+mod transfer;
+
+/// A server: its UUID, and where to find it.
+#[derive(Args)]
+pub struct Target {
+    #[arg(value_parser = resource::uuid)]
+    pub uuid: String,
+    #[command(flatten)]
+    pub api: ApiArgs,
+}
+
 #[derive(Subcommand)]
 pub enum Command {
+    #[command(flatten)]
+    Core(Core),
+    /// Docker cleanup: when and what Coolify removes on a server.
+    #[command(subcommand)]
+    DockerCleanup(settings::DockerCleanup),
+    /// Scanning of images for vulnerabilities.
+    #[command(subcommand)]
+    ImageScanning(settings::ImageScanning),
+    /// Where a server sends its logs: New Relic, Axiom, AWS, or a custom
+    /// target.
+    #[command(subcommand)]
+    LogDrains(settings::JsonSettings),
+    /// Sentinel: metrics and traffic data from a server.
+    #[command(subcommand)]
+    Sentinel(settings::JsonSettings),
+    /// Whether Coolify reaches a server through a Cloudflare Tunnel.
+    #[command(subcommand)]
+    CloudflareTunnel(settings::CloudflareTunnel),
+    /// The reverse proxy of a server.
+    #[command(subcommand)]
+    Proxy(settings::Proxy),
+    /// Docker registry logins, so deployments can pull private images.
+    #[command(subcommand)]
+    Registry(registry::Registry),
+    /// The trusted SSH host key of a server.
+    #[command(subcommand)]
+    HostKey(transfer::HostKey),
+    /// Move a server to another Coolify instance. All its secrets go to the
+    /// target. It asks first; --yes skips the question.
+    #[command(after_help = "\
+At a terminal it asks for the target's API token, hidden. Elsewhere, pipe it in:
+  printf '%s' \"$TOKEN\" | coolify server migrate UUID --target-url new.example.com --target-token-stdin --yes")]
+    Migrate {
+        #[command(flatten)]
+        target: Target,
+        /// The address of the Coolify instance to move to (https).
+        #[arg(long)]
+        target_url: String,
+        /// Read the API token of the target instance from stdin.
+        #[arg(long)]
+        target_token_stdin: bool,
+        /// Don't ask. Needed without a terminal.
+        #[arg(long, short)]
+        yes: bool,
+    },
+    /// Moves of servers between Coolify instances.
+    #[command(subcommand)]
+    Transfer(transfer::Transfer),
+}
+
+#[derive(Subcommand)]
+pub enum Core {
     /// List servers.
     List(ApiArgs),
     /// Show a server.
@@ -150,7 +215,7 @@ pub struct AddArgs {
     #[arg(long, value_enum)]
     role: Option<Role>,
     /// The reverse proxy to run on the server.
-    #[arg(long, value_enum)]
+    #[arg(long, value_enum, ignore_case = true)]
     proxy_type: Option<Proxy>,
     /// Check the connection right after adding it.
     #[arg(long)]
@@ -184,7 +249,7 @@ pub struct UpdateArgs {
     #[arg(long, value_enum)]
     role: Option<Role>,
     /// Changing it starts the new proxy on the server.
-    #[arg(long, value_enum)]
+    #[arg(long, value_enum, ignore_case = true)]
     proxy_type: Option<Proxy>,
     /// Check the connection right after the change.
     #[arg(long)]
@@ -218,7 +283,7 @@ pub struct UpdateArgs {
     api: ApiArgs,
 }
 
-impl Command {
+impl Core {
     fn api(&self) -> &ApiArgs {
         match self {
             Self::List(api)
@@ -233,11 +298,32 @@ impl Command {
 }
 
 pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
+    match command {
+        Command::Core(core) => run_core(core, ui, json),
+        Command::DockerCleanup(c) => settings::docker_cleanup(c, ui, json),
+        Command::ImageScanning(c) => settings::image_scanning(c, ui, json),
+        Command::LogDrains(c) => settings::log_drains(c, ui, json),
+        Command::Sentinel(c) => settings::sentinel(c, ui, json),
+        Command::CloudflareTunnel(c) => settings::cloudflare_tunnel(c, ui, json),
+        Command::Proxy(c) => settings::proxy(c, ui, json),
+        Command::Registry(c) => registry::run(c, ui, json),
+        Command::HostKey(c) => transfer::host_key(c, ui, json),
+        Command::Migrate {
+            target,
+            target_url,
+            target_token_stdin,
+            yes,
+        } => transfer::migrate(&target, &target_url, target_token_stdin, yes, ui, json),
+        Command::Transfer(c) => transfer::transfer(c, ui, json),
+    }
+}
+
+fn run_core(command: Core, ui: Ui, json: bool) -> Result<()> {
     let (client, label) = crate::client(command.api())?;
     let label = label.as_str();
     match command {
-        Command::List(_) => resource::list(client, label, ui, json, &NOUN, "/servers", COLUMNS),
-        Command::Get {
+        Core::List(_) => resource::list(client, label, ui, json, &NOUN, "/servers", COLUMNS),
+        Core::Get {
             uuid, resources, ..
         } => {
             if resources {
@@ -249,14 +335,14 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 resource::show(client, label, ui, json, &NOUN, &path, FIELDS)
             }
         }
-        Command::Domains { uuid, .. } => {
+        Core::Domains { uuid, .. } => {
             let noun = Noun("IP with domains", "IPs with domains");
             let path = format!("/servers/{uuid}/domains");
             resource::list(client, label, ui, json, &noun, &path, DOMAIN_COLUMNS)
         }
-        Command::Add(args) => add(client, label, ui, json, args),
-        Command::Update(args) => update(client, label, ui, json, args),
-        Command::Remove {
+        Core::Add(args) => add(client, label, ui, json, args),
+        Core::Update(args) => update(client, label, ui, json, args),
+        Core::Remove {
             uuid,
             force,
             delete_from_provider,
@@ -293,7 +379,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             )?;
             Ok(())
         }
-        Command::Validate { uuid, install, .. } => {
+        Core::Validate { uuid, install, .. } => {
             let mut body = Map::new();
             put(&mut body, "install", install.then_some(true));
             let path = format!("/servers/{uuid}/validate");

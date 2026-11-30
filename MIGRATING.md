@@ -82,6 +82,12 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `server remove` asks first; see [Deleting](#deleting).
 - `server add` prints `Added server NAME.` and then the new UUID on its own line. With `--format json`, it prints the API answer (`{"uuid":"…"}`).
 - `server update` drops `--is-terminal-enabled`: the API doesn't accept that field. It adds `--wildcard-domain` and `--timezone`.
+- `server docker-cleanup`, `log-drains`, `sentinel`, `cloudflare-tunnel`, and `proxy` keep their sub-commands and flags. Set a flag to false with `=`, as in v1: `--force=false`. `--proxy-type` accepts any case (`TRAEFIK` or `traefik`), and adds `nginx`.
+- `server log-drains update --json` and `server sentinel update --json` also accept `-` to read the JSON from stdin, so keys in it stay out of shell history. `server proxy set-config --configuration-file -` reads stdin too.
+- `server proxy update` adds `--error-page` and `--certificate-resolver`.
+- `server registry logout` asks first. **Breaking:** v1 skipped the question with `-f`; v2 uses `--yes` (`-y`). `--force` still works.
+- `server registry login` asks for the password, hidden, at a terminal. Elsewhere it needs `--password-stdin`, as in v1.
+- New: `server image-scanning`, `server host-key reset`, `server migrate` (move a server to another instance), and `server transfer status` / `complete`.
 
 ## New in v2
 
@@ -89,10 +95,14 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `coolify style` chooses the look at a terminal.
 - `coolify completion SHELL` prints a completion script for bash, zsh, fish, elvish, or PowerShell.
 
+## Coolify versions
+
+v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (for example `server metrics` and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
+
 ## Not available yet
 
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
-- The server sub-commands (`proxy`, `docker-cleanup`, `sentinel`, `registry`, `log-drains`, `cloudflare-tunnel`, `destinations`, `metrics`) and the cloud providers (`hetzner`, `digitalocean`, `vultr`, `hostinger`)
+- `server destinations`, `server metrics`, and the cloud providers (`server hetzner`, `digitalocean`, `vultr`, `hostinger`)
 - `application`, `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `destination`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`
