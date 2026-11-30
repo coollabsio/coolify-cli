@@ -40,17 +40,26 @@ Use `cargo test --locked` to run the tests. Use `cargo build --release --locked`
 
 ## Contexts and projects
 
-Use the Go CLI's existing config at `~/.config/coolify/config.json` on Linux and macOS, or `%APPDATA%\coolify\config.json` on Windows.
+A context is a saved Coolify instance: a name, a URL, and an API token. Contexts are stored in `~/.config/coolify/config.json` on Linux and macOS, or `%APPDATA%\coolify\config.json` on Windows. The file is the same as the Go CLI's, so existing contexts work.
 
 ```sh
+coolify context add          # asks for the name, URL, and token
 coolify context list
 coolify context get staging --format json
 coolify context use staging
+coolify context use          # choose from a list
 coolify project list
 coolify project list --context production --format json
 ```
 
-Context output includes the name, URL, and default flag. Switching contexts updates the config atomically. The project command requires HTTPS for remote instances and accepts HTTP for loopback addresses. Use `--context` for a single request or `context use` to change the default.
+`context add` checks the token with `GET /version` before it saves the context. Use `--no-verify` to skip the check. The first context becomes the default. The token is never a command-line argument, so it stays out of shell history and process lists. Without a terminal, give every value up front:
+
+```sh
+printf '%s' "$TOKEN" | coolify context add ci --url https://coolify.example.com --token-stdin
+COOLIFY_TOKEN=... coolify context add ci --url https://coolify.example.com
+```
+
+Without a terminal, a missing name, URL, or token is a usage error (exit code 2). The CLI never waits for input that nobody can give. Context output includes the name, URL, and default flag, never the token. Changes to the config are atomic, and a new config file is readable only by you. The project command requires HTTPS for remote instances and accepts HTTP for loopback addresses. Use `--context` for a single request or `context use` to change the default.
 
 In CI and containers, set `COOLIFY_URL` and `COOLIFY_TOKEN` instead of a config file. API commands then use these values and do not read the config file. `--context` still selects a saved context. If only one of the two variables is set, the command fails.
 
@@ -92,6 +101,7 @@ A failed command prints `error:` and, when there is a clear next step, `hint:` o
 | 4 | `auth` | The API rejected the token (HTTP 401 or 403) |
 | 5 | `not_found` | The API has no such resource (HTTP 404) |
 | 6 | `network` | No HTTP response (DNS, connection, TLS, or timeout) |
+| 130 | `cancelled` | You stopped a prompt with Ctrl-C or Esc |
 
 ## Releases
 

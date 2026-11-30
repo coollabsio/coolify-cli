@@ -18,6 +18,8 @@ pub enum Kind {
     NotFound,
     /// The request did not get an HTTP response.
     Network,
+    /// The user stopped an interactive prompt.
+    Cancelled,
 }
 
 /// A command failure: a kind, a message, and an optional next step.
@@ -64,6 +66,14 @@ impl Error {
         self
     }
 
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
     pub fn next_step(&self) -> Option<&str> {
         self.hint.as_deref()
     }
@@ -75,6 +85,7 @@ impl Error {
             Kind::Auth => 4,
             Kind::NotFound => 5,
             Kind::Network => 6,
+            Kind::Cancelled => 130,
         }
     }
 
@@ -85,6 +96,7 @@ impl Error {
             Kind::Auth => "auth",
             Kind::NotFound => "not_found",
             Kind::Network => "network",
+            Kind::Cancelled => "cancelled",
         }
     }
 

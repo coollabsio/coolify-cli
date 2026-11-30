@@ -6,7 +6,7 @@ use std::{
     io::{self, BufRead, BufReader, Write},
     net::TcpListener,
     path::PathBuf,
-    process::{Command, Output},
+    process::{Command, Output, Stdio},
     thread,
     time::{Duration, Instant},
 };
@@ -52,6 +52,29 @@ impl Fixture {
             .envs(vars.iter().copied())
             .output()
             .unwrap()
+    }
+
+    /// Runs the CLI with `input` on stdin.
+    pub fn run_with_stdin(&self, args: &[&str], vars: &[(&str, &str)], input: &str) -> Output {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_coolify"))
+            .args(args)
+            .env("HOME", self.home.path())
+            .env("APPDATA", self.home.path())
+            .env_remove("COOLIFY_URL")
+            .env_remove("COOLIFY_TOKEN")
+            .envs(vars.iter().copied())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
     }
 
     pub fn read(&self) -> Value {

@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use std::{
     collections::HashSet,
     env,
-    fs::File,
+    fs::{self, File},
     io::{self, Write},
     path::{Path, PathBuf},
 };
@@ -45,6 +45,18 @@ pub struct Instance {
     pub default: bool,
     #[serde(flatten)]
     extra: Map<String, Value>,
+}
+
+impl Instance {
+    pub fn new(name: String, fqdn: String, token: String) -> Self {
+        Self {
+            name,
+            fqdn,
+            token: Some(token),
+            default: false,
+            extra: Map::new(),
+        }
+    }
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)] // serde passes a reference.
@@ -80,14 +92,12 @@ impl<'a> From<&'a Instance> for Summary<'a> {
 impl Config {
     pub fn load(path: &Path) -> Result<Self> {
         let file = File::open(path).map_err(|e| {
-            Error::config(if e.kind() == io::ErrorKind::NotFound {
-                format!(
-                    "no Coolify config at {}; this CLI cannot add contexts yet, so add one with the legacy Go CLI (coolify context add)",
-                    path.display()
-                )
+            if e.kind() == io::ErrorKind::NotFound {
+                Error::config(format!("no Coolify config at {}", path.display()))
+                    .hint("Add a context with: coolify context add")
             } else {
-                format!("cannot open Coolify config: {e}")
-            })
+                Error::config(format!("cannot open Coolify config: {e}"))
+            }
         })?;
         // serde_json messages can quote values, such as a misplaced token.
         // Report only the position of the problem.
@@ -101,9 +111,12 @@ impl Config {
         })?;
         let mut names = HashSet::new();
         for row in &cfg.instances {
-            let name = &row.name;
-            if name.trim().is_empty() || name.chars().any(char::is_control) || !names.insert(name) {
-                return Err(Error::config("empty, invalid, or duplicate context name"));
+            check_name(&row.name)?;
+            if !names.insert(&row.name) {
+                return Err(Error::config(format!(
+                    "duplicate context name '{}'",
+                    row.name
+                )));
             }
             check_url(&row.fqdn)?;
         }
@@ -137,12 +150,68 @@ impl Config {
         Ok(row)
     }
 
-    /// Makes `name` the only default context and saves the file atomically.
+    /// Loads the config, or an empty one if the file does not exist yet.
+    fn load_or_empty(path: &Path) -> Result<Self> {
+        match path.try_exists() {
+            Ok(false) => Ok(Self {
+                instances: Vec::new(),
+                extra: Map::new(),
+            }),
+            _ => Self::load(path),
+        }
+    }
+
+    /// Makes `name` the only default context.
     pub fn switch(path: &Path, name: &str) -> Result<Self> {
+        Self::update(path, |cfg| {
+            cfg.select(Some(name))?;
+            let mut changed = false;
+            for row in &mut cfg.instances {
+                let wanted = row.name == name;
+                changed |= row.default != wanted;
+                row.default = wanted;
+            }
+            Ok(changed)
+        })
+    }
+
+    /// Adds a context. It becomes the default when `make_default` is set or
+    /// when there is no default yet.
+    pub fn add(path: &Path, mut row: Instance, make_default: bool) -> Result<Self> {
+        check_name(&row.name)?;
+        check_url(&row.fqdn)?;
+        Self::update(path, |cfg| {
+            if cfg.instances.iter().any(|r| r.name == row.name) {
+                return Err(
+                    Error::config(format!("context '{}' already exists", row.name))
+                        .hint("Choose another name."),
+                );
+            }
+            row.default = make_default || !cfg.instances.iter().any(|r| r.default);
+            if row.default {
+                for other in &mut cfg.instances {
+                    other.default = false;
+                }
+            }
+            cfg.instances.push(row);
+            Ok(true)
+        })
+    }
+
+    /// Changes the config under a lock, and saves it atomically when
+    /// `change` returns true.
+    fn update(path: &Path, change: impl FnOnce(&mut Self) -> Result<bool>) -> Result<Self> {
+        let dir = path
+            .parent()
+            .ok_or_else(|| Error::config("missing config directory"))?;
+        create_private_dir(dir)?;
         // Resolve a linked config once so atomic replacement preserves the link.
-        let path = path
-            .canonicalize()
-            .map_err(|e| Error::config(format!("cannot open Coolify config: {e}")))?;
+        let path = match path.try_exists() {
+            Ok(true) => path
+                .canonicalize()
+                .map_err(|e| Error::config(format!("cannot open Coolify config: {e}")))?,
+            _ => path.to_owned(),
+        };
         let dir = path
             .parent()
             .ok_or_else(|| Error::config("missing config directory"))?;
@@ -158,15 +227,8 @@ impl Config {
             .map_err(|e| Error::config(format!("cannot open config lock: {e}")))?;
         lock.lock()
             .map_err(|e| Error::config(format!("cannot lock config: {e}")))?;
-        let mut cfg = Self::load(&path)?;
-        cfg.select(Some(name))?;
-        let mut changed = false;
-        for row in &mut cfg.instances {
-            let wanted = row.name == name;
-            changed |= row.default != wanted;
-            row.default = wanted;
-        }
-        if changed {
+        let mut cfg = Self::load_or_empty(&path)?;
+        if change(&mut cfg)? {
             let mut tmp = NamedTempFile::new_in(dir)
                 .map_err(|e| Error::config(format!("cannot create private config file: {e}")))?;
             serde_json::to_writer_pretty(&mut tmp, &cfg)
@@ -179,6 +241,25 @@ impl Config {
         }
         Ok(cfg)
     }
+}
+
+/// Creates the config folder, readable only by the user on Unix.
+fn create_private_dir(dir: &Path) -> Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder
+        .create(dir)
+        .map_err(|e| Error::config(format!("cannot create {}: {e}", dir.display())))
+}
+
+/// A context name must be visible text without control characters.
+pub fn check_name(name: &str) -> Result<()> {
+    if name.trim().is_empty() || name.chars().any(char::is_control) {
+        return Err(Error::config("a context name must be visible text"));
+    }
+    Ok(())
 }
 
 /// Accepts only an HTTP(S) base URL with a host and no credentials, query, or

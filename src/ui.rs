@@ -6,16 +6,26 @@
 //! to stderr; stdout carries only data. `console` turns colors off for
 //! `NO_COLOR` and `CLICOLOR=0`.
 
-use crate::error::{Error, Result};
+use crate::error::{Error, Kind, Result};
 use console::{Alignment, measure_text_width, pad_str, style};
 use std::{env, io::IsTerminal};
 
 #[derive(Clone, Copy)]
 pub struct Ui {
     rich: bool,
-    json: bool,
-    /// stderr is a terminal, so errors and hints can have colors and marks.
-    styled_errors: bool,
+    interactive: bool,
+    errors: ErrorStyle,
+}
+
+/// How errors print on stderr.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ErrorStyle {
+    /// One JSON line, for `--format json`.
+    Json,
+    /// A mark, colors, and an arrow before the hint: stderr is a terminal.
+    Styled,
+    /// `error:` and `hint:` lines.
+    Plain,
 }
 
 impl Ui {
@@ -25,9 +35,20 @@ impl Ui {
         let stderr = std::io::stderr().is_terminal();
         Self {
             rich: !json && !plain_env && stderr && std::io::stdout().is_terminal(),
-            json,
-            styled_errors: !plain_env && stderr,
+            interactive: !plain_env && stderr && std::io::stdin().is_terminal(),
+            errors: if json {
+                ErrorStyle::Json
+            } else if !plain_env && stderr {
+                ErrorStyle::Styled
+            } else {
+                ErrorStyle::Plain
+            },
         }
+    }
+
+    /// A person can answer prompts: stdin and stderr are terminals.
+    pub fn interactive(self) -> bool {
+        self.interactive
     }
 
     pub fn rich(self) -> bool {
@@ -74,22 +95,33 @@ impl Ui {
 
     /// Prints an error and its next step on stderr in the right format.
     pub fn error(self, error: &Error) {
-        if self.json {
-            eprintln!("{}", error.to_json());
-            return;
-        }
-        if self.styled_errors {
-            eprintln!("{} {error}", style("✗").for_stderr().red().bold());
-            if let Some(hint) = error.next_step() {
-                eprintln!("  {} {hint}", style("→").for_stderr().dim());
+        match self.errors {
+            ErrorStyle::Json => eprintln!("{}", error.to_json()),
+            ErrorStyle::Styled if error.kind() == Kind::Cancelled => {
+                eprintln!("{}", style("Cancelled.").for_stderr().dim());
             }
-        } else {
-            eprintln!("error: {error}");
-            if let Some(hint) = error.next_step() {
-                eprintln!("hint: {hint}");
+            ErrorStyle::Styled => {
+                eprintln!("{} {error}", style("✗").for_stderr().red().bold());
+                if let Some(hint) = error.next_step() {
+                    eprintln!("  {} {hint}", style("→").for_stderr().dim());
+                }
+            }
+            ErrorStyle::Plain => {
+                eprintln!("error: {error}");
+                if let Some(hint) = error.next_step() {
+                    eprintln!("hint: {hint}");
+                }
             }
         }
     }
+}
+
+/// Maps an interrupted prompt (Ctrl-C or Esc) to a cancelled error.
+pub fn answer<T>(result: std::io::Result<T>) -> Result<T> {
+    result.map_err(|e| match e.kind() {
+        std::io::ErrorKind::Interrupted => Error::new(Kind::Cancelled, "cancelled"),
+        _ => Error::config(format!("cannot read the answer: {e}")),
+    })
 }
 
 fn render_table(header: &[&str], rows: &[Vec<String>], rich: bool) -> String {

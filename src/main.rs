@@ -1,5 +1,6 @@
 mod api;
 mod config;
+mod context;
 mod error;
 mod project;
 mod ui;
@@ -52,10 +53,37 @@ enum ContextCommand {
         /// Context name.
         name: String,
     },
-    /// Make a context the default.
+    /// Make a context the default. Without a name, choose from a list.
     Use {
         /// Context name.
-        name: String,
+        name: Option<String>,
+    },
+    /// Save a Coolify instance as a context. Asks for missing values at a
+    /// terminal.
+    #[command(after_help = "\
+The token is never a command-line argument, so it stays out of shell
+history and process lists. Without --token-stdin, the CLI reads
+COOLIFY_TOKEN, or asks for it at a terminal.
+
+Examples:
+  coolify context add
+  coolify context add production --url https://coolify.example.com
+  printf '%s' \"$TOKEN\" | coolify context add ci --url https://coolify.example.com --token-stdin")]
+    Add {
+        /// Context name.
+        name: Option<String>,
+        /// Coolify URL, for example `https://coolify.example.com`.
+        #[arg(long)]
+        url: Option<String>,
+        /// Read the API token from stdin.
+        #[arg(long)]
+        token_stdin: bool,
+        /// Make the new context the default.
+        #[arg(long)]
+        default: bool,
+        /// Save without checking the token against the API.
+        #[arg(long)]
+        no_verify: bool,
     },
 }
 
@@ -135,27 +163,62 @@ fn client(args: &ApiArgs, ui: ui::Ui) -> error::Result<api::Client> {
 }
 
 fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()> {
-    let path = config::path()?;
     match command {
-        ContextCommand::List => {
-            let cfg = config::Config::load(&path)?;
-            let rows: Vec<_> = cfg.instances().iter().map(Into::into).collect();
-            config::print(ui, &rows, json);
-        }
-        ContextCommand::Get { name } => {
-            let cfg = config::Config::load(&path)?;
-            config::print(ui, &[cfg.select(Some(&name))?.into()], json);
-        }
+        ContextCommand::List => context::list(ui, json),
+        ContextCommand::Get { name } => context::get(ui, json, &name),
         ContextCommand::Use { name } => {
-            let cfg = config::Config::switch(&path, &name)?;
-            if ui.rich() {
-                ui.success(&format!("Default context is now {name}"));
-            } else {
-                config::print(ui, &[cfg.select(Some(&name))?.into()], json);
+            if name.is_none() && !ui.interactive() {
+                missing("context use", "<NAME>", "a context name");
             }
+            context::switch(ui, json, name)
+        }
+        ContextCommand::Add {
+            name,
+            url,
+            token_stdin,
+            default,
+            no_verify,
+        } => {
+            if !ui.interactive() {
+                if name.is_none() {
+                    missing("context add", "<NAME>", "a context name");
+                }
+                if url.is_none() {
+                    missing("context add", "--url <URL>", "the Coolify URL");
+                }
+                let env_token = env::var("COOLIFY_TOKEN").is_ok_and(|t| !t.trim().is_empty());
+                if !token_stdin && !env_token {
+                    missing(
+                        "context add",
+                        "--token-stdin",
+                        "a token (pipe it to --token-stdin or set COOLIFY_TOKEN)",
+                    );
+                }
+            }
+            context::add(
+                ui,
+                json,
+                context::AddArgs {
+                    name,
+                    url,
+                    token_stdin,
+                    default,
+                    no_verify,
+                },
+            )
         }
     }
-    Ok(())
+}
+
+/// Without a terminal there is nobody to ask, so a missing value is a usage
+/// error (exit code 2) instead of a prompt that waits forever.
+fn missing(command: &str, arg: &str, what: &str) -> ! {
+    Cli::command()
+        .error(
+            clap::error::ErrorKind::MissingRequiredArgument,
+            format!("`coolify {command}` needs {what} ({arg}) when it cannot ask for it"),
+        )
+        .exit()
 }
 
 #[cfg(test)]
