@@ -39,7 +39,7 @@ jobs:
       - run: cargo test --locked --all-targets
 
   workflows:
-    name: Lint workflows
+    name: Lint workflows and scripts
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -58,3 +58,83 @@ jobs:
           docker run --rm --volume "$PWD:/repo:ro"
           ghcr.io/zizmorcore/zizmor:1.32.0@sha256:3014cc8f68f663935f69b3c3e0e41f5ce102b268d97db13db0f62208747f860d
           --offline --pedantic /repo
+      - name: shellcheck
+        run: >-
+          docker run --rm --volume "$PWD:/mnt:ro"
+          koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+          --shell=sh --severity=style scripts/install.sh
+
+  installers:
+    name: Install script (${{ matrix.os }})
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-24.04, asset: linux_amd64}
+          - {os: macos-15, asset: darwin_arm64}
+          - {os: windows-2025, asset: windows_amd64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      ASSET: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo build --locked
+      # Package the build like the release workflow, with a good and a bad
+      # checksums.txt, so the test covers the real download path.
+      - name: Make test releases
+        shell: bash
+        run: |
+          version=$(cargo pkgid | sed 's/.*[@#]//')
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/good" "$RUNNER_TEMP/bad"
+          if [[ "$ASSET" == windows_* ]]; then
+            archive="coolify_${version}_$ASSET.zip"
+            pwsh -NoProfile -Command "Compress-Archive -Path target/debug/coolify.exe -DestinationPath '$RUNNER_TEMP/good/$archive'"
+          else
+            archive="coolify_${version}_$ASSET.tar.gz"
+            tar -czf "$RUNNER_TEMP/good/$archive" -C target/debug coolify
+          fi
+          cp "$RUNNER_TEMP/good/$archive" "$RUNNER_TEMP/bad/"
+          hash=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$RUNNER_TEMP/good/$archive")
+          echo "$hash  $archive" > "$RUNNER_TEMP/good/checksums.txt"
+          echo "$(printf '0%.0s' {1..64})  $archive" > "$RUNNER_TEMP/bad/checksums.txt"
+      - name: Test install.sh
+        if: runner.os != 'Windows'
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP" &
+          sleep 2
+          export COOLIFY_VERSION="$VERSION"
+          COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/good sh scripts/install.sh --dir "$RUNNER_TEMP/bin"
+          test "$("$RUNNER_TEMP/bin/coolify" version)" = "$VERSION"
+          # Run it again to replace the installed binary.
+          COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/good sh scripts/install.sh --dir "$RUNNER_TEMP/bin"
+          if COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/bad sh scripts/install.sh --dir "$RUNNER_TEMP/badbin"; then
+            echo "a bad checksum must fail"; exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/badbin/coolify"
+      - name: Test install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $server = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory',$env:RUNNER_TEMP -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          try {
+            $env:COOLIFY_VERSION = $env:VERSION
+            $env:COOLIFY_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'bin'
+            $env:COOLIFY_DOWNLOAD_URL = 'http://127.0.0.1:8765/good'
+            Get-Content -Raw scripts/install.ps1 | Invoke-Expression
+            $installed = (& (Join-Path $env:COOLIFY_INSTALL_DIR 'coolify.exe') version | Out-String).Trim()
+            if ($installed -ne $env:VERSION) { throw "installed $installed, expected $env:VERSION" }
+            # Run it again to replace the installed binary.
+            Get-Content -Raw scripts/install.ps1 | Invoke-Expression
+            $env:COOLIFY_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'badbin'
+            $env:COOLIFY_DOWNLOAD_URL = 'http://127.0.0.1:8765/bad'
+            $failed = $false
+            try { Get-Content -Raw scripts/install.ps1 | Invoke-Expression } catch { $failed = $true; Write-Host $_ }
+            if (-not $failed) { throw 'a bad checksum must fail' }
+            if (Test-Path (Join-Path $env:COOLIFY_INSTALL_DIR 'coolify.exe')) { throw 'nothing must be installed' }
+          } finally {
+            Stop-Process -Id $server.Id -Force
+          }
