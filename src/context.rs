@@ -33,7 +33,7 @@ pub fn list(ui: Ui, json: bool) -> Result<()> {
         match rows.len() {
             0 => {
                 ui.say(Face::Idle, "No contexts yet.");
-                ui.note("add one with coolify context add");
+                ui.note("Add one with coolify context add.");
                 return Ok(());
             }
             1 => ui.say(Face::Idle, "You have 1 context."),

@@ -139,17 +139,23 @@ fn classify_io(error: &io::Error) -> Net {
 /// Explains a failed request in plain words. The raw library text becomes
 /// the cause, which only `--verbose` shows.
 pub fn network_error(host: &str, error: &ureq::Error) -> Error {
-    let message = match classify(error) {
-        Net::Dns => format!("Hmm, {host} doesn't seem to exist."),
-        Net::Down => format!("{host} is there but not answering. Is Coolify running?"),
-        Net::Tls => format!("Couldn't verify {host}'s certificate."),
-        Net::Other => format!("Couldn't reach {host}."),
-    };
-    let hint = match classify(error) {
-        Net::Dns => "Check the spelling of the address.",
-        Net::Down => "Check that Coolify is up and the port is right.",
-        Net::Tls => "Coolify needs a valid certificate for HTTPS.",
-        Net::Other => "Check the address and your connection.",
+    let (message, hint) = match classify(error) {
+        Net::Dns => (
+            format!("Hmm, {host} doesn't seem to exist."),
+            "Check the spelling of the address.",
+        ),
+        Net::Down => (
+            format!("{host} is there but not answering. Is Coolify running?"),
+            "Check that Coolify is up and the port is right.",
+        ),
+        Net::Tls => (
+            format!("Couldn't verify {host}'s certificate."),
+            "Coolify needs a valid certificate for HTTPS.",
+        ),
+        Net::Other => (
+            format!("Couldn't reach {host}."),
+            "Check the address and your connection.",
+        ),
     };
     Error::network(message).hint(hint).cause(error.to_string())
 }
