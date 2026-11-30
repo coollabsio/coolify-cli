@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
@@ -18,16 +22,20 @@ jobs:
     strategy:
       matrix:
         include:
-          - {os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, asset: linux_amd64}
-          - {os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, asset: linux_arm64}
+          # Linux builds are static (musl), so they run on any distribution.
+          - {os: ubuntu-24.04, target: x86_64-unknown-linux-musl, asset: linux_amd64}
+          - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, asset: linux_arm64}
           - {os: macos-15-intel, target: x86_64-apple-darwin, asset: darwin_amd64}
           - {os: macos-15, target: aarch64-apple-darwin, asset: darwin_arm64}
-          - {os: windows-2025, target: x86_64-pc-windows-msvc, asset: windows_amd64}
-          - {os: windows-11-arm, target: aarch64-pc-windows-msvc, asset: windows_arm64}
+          # A static C runtime, so Windows needs no Visual C++ redistributable.
+          - {os: windows-2025, target: x86_64-pc-windows-msvc, asset: windows_amd64, rustflags: -C target-feature=+crt-static}
+          - {os: windows-11-arm, target: aarch64-pc-windows-msvc, asset: windows_arm64, rustflags: -C target-feature=+crt-static}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
       TARGET: ${{ matrix.target }}
       ASSET: ${{ matrix.asset }}
+      RUSTFLAGS: ${{ matrix.rustflags }}
     defaults:
       run:
         shell: bash
@@ -36,6 +44,8 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup target add "$TARGET"
+      - if: endsWith(matrix.target, '-musl')
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
       - run: cargo build --release --locked --target "$TARGET"
       - name: Package and test the archived binary
         run: |
@@ -45,6 +55,11 @@ jobs:
           binary=coolify
           if [[ "$ASSET" == windows_* ]]; then
             binary=coolify.exe
+          fi
+          if [[ "$TARGET" == *-musl ]]; then
+            info=$(file "$dir/$binary")
+            echo "$info"
+            [[ "$info" == *static* ]]
           fi
           test "$("$dir/$binary" version)" = "$version"
           base="coolify_${version}_${ASSET}"
@@ -64,9 +79,47 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  publish:
-    needs: package
+  sbom:
+    needs: [ci, security]
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Update the version and the SHA-256 of its x86_64 musl archive together.
+      CYCLONEDX_VERSION: 0.5.10
+      CYCLONEDX_SHA256: 528be9dd99ae522c3ee14fb881fd0cbf51767e8f12b74248f437e6a66b1a3c1b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cargo-cyclonedx
+        run: |
+          name=cargo-cyclonedx-x86_64-unknown-linux-musl
+          curl -qfsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/$name.tar.xz" \
+            "https://github.com/CycloneDX/cyclonedx-rust-cargo/releases/download/cargo-cyclonedx-${CYCLONEDX_VERSION}/$name.tar.xz"
+          echo "${CYCLONEDX_SHA256}  $RUNNER_TEMP/$name.tar.xz" | sha256sum --check --strict
+          tar -xJf "$RUNNER_TEMP/$name.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - name: Generate the SBOM
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          cargo cyclonedx --format json --spec-version 1.5 --target all \
+            --override-filename "coolify_${version}_sbom.cdx"
+          mkdir dist
+          mv "coolify_${version}_sbom.cdx.json" dist/
+          git diff --exit-code Cargo.lock
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-sbom
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [package, sbom]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Add required reviewers to this environment in the repository settings
+    # to make each release wait for approval.
+    environment: release
     permissions:
       contents: write
       attestations: write
@@ -79,8 +132,8 @@ jobs:
           merge-multiple: true
       - name: Generate checksums
         working-directory: dist
-        run: sha256sum *.tar.gz *.zip > checksums.txt
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        run: sha256sum ./*.tar.gz ./*.zip ./*.cdx.json | sed 's| \./| |' > checksums.txt
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*
       - name: Publish verified archives

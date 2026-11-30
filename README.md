@@ -51,7 +51,7 @@ With `--format json`, a failed command prints one JSON line on stderr: `{"error"
 
 ## Releases
 
-A Git tag matching `v<Cargo.toml version>` starts the release workflow. It tests and packages the CLI for Linux, macOS, and Windows on x86-64 and ARM64. Each release includes SHA-256 checksums and GitHub artifact attestations.
+A Git tag matching `v<Cargo.toml version>` starts the release workflow. It tests and packages the CLI for Linux, macOS, and Windows on x86-64 and ARM64. Linux binaries are static (musl), and Windows binaries need no Visual C++ runtime. Each release includes a CycloneDX SBOM, SHA-256 checksums, and GitHub artifact attestations. The publish job uses the `release` environment, so you can require an approval in the repository settings.
 
 ## License
 
