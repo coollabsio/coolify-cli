@@ -132,3 +132,36 @@ fn answers_to_changes_hide_values() {
         assert_eq!(value["real_value"], "********", "{args:?}");
     }
 }
+
+/// A value from stdin loses only its last line end (also `\r\n`), and
+/// stdin longer than 1 MB is an error, not a value cut short.
+#[test]
+fn stdin_values_keep_their_content() {
+    let (_, _, sent) = call(
+        &["shared-env", "team", "create", "--key", "K", "--value", "-"],
+        "a\r\nb\r\n",
+        "{}",
+    );
+    let body: Value = serde_json::from_str(&sent).unwrap();
+    assert_eq!(body["value"], "a\r\nb");
+
+    let f = Fixture::new("http://127.0.0.1:1");
+    let big = "x".repeat((1 << 20) + 1);
+    let out = f.run_with_stdin(
+        &[
+            "shared-env",
+            "team",
+            "create",
+            "--key",
+            "K",
+            "--value",
+            "-",
+            "--context",
+            "second",
+        ],
+        &[],
+        &big,
+    );
+    assert_eq!(out.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Stdin has more than 1024 KB"));
+}

@@ -397,13 +397,32 @@ pub fn value_or_stdin(input: &str) -> Result<String> {
     if input != "-" {
         return Ok(input.to_owned());
     }
+    let text = read_stdin(1 << 20)?;
+    // A trailing new line from `echo` (or `\r\n` on Windows) is not part of
+    // the value.
+    let value = text
+        .strip_suffix("\r\n")
+        .or_else(|| text.strip_suffix('\n'))
+        .unwrap_or(&text);
+    Ok(value.to_owned())
+}
+
+/// Reads all of stdin, at most `limit` bytes. Longer input is an error, so
+/// a value is never cut short without a word.
+fn read_stdin(limit: u64) -> Result<String> {
+    use std::io::Read;
     let mut text = String::new();
-    std::io::Read::read_to_string(
-        &mut std::io::Read::take(std::io::stdin(), 1 << 20),
-        &mut text,
-    )
-    .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
-    Ok(text.strip_suffix('\n').unwrap_or(&text).to_owned())
+    std::io::stdin()
+        .take(limit + 1)
+        .read_to_string(&mut text)
+        .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
+    if text.len() as u64 > limit {
+        return Err(Error::config(format!(
+            "Stdin has more than {} KB, the most this CLI reads.",
+            limit / 1024
+        )));
+    }
+    Ok(text)
 }
 
 /// The content of a file, a file path, or `-` for stdin: a path that
@@ -423,13 +442,7 @@ pub fn file_or_text(input: &str) -> Result<String> {
 /// for hidden at a terminal. Without either, the command needs `flag`.
 pub fn secret(ui: Ui, stdin: bool, command: &str, flag: &str, question: &str) -> Result<String> {
     if stdin {
-        let mut text = String::new();
-        std::io::Read::read_to_string(
-            &mut std::io::Read::take(std::io::stdin(), 64 * 1024),
-            &mut text,
-        )
-        .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
-        let text = text.trim().to_owned();
+        let text = read_stdin(64 * 1024)?.trim().to_owned();
         if text.is_empty() {
             return Err(Error::config("Stdin was empty."));
         }

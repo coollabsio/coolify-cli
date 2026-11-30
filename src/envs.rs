@@ -179,21 +179,6 @@ fn find(items: Vec<Value>, key: &str, owner: &Owner, uuid: &str) -> Result<Value
         })
 }
 
-/// A value from a flag, or from stdin for `-`.
-fn value(input: String) -> Result<String> {
-    if input != "-" {
-        return Ok(input);
-    }
-    let mut text = String::new();
-    std::io::Read::read_to_string(
-        &mut std::io::Read::take(std::io::stdin(), 1 << 20),
-        &mut text,
-    )
-    .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
-    // A trailing new line from `echo` is not part of the value.
-    Ok(text.strip_suffix('\n').unwrap_or(&text).to_owned())
-}
-
 pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
     match command {
         Env::List {
@@ -210,7 +195,7 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
         } => {
             let mut body = Map::new();
             put(&mut body, "key", Some(&key));
-            put(&mut body, "value", Some(value(text)?));
+            put(&mut body, "value", Some(resource::value_or_stdin(&text)?));
             options.put(&mut body);
             let message = format!("Added {key}.");
             send(
@@ -240,7 +225,7 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
             let key = item["key"].as_str().unwrap_or(&key).to_owned();
             let mut body = Map::new();
             put(&mut body, "key", Some(&key));
-            put(&mut body, "value", Some(value(text)?));
+            put(&mut body, "value", Some(resource::value_or_stdin(&text)?));
             options.put(&mut body);
             let message = format!("Updated {key}.");
             send(
