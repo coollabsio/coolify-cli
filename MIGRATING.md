@@ -105,6 +105,14 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `integration-token` keeps `create` (`--provider`, `--name`, `--provider-token-stdin`, `--metadata`) and adds `list`, `get`, `update`, `delete` (asks first), and `sync-zones`.
 - `s3` adds `--type` (s3, sftp, ftps, webdav), `--use-path-style-endpoint`, `--skip-tls-verification`, and `--private-key-uuid`. `teams update` adds `--scan-images-on-new-servers`.
 
+## Git apps and tags
+
+- `github` (also `gh`, `github-app`, `github-apps`) keeps `list`, `get`, `create`, `update`, `delete`, `repos`, and `branches`; `gitlab` (also `gl`) keeps `list`, `get`, `create`, `update`, and `delete`. The flags are the same, and an app can be named by its ID or its UUID.
+- `--client-secret`, `--webhook-secret`, and `--webhook-token` take `-` to read the secret from stdin (one of them per command).
+- `github delete` and `gitlab delete` ask first, like v1; `-f` and `--force` skip the question.
+- New: `gitea list`.
+- `tag` (also `tags`) keeps `list`, `create`, `update`, and `delete`. **Breaking:** `tag delete` now asks first; v1 didn't, so scripts must add `--yes`.
+
 ## Applications
 
 - `app` (also `apps`, `application`, `applications`) keeps `list`, `get`, `update`, `delete`, `start` (also `deploy`), `stop`, `restart`, `logs`, `move`, `clone`, `rollback images` / `run`, and `destinations list` / `add` / `remove`, with the same arguments and flags.
@@ -190,5 +198,5 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `github`, `gitlab`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `audit`, `config` (coolify.json), and `mcp`
+- `sharedenv`, `notification`, `settings`, `firewall`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

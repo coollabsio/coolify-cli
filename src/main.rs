@@ -26,6 +26,7 @@ mod deploy;
 mod destination;
 mod envs;
 mod error;
+mod git_apps;
 mod keys;
 mod prefs;
 mod project;
@@ -120,6 +121,18 @@ enum Command {
     /// Manage cloud-init scripts for new cloud servers.
     #[command(subcommand, alias = "cloud-init-scripts")]
     CloudInit(s3::CloudInit),
+    /// Manage the GitHub Apps that read private repositories.
+    #[command(subcommand, aliases = ["gh", "github-app", "github-apps"])]
+    Github(git_apps::Github),
+    /// Manage the GitLab apps that read private repositories.
+    #[command(subcommand, aliases = ["gl", "gitlab-app", "gitlab-apps"])]
+    Gitlab(git_apps::Gitlab),
+    /// List the Gitea apps that read private repositories.
+    #[command(subcommand, aliases = ["gitea-app", "gitea-apps"])]
+    Gitea(git_apps::Gitea),
+    /// Manage the team's tags.
+    #[command(subcommand, alias = "tags")]
+    Tag(git_apps::Tag),
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
@@ -341,6 +354,10 @@ fn main() -> ExitCode {
         Command::IntegrationToken(command) => keys::integration_token(command, ui, json),
         Command::S3(command) => s3::run(command, ui, json),
         Command::CloudInit(command) => s3::cloud_init(command, ui, json),
+        Command::Github(command) => git_apps::github(command, ui, json),
+        Command::Gitlab(command) => git_apps::gitlab(command, ui, json),
+        Command::Gitea(command) => git_apps::gitea(command, ui, json),
+        Command::Tag(command) => git_apps::tag(command, ui, json),
         Command::Server(command) => server::run(command, ui, json),
         Command::Service(command) => service::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),
