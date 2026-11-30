@@ -53,8 +53,9 @@ pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
             }
             target
         }
-        None if mirror.is_some() => {
-            crate::missing("update", "a VERSION (COOLIFY_DOWNLOAD_URL needs one)")
+        // `--check` asks GitHub; only a download from a mirror needs a version.
+        None if mirror.is_some() && !args.check => {
+            crate::conflict("COOLIFY_DOWNLOAD_URL needs a version: `coolify update VERSION`")
         }
         None => {
             let agent = agent.clone();
@@ -100,7 +101,7 @@ pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
     let binary = unpack(dir.path(), &archive, &bytes)?;
     check_binary(&binary, &target)?;
     replace(&binary, &exe)?;
-    let value = json!({ "version": target, "previous": CURRENT, "path": exe, "updated": true });
+    let value = json!({ "version": target, "previous": CURRENT, "path": exe.display().to_string(), "updated": true });
     let message = format!("Updated Coolify CLI from {CURRENT} to {target}.");
     resource::report(ui, json, &value, &message);
     Ok(())
@@ -132,11 +133,17 @@ fn download(agent: &Agent, url: &str, limit: u64) -> Result<Vec<u8>> {
             .limit(limit)
             .read_to_vec()
             .map_err(|e| failed().cause(e.to_string())),
-        404 => Err(
-            Error::not_found(format!("{url} doesn't exist.")).hint(format!(
-                "Check the version on https://github.com/{REPO}/releases."
-            )),
-        ),
+        404 if url.starts_with("https://github.com/")
+            || url.starts_with("https://api.github.com/") =>
+        {
+            Err(
+                Error::not_found(format!("{url} doesn't exist.")).hint(format!(
+                    "Check the version on https://github.com/{REPO}/releases."
+                )),
+            )
+        }
+        404 => Err(Error::not_found(format!("{url} doesn't exist."))
+            .hint("Check the version and the mirror address (COOLIFY_DOWNLOAD_URL).")),
         status => Err(failed().cause(format!("GET {url} returned {status}"))),
     }
 }
@@ -226,10 +233,7 @@ fn unpack(dir: &Path, archive: &str, bytes: &[u8]) -> Result<PathBuf> {
         PathBuf::from("tar")
     };
     let flags = if cfg!(windows) { "-xf" } else { "-xzf" };
-    let failed = || {
-        Error::config(format!("Couldn't unpack {archive}."))
-            .hint("`coolify update` needs tar. Install it, or use the install script.")
-    };
+    let failed = || Error::config(format!("Couldn't unpack {archive}."));
     let status = Command::new(&tar)
         .arg(flags)
         .arg(&path)
@@ -237,9 +241,15 @@ fn unpack(dir: &Path, archive: &str, bytes: &[u8]) -> Result<PathBuf> {
         .arg(dir)
         .arg(binary)
         .status()
-        .map_err(|e| failed().cause(e.to_string()))?;
+        .map_err(|e| {
+            failed()
+                .hint("`coolify update` needs tar. Install it, or use the install script.")
+                .cause(e.to_string())
+        })?;
     if !status.success() {
-        return Err(failed().cause(format!("tar exited with {status}")));
+        return Err(failed()
+            .hint("The archive may not hold a coolify binary. Nothing changed.")
+            .cause(format!("tar exited with {status}")));
     }
     Ok(dir.join(binary))
 }
@@ -304,20 +314,29 @@ fn replace(new: &Path, exe: &Path) -> Result<()> {
     staged.persist(exe).map(drop).map_err(|e| denied(e.error))
 }
 
-/// A semantic version: the three numbers and the pre-release parts.
+/// A release version: the three numbers and the pre-release parts. Build
+/// metadata (`+…`) and numbers with leading zeros are not release tags, so
+/// they are refused.
 fn parse(version: &str) -> Option<([u64; 3], Vec<&str>)> {
-    let version = version.split('+').next()?;
     let (core, pre) = version
         .split_once('-')
         .map_or((version, None), |(c, p)| (c, Some(p)));
-    let mut numbers = core.split('.').map(|n| n.parse::<u64>().ok());
+    // Only digits, and no leading zero (`01`), as SemVer says.
+    let number = |n: &str| {
+        let digits = !n.is_empty() && n.chars().all(|c| c.is_ascii_digit());
+        (digits && (n == "0" || !n.starts_with('0'))).then(|| n.parse::<u64>().ok())?
+    };
+    let mut numbers = core.split('.').map(number);
     let core = [numbers.next()??, numbers.next()??, numbers.next()??];
     if numbers.next().is_some() {
         return None;
     }
     let pre: Vec<&str> = pre.map(|p| p.split('.').collect()).unwrap_or_default();
     let valid = |part: &&str| {
-        !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        let numeric = part.chars().all(|c| c.is_ascii_digit());
+        !part.is_empty()
+            && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            && !(numeric && part.len() > 1 && part.starts_with('0'))
     };
     pre.iter().all(valid).then_some((core, pre))
 }
@@ -375,7 +394,7 @@ mod tests {
             assert_eq!(compare(pair[0], pair[1]), Some(Less), "{pair:?}");
             assert_eq!(compare(pair[1], pair[0]), Some(Greater), "{pair:?}");
         }
-        assert_eq!(compare("1.0.0+build", "1.0.0"), Some(Equal));
+        assert_eq!(compare("1.0.0", "1.0.0"), Some(Equal));
         for bad in [
             "1.0",
             "1.0.0.0",
@@ -384,9 +403,19 @@ mod tests {
             "1.0.0-a..b",
             "1.0.0-a/b",
             "x.1.0",
+            "1.0.0+build",
+            "1.2.3+",
+            "01.2.3",
+            "1.2.3-alpha.01",
+            "+1.2.3",
+            "1.+2.3",
         ] {
             assert!(parse(bad).is_none(), "{bad}");
         }
+        for good in ["0.0.0", "10.20.30", "1.0.0-0", "1.0.0-alpha.0", "1.0.0-0a"] {
+            assert!(parse(good).is_some(), "{good}");
+        }
+        assert!(parse("").is_none());
     }
 
     #[test]
