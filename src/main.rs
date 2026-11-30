@@ -36,6 +36,7 @@ mod storage;
 mod styles;
 mod tags;
 mod tasks;
+mod teams;
 mod ui;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
@@ -94,6 +95,12 @@ enum Command {
     /// Manage standalone databases.
     #[command(subcommand, aliases = ["databases", "db"])]
     Database(database::Command),
+    /// List every resource: applications, services, and databases.
+    #[command(subcommand, alias = "resources")]
+    Resource(teams::Resource),
+    /// Show teams and their members.
+    #[command(subcommand, alias = "team")]
+    Teams(teams::Teams),
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
@@ -308,6 +315,8 @@ fn main() -> ExitCode {
         Command::App(command) => app::run(command, ui, json),
         Command::Deploy(command) => deploy::run(command, ui, json),
         Command::Database(command) => database::run(command, ui, json),
+        Command::Resource(command) => teams::resources(command, ui, json),
+        Command::Teams(command) => teams::teams(command, ui, json),
         Command::Server(command) => server::run(command, ui, json),
         Command::Service(command) => service::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),
