@@ -1,4 +1,5 @@
-use crate::{api::Client, error::Result};
+use crate::{api::Client, error::Result, ui::Ui};
+use console::style;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -14,24 +15,41 @@ pub struct Project {
     pub extra: Map<String, Value>,
 }
 
-pub fn list(client: &Client, json: bool) -> Result<()> {
-    let projects: Vec<Project> = client.get("/projects")?;
+pub fn list(client: &Client, ui: Ui, json: bool) -> Result<()> {
+    let projects: Vec<Project> = ui.spin("Loading projects", || client.get("/projects"))?;
     if json {
         println!(
             "{}",
             serde_json::to_string(&projects).expect("projects serialize to JSON")
         );
-    } else {
-        println!("UUID\tNAME\tDESCRIPTION");
-        for p in projects {
-            println!(
-                "{}\t{}\t{}",
-                p.uuid.escape_debug(),
-                p.name.escape_debug(),
-                p.description.as_deref().unwrap_or("").escape_debug()
-            );
-        }
+        return Ok(());
     }
+    if ui.rich() && projects.is_empty() {
+        eprintln!("{}", style("No projects yet.").for_stderr().dim());
+        return Ok(());
+    }
+    let rows: Vec<_> = projects
+        .iter()
+        .map(|p| {
+            let (uuid, name) = (p.uuid.escape_debug(), p.name.escape_debug());
+            let description = p.description.as_deref().unwrap_or("").escape_debug();
+            if ui.rich() {
+                vec![
+                    style(name).bold().to_string(),
+                    style(uuid).dim().to_string(),
+                    description.to_string(),
+                ]
+            } else {
+                vec![uuid.to_string(), name.to_string(), description.to_string()]
+            }
+        })
+        .collect();
+    let header: &[&str] = if ui.rich() {
+        &["NAME", "UUID", "DESCRIPTION"]
+    } else {
+        &["UUID", "NAME", "DESCRIPTION"]
+    };
+    ui.table(header, &rows);
     Ok(())
 }
 

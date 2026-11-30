@@ -60,6 +60,10 @@ COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=... coolify project list
 
 The project list follows `GET /api/v1/projects` in the pinned API schema. See [API schema](#api-schema).
 
+## Output
+
+At a terminal, commands show aligned tables with colors, a spinner during API calls, the instance they use, and errors with a next step. When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, the output is plain and stable: tab-separated rows with a header line. `--format json` always prints JSON. Spinners and status lines go to stderr, so stdout has only data. Set `NO_COLOR=1` to turn off colors.
+
 ## Docker
 
 Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/shadowarcanist/coolify-cli-v2`. Tags: the exact version on every release, and `latest` on stable releases only. The image has only the static binary, runs as UID 65532, and has a GitHub build provenance attestation.

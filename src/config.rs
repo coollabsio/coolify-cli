@@ -3,7 +3,11 @@
 //! Both CLIs share the file, so a write keeps every field this CLI does not
 //! know, and writes `default` only when it is true, like Go's `omitempty`.
 
-use crate::error::{Error, Result};
+use crate::{
+    error::{Error, Result},
+    ui::Ui,
+};
+use console::style;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
@@ -195,16 +199,24 @@ pub fn check_url(url: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn print(rows: &[Summary], json: bool) {
+pub fn print(ui: Ui, rows: &[Summary], json: bool) {
     if json {
         println!(
             "{}",
             serde_json::to_string(rows).expect("contexts serialize to JSON")
         );
-    } else {
-        println!("NAME\tURL\tDEFAULT");
-        for row in rows {
-            println!("{}\t{}\t{}", row.name, row.fqdn, row.default);
-        }
+        return;
     }
+    let cells: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            let default = match (ui.rich(), row.default) {
+                (true, true) => style("●").green().to_string(),
+                (true, false) => String::new(),
+                (false, default) => default.to_string(),
+            };
+            vec![row.name.to_owned(), row.fqdn.to_owned(), default]
+        })
+        .collect();
+    ui.table(&["NAME", "URL", "DEFAULT"], &cells);
 }

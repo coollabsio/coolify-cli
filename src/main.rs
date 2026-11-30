@@ -2,6 +2,7 @@ mod api;
 mod config;
 mod error;
 mod project;
+mod ui;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 use std::{env, io, process::ExitCode};
@@ -75,6 +76,7 @@ struct ApiArgs {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.format == Format::Json;
+    let ui = ui::Ui::new(json);
     let Some(command) = cli.command else {
         // A bare `coolify` shows help and succeeds, like `coolify --help`.
         Cli::command().print_help().ok();
@@ -93,34 +95,29 @@ fn main() -> ExitCode {
             clap_complete::generate(shell, &mut Cli::command(), "coolify", &mut io::stdout());
             Ok(())
         }
-        Command::Context(command) => context(command, json),
+        Command::Context(command) => context(command, ui, json),
         Command::Project(ProjectCommand::List(api)) => {
-            client(&api).and_then(|client| project::list(&client, json))
+            client(&api, ui).and_then(|client| project::list(&client, ui, json))
         }
     };
     if let Err(error) = result {
-        if json {
-            eprintln!("{}", error.to_json());
-        } else {
-            eprintln!("error: {error}");
-            if let Some(hint) = error.next_step() {
-                eprintln!("hint: {hint}");
-            }
-        }
+        ui.error(&error);
         return ExitCode::from(error.exit_code());
     }
     ExitCode::SUCCESS
 }
 
-/// Builds an API client. Precedence: `--context`, then `COOLIFY_URL` with
-/// `COOLIFY_TOKEN`, then the default context in the config file.
-fn client(args: &ApiArgs) -> error::Result<api::Client> {
+/// Builds an API client and names its instance. Precedence: `--context`,
+/// then `COOLIFY_URL` with `COOLIFY_TOKEN`, then the default context.
+fn client(args: &ApiArgs, ui: ui::Ui) -> error::Result<api::Client> {
     if args.context.is_none() {
         let var = |name| env::var(name).ok().filter(|v: &String| !v.is_empty());
         match (var("COOLIFY_URL"), var("COOLIFY_TOKEN")) {
             (Some(url), Some(token)) => {
                 config::check_url(&url)?;
-                return api::Client::new(&url, Some(&token));
+                let client = api::Client::new(&url, Some(&token))?;
+                ui.instance("COOLIFY_URL", &url);
+                return Ok(client);
             }
             (None, None) => {}
             _ => {
@@ -132,24 +129,30 @@ fn client(args: &ApiArgs) -> error::Result<api::Client> {
     }
     let cfg = config::Config::load(&config::path()?)?;
     let row = cfg.select(args.context.as_deref())?;
-    api::Client::new(&row.fqdn, row.token.as_deref())
+    let client = api::Client::new(&row.fqdn, row.token.as_deref())?;
+    ui.instance(&row.name, &row.fqdn);
+    Ok(client)
 }
 
-fn context(command: ContextCommand, json: bool) -> error::Result<()> {
+fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()> {
     let path = config::path()?;
     match command {
         ContextCommand::List => {
             let cfg = config::Config::load(&path)?;
             let rows: Vec<_> = cfg.instances().iter().map(Into::into).collect();
-            config::print(&rows, json);
+            config::print(ui, &rows, json);
         }
         ContextCommand::Get { name } => {
             let cfg = config::Config::load(&path)?;
-            config::print(&[cfg.select(Some(&name))?.into()], json);
+            config::print(ui, &[cfg.select(Some(&name))?.into()], json);
         }
         ContextCommand::Use { name } => {
             let cfg = config::Config::switch(&path, &name)?;
-            config::print(&[cfg.select(Some(&name))?.into()], json);
+            if ui.rich() {
+                ui.success(&format!("Default context is now {name}"));
+            } else {
+                config::print(ui, &[cfg.select(Some(&name))?.into()], json);
+            }
         }
     }
     Ok(())
