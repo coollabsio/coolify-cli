@@ -835,7 +835,6 @@ Usage: coolify app storage create [OPTIONS] --type <KIND> --mount-path <MOUNT_PA
   --type <KIND>  (required; values: persistent, file)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container (required)
   --name <NAME>  The volume name (persistent only)
-  --host-path <HOST_PATH>  The host path (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
   --is-directory  Mount a directory instead of a file (file only)
   --fs-path <FS_PATH>  The host directory (file only; needed with --is-directory)
@@ -853,7 +852,6 @@ Usage: coolify app storage update [OPTIONS] --uuid <STORAGE> --type <KIND> <UUID
   --is-preview-suffix-enabled <BOOL>  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container
-  --host-path <HOST_PATH>  The host path (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
 
 ## coolify app storage delete
@@ -1786,7 +1784,6 @@ Usage: coolify service storage create [OPTIONS] --type <KIND> --mount-path <MOUN
   --type <KIND>  (required; values: persistent, file)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container (required)
   --name <NAME>  The volume name (persistent only)
-  --host-path <HOST_PATH>  The host path (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
   --is-directory  Mount a directory instead of a file (file only)
   --fs-path <FS_PATH>  The host directory (file only; needed with --is-directory)
@@ -1804,7 +1801,6 @@ Usage: coolify service storage update [OPTIONS] --uuid <STORAGE> --type <KIND> <
   --is-preview-suffix-enabled <BOOL>  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container
-  --host-path <HOST_PATH>  The host path (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
 
 ## coolify service storage delete
@@ -2511,7 +2507,6 @@ Usage: coolify database storage create [OPTIONS] --type <KIND> --mount-path <MOU
   --type <KIND>  (required; values: persistent, file)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container (required)
   --name <NAME>  The volume name (persistent only)
-  --host-path <HOST_PATH>  The host path (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
   --is-directory  Mount a directory instead of a file (file only)
   --fs-path <FS_PATH>  The host directory (file only; needed with --is-directory)
@@ -2529,7 +2524,6 @@ Usage: coolify database storage update [OPTIONS] --uuid <STORAGE> --type <KIND> 
   --is-preview-suffix-enabled <BOOL>  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container
-  --host-path <HOST_PATH>  The host path (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
 
 ## coolify database storage delete

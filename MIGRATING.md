@@ -142,6 +142,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app env delete` takes the key or the UUID, and asks first; `-f` and `--force` skip the question.
 - `app env sync` keeps `-f FILE` and its flags; `-f -` reads the file from stdin, and `export KEY=value` lines work. It prints one summary line.
 - `app storage` (also `storages`) keeps `list`, `create`, `update`, `delete`, `set-backup`, `delete-backup`, and `run-backup`, with the same flags; `app run-storage-backup` stays too. `storage update` drops the old `--id`; use `--uuid`. `--content -` reads the file content from stdin. `set-backup` adds `--s3-storage-uuids` and `--missing-backup-notification-days`.
+- **Breaking:** `storage create` and `storage update` (for apps, services, and databases) drop `--host-path`. Coolify refuses the field ("host_path: This field is not allowed."), so it never worked in v1.
 - `app storage delete` and `delete-backup` ask first. **Breaking:** v1 didn't ask, so scripts must add `--yes`.
 - `app tag` (also `tags`) keeps `list`, `add`, and `remove`. `add` takes more than one name.
 - `app task` (also `tasks`, `scheduled-task`, `scheduled-tasks`) keeps `list`, `create`, `update`, `delete`, `executions`, and `execute` (also `execute-task`). `create` and `update` add `--use-shell`.

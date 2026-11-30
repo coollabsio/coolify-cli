@@ -83,9 +83,6 @@ pub struct CreateArgs {
     /// The volume name (persistent only).
     #[arg(long)]
     name: Option<String>,
-    /// The host path (persistent only).
-    #[arg(long)]
-    host_path: Option<String>,
     /// The file content (file only), or `-` to read it from stdin.
     #[arg(long)]
     content: Option<String>,
@@ -119,9 +116,6 @@ pub struct UpdateArgs {
     /// Where it is mounted in the container.
     #[arg(long)]
     mount_path: Option<String>,
-    /// The host path (persistent only).
-    #[arg(long)]
-    host_path: Option<String>,
     /// The file content (file only), or `-` to read it from stdin.
     #[arg(long)]
     content: Option<String>,
@@ -363,7 +357,6 @@ fn create(owner: &Owner, args: CreateArgs, ui: Ui, json: bool) -> Result<()> {
     put(&mut body, "type", Some(args.kind));
     put(&mut body, "mount_path", Some(&args.mount_path));
     put(&mut body, "name", args.name);
-    put(&mut body, "host_path", args.host_path);
     put(&mut body, "content", content(args.content)?);
     put(&mut body, "is_directory", args.is_directory.then_some(true));
     put(&mut body, "fs_path", args.fs_path);
@@ -391,7 +384,6 @@ fn update(owner: &Owner, args: UpdateArgs, ui: Ui, json: bool) -> Result<()> {
     );
     put(&mut body, "name", args.name);
     put(&mut body, "mount_path", args.mount_path);
-    put(&mut body, "host_path", args.host_path);
     put(&mut body, "content", content(args.content)?);
     let message = format!("Updated storage {}.", args.storage);
     send(
