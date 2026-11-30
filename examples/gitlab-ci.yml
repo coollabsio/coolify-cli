@@ -1,0 +1,17 @@
+# Add to .gitlab-ci.yml. In Settings > CI/CD > Variables, add COOLIFY_URL
+# and COOLIFY_TOKEN. Mark COOLIFY_TOKEN as masked and protected.
+variables:
+  COOLIFY_VERSION: 0.1.0-alpha.1
+
+coolify-projects:
+  image: alpine:3.22
+  before_script:
+    - apk add --no-cache curl
+    # The script comes from the release tag and checks the archive's SHA-256.
+    - >-
+      curl -fsSL "https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/v${COOLIFY_VERSION}/scripts/install.sh"
+      | sh -s -- --version "$COOLIFY_VERSION" --dir /usr/local/bin
+  script:
+    - coolify project list --format json
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
