@@ -23,6 +23,8 @@ mod context;
 mod error;
 mod prefs;
 mod project;
+mod resource;
+mod server;
 mod styles;
 mod ui;
 
@@ -44,6 +46,10 @@ struct Cli {
     /// Plain output: no mascot, animation, or colors.
     #[arg(long, short, global = true)]
     quiet: bool,
+    /// Show secrets such as tokens, passwords, and keys. They are hidden
+    /// by default.
+    #[arg(long, short = 's', global = true)]
+    show_sensitive: bool,
     /// How the CLI looks at a terminal, for this run only. To keep a style,
     /// use `coolify style`.
     #[arg(long, global = true, value_enum)]
@@ -66,6 +72,9 @@ enum Command {
     /// Manage projects on a Coolify instance.
     #[command(subcommand)]
     Project(ProjectCommand),
+    /// Manage the servers that Coolify deploys to.
+    #[command(subcommand)]
+    Server(server::Command),
     /// Send a request to any Coolify API endpoint and print the answer.
     #[command(after_help = "\
 The path is the part after /api/v1. The API reference lists every
@@ -246,7 +255,8 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.format == Format::Json;
     let (current, style_warning) = styles::resolve(cli.style);
-    let ui = ui::Ui::new(json, cli.quiet, cli.verbose, current.style);
+    let ui =
+        ui::Ui::new(json, cli.quiet, cli.verbose, current.style).with_sensitive(cli.show_sensitive);
     if let (Some(warning), true) = (&style_warning, ui.rich()) {
         ui.warn(warning);
     }
@@ -276,6 +286,7 @@ fn main() -> ExitCode {
             styles::run(ui, json, name, list, current, style_warning.as_ref())
         }
         Command::Api(request) => api_request(request, ui),
+        Command::Server(command) => server::run(command, ui, json),
         Command::Project(ProjectCommand::List(api)) => {
             client(&api).and_then(|(client, label)| project::list(client, &label, ui, json))
         }

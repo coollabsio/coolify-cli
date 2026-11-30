@@ -77,6 +77,22 @@ COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=... coolify project list
 
 The project list follows `GET /api/v1/projects` in the pinned API schema. See [API schema](#api-schema).
 
+## Servers
+
+```sh
+coolify server list
+coolify server get UUID              # --resources lists what runs on it
+coolify server add web-1 203.0.113.7 PRIVATE_KEY_UUID --role both --validate
+coolify server update UUID --name web-2 --concurrent-builds 4
+coolify server validate UUID --install
+coolify server domains UUID
+coolify server remove UUID           # asks first; --yes skips the question
+```
+
+`server remove --force` also deletes the resources on the server, and `--delete-from-provider` also deletes the server at Hetzner, Vultr, or DigitalOcean. Without a terminal, `remove` needs `--yes`, so a script never deletes by accident.
+
+Secrets in API answers (tokens, passwords, API and license keys) show as `********` in every format. Pass `-s` (`--show-sensitive`) to see them. Coolify sends them only to tokens with the `read:sensitive` permission.
+
 ## Any API endpoint
 
 `coolify api` sends one request to any endpoint of the [Coolify API](https://coolify.io/docs/api/overview), with the token of the current context. It works like `gh api`:

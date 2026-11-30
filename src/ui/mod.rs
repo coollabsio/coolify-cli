@@ -42,12 +42,14 @@ enum Mode {
 }
 
 #[derive(Clone, Copy)]
+#[allow(clippy::struct_excessive_bools)] // Separate settings, not the states of one machine.
 pub struct Ui {
     mode: Mode,
     can_prompt: bool,
     verbose: bool,
     unicode: bool,
     style: Style,
+    sensitive: bool,
 }
 
 impl Ui {
@@ -79,6 +81,7 @@ impl Ui {
             verbose,
             unicode: mascot::unicode(),
             style,
+            sensitive: false,
         }
     }
 
@@ -91,6 +94,7 @@ impl Ui {
             verbose: false,
             unicode,
             style: Style::Coolify,
+            sensitive: false,
         }
     }
 
@@ -112,6 +116,18 @@ impl Ui {
     pub fn with_style(mut self, style: Style) -> Self {
         self.style = style;
         self
+    }
+
+    /// The same UI, showing secrets (tokens, passwords, keys) instead of
+    /// hiding them.
+    #[must_use]
+    pub fn with_sensitive(mut self, sensitive: bool) -> Self {
+        self.sensitive = sensitive;
+        self
+    }
+
+    pub fn sensitive(self) -> bool {
+        self.sensitive
     }
 
     pub fn rich(self) -> bool {
