@@ -3,6 +3,9 @@ use std::fmt;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// The longest cause that is kept, in characters.
+const CAUSE_LIMIT: usize = 500;
+
 /// The kind of a failure. Each kind has a stable exit code and name, so
 /// scripts and agents can react without parsing the message. Exit code 2
 /// (usage) is reserved for argument errors, which clap reports.
@@ -74,9 +77,18 @@ impl Error {
     }
 
     /// Keeps the raw detail behind the message. Only `--verbose` shows it.
+    /// A cause can hold server text, such as an error page, so control
+    /// characters (escape codes included) become spaces and long text is
+    /// cut: it can never move the cursor or recolor the terminal.
     #[must_use]
     pub fn cause(mut self, cause: impl Into<String>) -> Self {
-        self.cause = Some(cause.into());
+        let cause: String = cause
+            .into()
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(CAUSE_LIMIT)
+            .collect();
+        self.cause = Some(cause);
         self
     }
 
@@ -141,3 +153,18 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use super::Error;
+
+    #[test]
+    fn causes_cannot_hold_escape_codes() {
+        let error = Error::api("x").cause("503: \x1b[2J\x1b]8;;evil\x07gone\nnext");
+        let cause = error.raw_cause().unwrap();
+        assert!(!cause.chars().any(char::is_control), "{cause:?}");
+        assert!(cause.contains("gone"));
+        let long = Error::api("x").cause("a".repeat(10_000));
+        assert_eq!(long.raw_cause().unwrap().len(), super::CAUSE_LIMIT);
+    }
+}
