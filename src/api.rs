@@ -123,8 +123,14 @@ fn classify(error: &ureq::Error) -> Net {
 
 fn classify_io(error: &io::Error) -> Net {
     use io::ErrorKind as K;
+    // Windows reports a resolver failure as a WSA code (WSAHOST_NOT_FOUND
+    // to WSANO_DATA); its text is in the system language.
+    if cfg!(windows) && matches!(error.raw_os_error(), Some(11001..=11004)) {
+        return Net::Dns;
+    }
+    // Elsewhere std reports it as text: "failed to lookup address
+    // information: ...", in English, as Rust never calls setlocale.
     let text = error.to_string().to_ascii_lowercase();
-    // The resolver reports failures only as text, which differs per system.
     let dns = [
         "lookup address",
         "name or service not known",
@@ -330,6 +336,16 @@ mod tests {
     use super::{Net, check_transport, classify, network_error, status_error, unencrypted};
     use crate::error::Kind;
     use std::io;
+
+    /// The code, not the localized text, marks a DNS failure on Windows.
+    #[cfg(windows)]
+    #[test]
+    fn windows_dns_codes_are_dns() {
+        for code in 11001..=11004 {
+            let error = ureq::Error::Io(io::Error::from_raw_os_error(code));
+            assert!(matches!(classify(&error), Net::Dns), "{code}");
+        }
+    }
 
     #[test]
     fn plain_http_to_a_remote_host_needs_insecure() {
