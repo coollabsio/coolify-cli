@@ -10,6 +10,7 @@ With the Rust toolchain from `rust-toolchain.toml` installed, run:
 cargo run --locked -- help
 cargo run --locked -- version
 cargo run --locked -- version --format json
+cargo run --locked -- completion zsh
 ```
 
 Use `cargo test --locked` to run the tests. Use `cargo build --release --locked` to build the binary in `target/release/`.

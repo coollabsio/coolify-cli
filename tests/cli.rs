@@ -7,22 +7,32 @@ fn run(args: &[&str]) -> Output {
         .unwrap()
 }
 
+fn stdout(output: &Output) -> &str {
+    std::str::from_utf8(&output.stdout).unwrap()
+}
+
 #[test]
 fn version_output() {
     let version = env!("CARGO_PKG_VERSION");
-    for args in [["version"], ["--version"], ["-V"]] {
+    let output = run(&["version"]);
+    assert!(output.status.success());
+    assert_eq!(stdout(&output), format!("{version}\n"));
+    assert!(output.stderr.is_empty());
+    for args in [["--version"], ["-V"]] {
         let output = run(&args);
         assert!(output.status.success());
-        assert_eq!(output.stdout, format!("{version}\n").as_bytes());
+        assert_eq!(stdout(&output), format!("coolify {version}\n"));
+    }
+    for args in [
+        &["version", "--format", "json"][..],
+        &["version", "--format=json"],
+        &["--format", "json", "version"],
+    ] {
+        let output = run(args);
+        assert!(output.status.success());
+        assert_eq!(stdout(&output), format!("{{\"version\":\"{version}\"}}\n"));
         assert!(output.stderr.is_empty());
     }
-    let output = run(&["version", "--format", "json"]);
-    assert!(output.status.success());
-    assert_eq!(
-        output.stdout,
-        format!("{{\"version\":\"{version}\"}}\n").as_bytes()
-    );
-    assert!(output.stderr.is_empty());
 }
 
 #[test]
@@ -34,20 +44,33 @@ fn help_and_usage_errors() {
         &["-h"],
         &["version", "--help"],
         &["help", "version"],
+        &["help", "context", "use"],
+        &["project", "list", "--help"],
     ] {
         let output = run(args);
-        assert!(output.status.success());
-        assert!(output.stdout.starts_with(b"Usage: coolify"));
+        assert!(output.status.success(), "{args:?}");
+        assert!(stdout(&output).contains("Usage: coolify"), "{args:?}");
         assert!(output.stderr.is_empty());
     }
     for args in [
         &["unknown"][..],
         &["version", "extra"],
         &["version", "--format", "bad"],
+        &["context", "list", "--context", "x"],
+        &["context", "get"],
     ] {
         let output = run(args);
-        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
         assert!(output.stdout.is_empty());
         assert!(output.stderr.starts_with(b"error:"));
+    }
+}
+
+#[test]
+fn shell_completion() {
+    for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
+        let output = run(&["completion", shell]);
+        assert!(output.status.success(), "{shell}");
+        assert!(stdout(&output).contains("coolify"));
     }
 }

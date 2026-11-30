@@ -1,78 +1,114 @@
 mod config;
 mod project;
 
-use std::{env, process::ExitCode};
+use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
+use std::{io, process::ExitCode};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const HELP: &str = "\
-Usage: coolify <command>
 
-Commands:
-  context list|get|use       Manage local Coolify contexts
-  project list               List projects on a Coolify instance
-  version [--format json]    Print the CLI version
-  help                       Show this help
+/// Command-line interface for Coolify.
+#[derive(Parser)]
+#[command(name = "coolify", version, propagate_version = true)]
+struct Cli {
+    /// Output format.
+    #[arg(long, global = true, value_enum, default_value_t = Format::Table)]
+    format: Format,
+    #[command(subcommand)]
+    command: Option<Command>,
+}
 
-Options:
-  -h, --help                 Show help
-  -V, --version              Print the CLI version";
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Format {
+    Table,
+    Json,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Manage local Coolify contexts.
+    #[command(subcommand)]
+    Context(ContextCommand),
+    /// Manage projects on a Coolify instance.
+    #[command(subcommand)]
+    Project(ProjectCommand),
+    /// Print the CLI version.
+    Version,
+    /// Print a shell completion script.
+    Completion {
+        /// Shell to generate the script for.
+        shell: clap_complete::Shell,
+    },
+}
+
+#[derive(Subcommand)]
+enum ContextCommand {
+    /// List saved contexts.
+    List,
+    /// Show one context.
+    Get {
+        /// Context name.
+        name: String,
+    },
+    /// Make a context the default.
+    Use {
+        /// Context name.
+        name: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum ProjectCommand {
+    /// List projects.
+    List(ApiArgs),
+}
+
+#[derive(Args)]
+struct ApiArgs {
+    /// Use this context instead of the default context.
+    #[arg(long)]
+    context: Option<String>,
+}
 
 fn main() -> ExitCode {
-    let Ok(args) = env::args_os()
-        .skip(1)
-        .map(|arg| arg.into_string())
-        .collect::<Result<Vec<_>, _>>()
-    else {
-        eprintln!("error: command arguments must be valid Unicode");
-        return ExitCode::from(2);
+    let cli = Cli::parse();
+    let json = cli.format == Format::Json;
+    let Some(command) = cli.command else {
+        // A bare `coolify` shows help and succeeds, like `coolify --help`.
+        Cli::command().print_help().ok();
+        return ExitCode::SUCCESS;
     };
-    let mut positional = Vec::new();
-    let mut args = args.iter().map(String::as_str);
-    let mut format = None;
-    let mut context = None;
-    while let Some(word) = args.next() {
-        match word {
-            "--format" if format.is_none() => match args.next() {
-                Some(value @ ("json" | "table")) => format = Some(value),
-                _ => return usage(),
-            },
-            "--context" if context.is_none() => match args.next() {
-                Some(name) if !name.starts_with('-') => context = Some(name),
-                _ => return usage(),
-            },
-            "--format" | "--context" => return usage(),
-            other => positional.push(other),
+    let result = match command {
+        Command::Version if json => {
+            println!(r#"{{"version":"{VERSION}"}}"#);
+            Ok(())
         }
-    }
-    let json = format == Some("json");
-    let words = positional.as_slice();
-    if let [group @ ("context" | "project"), command, "-h" | "--help"] = words {
-        return basic(&["help", group, command], false);
-    }
-    if context.is_some() && words != ["project", "list"] {
-        return usage();
-    }
-    let result = match words {
-        ["context", "list"] => config::path()
+        Command::Version => {
+            println!("{VERSION}");
+            Ok(())
+        }
+        Command::Completion { shell } => {
+            clap_complete::generate(shell, &mut Cli::command(), "coolify", &mut io::stdout());
+            Ok(())
+        }
+        Command::Context(ContextCommand::List) => config::path()
             .and_then(|p| config::Config::load(&p))
             .map(|cfg| {
                 let rows: Vec<_> = cfg.rows().iter().map(config::summary).collect();
                 config::print_rows(&rows, json);
             }),
-        ["context", "get", name] => config::path()
+        Command::Context(ContextCommand::Get { name }) => config::path()
             .and_then(|p| config::Config::load(&p))
             .and_then(|cfg| {
-                let row = config::summary(cfg.select(Some(name))?);
+                let row = config::summary(cfg.select(Some(&name))?);
                 config::print_rows(&[row], json);
                 Ok(())
             }),
-        ["context", "use", name] => config::path()
-            .and_then(|p| config::Config::switch(&p, name))
+        Command::Context(ContextCommand::Use { name }) => config::path()
+            .and_then(|p| config::Config::switch(&p, &name))
             .map(|row| config::print_rows(&[row], json)),
-        ["project", "list"] => config::path()
+        Command::Project(ProjectCommand::List(api)) => config::path()
             .and_then(|p| config::Config::load(&p))
-            .and_then(|cfg| project::list(&cfg, context, json)),
-        _ => return basic(words, json),
+            .and_then(|cfg| project::list(&cfg, api.context.as_deref(), json)),
     };
     if let Err(error) = result {
         eprintln!("error: {error}");
@@ -81,35 +117,11 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn usage() -> ExitCode {
-    eprintln!("error: invalid command or arguments. Run 'coolify help' for usage.");
-    ExitCode::from(2)
-}
-
-fn basic(words: &[&str], json: bool) -> ExitCode {
-    match words {
-        ["help", "context", "list"] => {
-            println!("Usage: coolify context list [--format table|json]")
-        }
-        ["help", "context", cmd @ ("get" | "use")] => {
-            println!("Usage: coolify context {cmd} <name> [--format table|json]")
-        }
-        ["help", "context"] | ["context"] | ["context", "--help" | "-h"] => {
-            println!("Usage: coolify context list | get <name> | use <name> [--format table|json]")
-        }
-        ["help", "project", "list"]
-        | ["help", "project"]
-        | ["project"]
-        | ["project", "--help" | "-h"] => {
-            println!("Usage: coolify project list [--context <name>] [--format table|json]")
-        }
-        ["version" | "-V" | "--version"] if json => println!(r#"{{"version":"{VERSION}"}}"#),
-        [] | ["help" | "-h" | "--help"] => println!("{HELP}"),
-        ["version" | "-V" | "--version"] => println!("{VERSION}"),
-        ["help", "version"] | ["version", "--help" | "-h"] => {
-            println!("Usage: coolify version [--format json]")
-        }
-        _ => return usage(),
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn command_definition_is_valid() {
+        use clap::CommandFactory;
+        super::Cli::command().debug_assert();
     }
-    ExitCode::SUCCESS
 }
