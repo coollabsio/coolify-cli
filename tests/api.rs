@@ -166,3 +166,33 @@ fn validation_errors_name_the_field() {
     assert_eq!(error["error"]["kind"], "api");
     assert_eq!(error["error"]["hint"], "The name field is required.");
 }
+
+/// Secrets in the answer are hidden unless `-s`; an answer with nothing to
+/// hide stays byte for byte as sent (key order, number format).
+#[test]
+fn secrets_in_the_answer_are_hidden() {
+    let body = r#"{"z":1,"password":"P","nested":{"apiKey":"K"},"n":1e5}"#;
+    for (extra, expected) in [
+        (
+            &[][..],
+            r#"{"n":100000.0,"nested":{"apiKey":"********"},"password":"********","z":1}"#,
+        ),
+        (&["-s"], body),
+    ] {
+        let (url, server) = serve_body(response("200 OK", body.as_bytes()));
+        let mut args = vec!["api", "/x", "--context", "second"];
+        args.extend(extra);
+        let out = Fixture::new(&url).run(&args);
+        server.join().unwrap();
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap().trim_end(),
+            expected,
+            "{extra:?}"
+        );
+    }
+    let plain = r#"{"z":1,"a":1e5}"#;
+    let (url, server) = serve_body(response("200 OK", plain.as_bytes()));
+    let out = Fixture::new(&url).run(&["api", "/x", "--context", "second"]);
+    server.join().unwrap();
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), format!("{plain}\n"));
+}

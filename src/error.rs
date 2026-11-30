@@ -35,11 +35,29 @@ pub struct Error {
     cause: Option<String>,
 }
 
+/// The text without escape codes and other control characters (except new
+/// lines) and without bidi overrides, so server text in a message can't
+/// control the terminal or reorder what it shows.
+fn plain(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            let bidi = matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+            if (c.is_control() && c != '\n') || bidi {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
 impl Error {
+    /// Messages and hints can hold server text (a status, a key), so they
+    /// lose control characters too; see `plain`.
     pub fn new(kind: Kind, message: impl Into<String>) -> Self {
         Self {
             kind,
-            message: message.into(),
+            message: plain(&message.into()),
             hint: None,
             cause: None,
         }
@@ -72,7 +90,7 @@ impl Error {
     /// Adds the next step that the user can take.
     #[must_use]
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
-        self.hint = Some(hint.into());
+        self.hint = Some(plain(&hint.into()));
         self
     }
 
@@ -170,6 +188,9 @@ mod tests {
         let cause = error.raw_cause().unwrap();
         assert!(!cause.chars().any(char::is_control), "{cause:?}");
         assert!(cause.contains("gone"));
+        let error = Error::api("Import 1 ended as x\x1b]0;PWNED\x07\u{202e}.").hint("a\x1b[2J\nb");
+        assert_eq!(error.message(), "Import 1 ended as x ]0;PWNED  .");
+        assert_eq!(error.next_step(), Some("a [2J\nb"));
         let long = Error::api("x").cause("a".repeat(10_000));
         assert_eq!(long.raw_cause().unwrap().len(), super::CAUSE_LIMIT);
     }

@@ -85,8 +85,21 @@ pub fn put(body: &mut Map<String, Value>, key: &str, value: Option<impl Serializ
 /// but not the IDs of such things (`secret_manager_uuid`). The API sends
 /// secrets only to tokens with the `read:sensitive` permission, and the
 /// CLI also hides them unless `--show-sensitive` is set.
-fn is_secret(key: &str) -> bool {
-    let key = key.to_ascii_lowercase();
+fn is_secret(input: &str) -> bool {
+    // `apiKey`, `api-key`, and `API_KEY` all become `api_key`.
+    let mut key = String::with_capacity(input.len() + 4);
+    let mut previous = ' ';
+    for c in input.chars() {
+        if c.is_ascii_uppercase() && (previous.is_ascii_lowercase() || previous.is_ascii_digit()) {
+            key.push('_');
+        }
+        key.push(if c == '-' {
+            '_'
+        } else {
+            c.to_ascii_lowercase()
+        });
+        previous = c;
+    }
     if key.ends_with("_uuid") || key.ends_with("_id") || key.ends_with("_ids") {
         return false;
     }
@@ -100,6 +113,8 @@ fn is_secret(key: &str) -> bool {
         || key.ends_with("webhook_url")
         || key.ends_with("_user_key")
         || key == "private_key"
+        || key.contains("passphrase")
+        || key == "authorization"
 }
 
 /// Hides the secrets of environment variables unless the user asked for
@@ -323,7 +338,12 @@ pub fn auto_table(ui: Ui, label: &str, noun: &Noun, items: &[Value]) {
     keys.truncate(7);
     let header: Vec<String> = keys
         .iter()
-        .map(|k| k.replace('_', " ").to_uppercase())
+        .map(|k| {
+            k.escape_debug()
+                .to_string()
+                .replace('_', " ")
+                .to_uppercase()
+        })
         .collect();
     let header: Vec<&str> = header.iter().map(String::as_str).collect();
     if ui.rich() {
@@ -362,7 +382,7 @@ pub fn show_all(
     }
     let rows: Vec<Vec<String>> = object
         .iter()
-        .map(|(key, value)| vec![key.clone(), cell(value)])
+        .map(|(key, value)| vec![key.escape_debug().to_string(), cell(value)])
         .collect();
     ui.table(&["FIELD", "VALUE"], &rows);
     Ok(())
@@ -585,6 +605,23 @@ mod tests {
         assert_eq!(s["secret_manager_uuid"], "m1");
         assert_eq!(s["token"], json!(null));
         assert_eq!(value[0]["private_key_uuid"], "k1");
+
+        let mut value = json!({"apiKey": "a", "privateKey": "k", "x-api-key": "x",
+            "API_KEY": "b", "sshPassphrase": "p", "Authorization": "t", "clientId": "c",
+            "keyName": "n"});
+        redact(&mut value);
+        for key in [
+            "apiKey",
+            "privateKey",
+            "x-api-key",
+            "API_KEY",
+            "sshPassphrase",
+            "Authorization",
+        ] {
+            assert_eq!(value[key], "********", "{key}");
+        }
+        assert_eq!(value["clientId"], "c");
+        assert_eq!(value["keyName"], "n");
     }
 
     #[test]

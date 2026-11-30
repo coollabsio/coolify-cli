@@ -5,10 +5,11 @@
 use crate::{
     api::Client,
     error::{Error, Result},
+    resource,
     ui::Ui,
 };
 use serde_json::{Map, Value};
-use std::io::Read;
+use std::io::{IsTerminal, Read};
 use ureq::http::Method;
 
 /// The largest request body that `--input` reads.
@@ -101,7 +102,9 @@ pub fn body(fields: Vec<(String, Value)>, input: Option<&str>) -> Result<Option<
 }
 
 /// Sends the request and prints the answer: as received for scripts, so it
-/// can go to `jq`, and as indented JSON at a terminal.
+/// can go to `jq`, and as indented JSON at a terminal. Secrets are hidden
+/// unless `--show-sensitive`, as in every other command; an answer with
+/// nothing to hide stays exactly as the server sent it.
 pub fn run(
     client: Client,
     label: &str,
@@ -115,27 +118,32 @@ pub fn run(
     if answer.is_empty() {
         return Ok(());
     }
-    let text = String::from_utf8_lossy(&answer);
-    if !ui.rich() {
-        let end = if text.ends_with('\n') { "" } else { "\n" };
-        out!("{text}{end}");
-        return Ok(());
+    let mut text = String::from_utf8_lossy(&answer).into_owned();
+    let mut parsed = serde_json::from_slice::<Value>(&answer).ok();
+    if !ui.sensitive()
+        && let Some(value) = &mut parsed
+    {
+        let before = value.clone();
+        resource::redact(value);
+        if *value != before {
+            text = value.to_string();
+        }
     }
-    // At a terminal, server text never reaches it unescaped: JSON escapes
-    // control characters, and other text loses them.
-    match serde_json::from_slice::<Value>(&answer) {
-        Ok(value) => outln!(
-            "{}",
-            serde_json::to_string_pretty(&value).expect("JSON values serialize")
-        ),
-        Err(_) => outln!(
-            "{}",
-            text.chars()
-                .map(|c| if c.is_control() && c != '\n' { ' ' } else { c })
-                .collect::<String>()
-                .trim_end()
-        ),
+    if ui.rich()
+        && let Some(value) = &parsed
+    {
+        text = format!("{value:#}");
     }
+    // At a terminal, server text never reaches it unescaped: escape codes
+    // and other control characters become spaces.
+    if std::io::stdout().is_terminal() {
+        text = text
+            .chars()
+            .map(|c| if c.is_control() && c != '\n' { ' ' } else { c })
+            .collect();
+    }
+    let end = if text.ends_with('\n') { "" } else { "\n" };
+    out!("{text}{end}");
     Ok(())
 }
 

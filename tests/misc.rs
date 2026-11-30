@@ -176,3 +176,14 @@ fn dns_records() {
         "DELETE /api/v1/applications/a1/dns/old.example.com?delete_record=true"
     );
 }
+
+/// Keys from the server are escaped like values, so they can't hold
+/// escape codes or fake a row.
+#[test]
+fn server_keys_are_escaped() {
+    let body = json!({"evil\u{1b}]0;x\u{7}": "x", "a\tb\nfake": "y"}).to_string();
+    let (out, _, _) = call(&["notification", "get", "discord"], "", &body);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(!text.contains('\u{1b}'), "{text:?}");
+    assert_eq!(text.lines().count(), 3, "{text:?}");
+}

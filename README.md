@@ -176,7 +176,7 @@ coolify api /applications/UUID -X DELETE
 coolify api /applications/UUID/envs/bulk -X PATCH --input envs.json
 ```
 
-The path is the part after `/api/v1`. The method is GET, or POST when there is a body. `-F key=value` adds a body field and keeps `true`, `false`, `null`, and numbers as JSON values; `-f key=value` always sends a string. `--input FILE` (or `-` for stdin) sends a JSON body. The answer prints as it arrives, so it can go to `jq`; at a terminal it prints as indented JSON. The path must stay under `/api/v1` of the context's address: a full URL or `..` is a usage error, so the token never goes to another host. A rejected request (400 or 422) names the fields that Coolify did not accept.
+The path is the part after `/api/v1`. The method is GET, or POST when there is a body. `-F key=value` adds a body field and keeps `true`, `false`, `null`, and numbers as JSON values; `-f key=value` always sends a string. `--input FILE` (or `-` for stdin) sends a JSON body. The answer prints as it arrives, so it can go to `jq`; at a terminal it prints as indented JSON, and control characters become spaces. Secrets in a JSON answer show as `********` unless you pass `--show-sensitive`; an answer without secrets stays exactly as sent. The path must stay under `/api/v1` of the context's address: a full URL or `..` is a usage error, so the token never goes to another host. A rejected request (400 or 422) names the fields that Coolify did not accept.
 
 ## Output
 

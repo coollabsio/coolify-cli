@@ -173,6 +173,11 @@ impl Ui {
     /// Prints rows on stdout: aligned under the mascot's message when rich,
     /// else the stable tab-separated format with a header line.
     pub fn table(self, header: &[&str], rows: &[Vec<String>]) {
+        // No columns (an empty list, or items that aren't objects): there
+        // is nothing to line up.
+        if header.is_empty() {
+            return;
+        }
         let indent = self.rich().then_some(self.style.column());
         out!("{}", render_table(header, rows, indent));
     }
@@ -607,7 +612,7 @@ fn render_table(header: &[&str], rows: &[Vec<String>], indent: Option<usize>) ->
         .map(|i| {
             rows.iter()
                 .map(|row| theme::width(&row[i]))
-                .chain([header[i].len()])
+                .chain([theme::width(header[i])])
                 .max()
                 .unwrap_or(0)
         })
