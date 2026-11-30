@@ -260,8 +260,8 @@ fn github_branches(app: &App, repository: &str, ui: Ui, json: bool) -> Result<()
     let id = id_of(&find(&client, &label, ui, base, &app.app)?)?;
     let path = format!(
         "{base}/{id}/repositories/{}/{}/branches",
-        resource::encode(owner),
-        resource::encode(repo)
+        resource::segment(owner)?,
+        resource::segment(repo)?
     );
     let value = resource::fetch(
         client,

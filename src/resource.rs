@@ -291,6 +291,18 @@ pub fn base64(bytes: &[u8]) -> String {
 }
 
 /// Percent-encodes a query value.
+/// One part of an API path: percent-encoded, and never empty, `.`, or
+/// `..`, which a proxy could resolve to another resource (`/dns/..` to the
+/// application itself).
+pub fn segment(value: &str) -> Result<String> {
+    if matches!(value, "" | "." | "..") {
+        return Err(Error::config(format!(
+            "\"{value}\" isn't a valid name here."
+        )));
+    }
+    Ok(encode(value))
+}
+
 pub fn encode(value: &str) -> String {
     value
         .bytes()
@@ -644,6 +656,16 @@ mod tests {
         );
         assert_eq!(cell(&json!(null)), "");
         assert_eq!(cell(&json!(true)), "true");
+    }
+
+    #[test]
+    fn path_parts_cannot_be_dot_segments() {
+        for bad in ["", ".", ".."] {
+            assert!(super::segment(bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(super::segment("...").unwrap(), "...");
+        assert_eq!(super::segment("a/../b").unwrap(), "a%2F..%2Fb");
+        assert_eq!(super::segment("my env").unwrap(), "my%20env");
     }
 
     #[test]

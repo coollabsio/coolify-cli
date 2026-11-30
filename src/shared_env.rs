@@ -151,7 +151,7 @@ pub fn run(command: SharedEnv, ui: Ui, json: bool) -> Result<()> {
             let base = format!(
                 "/projects/{}/environments/{}",
                 check(&split.0, 0)?,
-                resource::encode(&split.0[1])
+                resource::segment(&split.0[1])?
             );
             (base, "environment", split)
         }

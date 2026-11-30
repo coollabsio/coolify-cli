@@ -610,7 +610,7 @@ pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
             let path = format!(
                 "/{}/{uuid}/dns/{}{query}",
                 owner.path(),
-                resource::encode(&hostname)
+                resource::segment(&hostname)?
             );
             send(
                 &api,

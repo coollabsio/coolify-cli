@@ -187,3 +187,30 @@ fn server_keys_are_escaped() {
     assert!(!text.contains('\u{1b}'), "{text:?}");
     assert_eq!(text.lines().count(), 3, "{text:?}");
 }
+
+/// `.` and `..` never reach an API path, where a proxy could resolve them
+/// to the resource above.
+#[test]
+fn dot_segments_are_refused_before_the_network() {
+    let f = Fixture::new("http://127.0.0.1:1");
+    for args in [
+        &["dns", "release", "app", "abc123", "..", "--yes"][..],
+        &["project", "environments", "delete", "abc123", "..", "--yes"],
+        &["project", "environments", "get", "abc123", "."],
+        &["shared-env", "environment", "list", "abc123", ".."],
+    ] {
+        let mut args = args.to_vec();
+        args.extend(["--context", "second"]);
+        let out = f.run(&args);
+        assert_eq!(
+            out.status.code(),
+            Some(3),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("isn't a valid name here"),
+            "{args:?}"
+        );
+    }
+}

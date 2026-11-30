@@ -233,7 +233,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
 }
 
 fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
-    let env = |name: &str| resource::encode(name);
+    let env = |name: &str| resource::segment(name);
     match command {
         Environments::List(target) => {
             let (client, label) = crate::client(&target.api)?;
@@ -253,7 +253,7 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
             environment,
         } => {
             let (client, label) = crate::client(&target.api)?;
-            let path = format!("/projects/{}/{}", target.uuid, env(&environment));
+            let path = format!("/projects/{}/{}", target.uuid, env(&environment)?);
             resource::show(
                 client,
                 &label,
@@ -283,7 +283,7 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
             description,
         } => {
             let body = name_and_description(name, description);
-            let suffix = format!("/environments/{}", env(&environment));
+            let suffix = format!("/environments/{}", env(&environment)?);
             send(
                 &target,
                 ui,
@@ -300,7 +300,7 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
         } => {
             let question = format!("Delete environment {environment}? It must be empty.");
             resource::confirm(ui, yes, "project environments delete", &question)?;
-            let suffix = format!("/environments/{}", env(&environment));
+            let suffix = format!("/environments/{}", env(&environment)?);
             send(
                 &target,
                 ui,
