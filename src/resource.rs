@@ -102,6 +102,28 @@ fn is_secret(key: &str) -> bool {
         || key == "private_key"
 }
 
+/// Hides the secrets of environment variables unless the user asked for
+/// them: the `value` and `real_value` of each variable, and every secret
+/// key.
+pub fn hide_variables(ui: Ui, value: &mut Value) {
+    if ui.sensitive() {
+        return;
+    }
+    redact(value);
+    let hide = |item: &mut Value| {
+        for key in ["value", "real_value"] {
+            if item[key].is_string() {
+                item[key] = Value::String(HIDDEN.to_owned());
+            }
+        }
+    };
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(hide),
+        Value::Object(_) => hide(value),
+        _ => {}
+    }
+}
+
 /// Replaces the value of every secret key, at any depth.
 pub fn redact(value: &mut Value) {
     match value {

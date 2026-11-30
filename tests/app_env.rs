@@ -197,3 +197,44 @@ fn sync_changes_existing_keys_and_adds_new_ones() {
         json!({"key": "NEW_ONE", "value": "multi\nline", "is_buildtime": false, "is_multiline": true})
     );
 }
+
+/// A variable that the API sends back after a change keeps its value
+/// hidden, and other secret keys are hidden too, unless `-s`.
+#[test]
+fn answers_to_changes_hide_values() {
+    let answer = r#"{"uuid":"e1","key":"API_KEY","value":"secret-1","real_value":"secret-1","nested":{"password":"pw"}}"#;
+    for (extra, hidden) in [(&[][..], true), (&["-s"][..], false)] {
+        let (url, server) = serve_body(response("200 OK", answer.as_bytes()));
+        let mut args = vec![
+            "app", "env", "create", "a1", "--key", "API_KEY", "--value", "-", "--format", "json",
+        ];
+        args.extend(extra);
+        let out = text(&run(&Fixture::new(&url), &args, "new"));
+        server.join().unwrap();
+        let value: Value = serde_json::from_str(&out).unwrap();
+        for (path, secret) in [
+            ("/value", "secret-1"),
+            ("/real_value", "secret-1"),
+            ("/nested/password", "pw"),
+        ] {
+            let expected = if hidden { "********" } else { secret };
+            assert_eq!(value.pointer(path).unwrap(), expected, "{path} {extra:?}");
+        }
+    }
+}
+
+#[test]
+fn list_hides_every_secret_key() {
+    let body = r#"[{"uuid":"e1","key":"A","value":"v","token":"t"}]"#;
+    let (url, server) = serve_body(response("200 OK", body.as_bytes()));
+    let out = text(&run(
+        &Fixture::new(&url),
+        &["app", "env", "list", "a1", "--format", "json"],
+        "",
+    ));
+    server.join().unwrap();
+    assert_eq!(
+        out.trim(),
+        r#"[{"key":"A","token":"********","uuid":"e1","value":"********"}]"#
+    );
+}

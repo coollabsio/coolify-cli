@@ -147,25 +147,6 @@ impl Options {
     }
 }
 
-/// Hides the values unless the user asked for secrets.
-fn hide_values(ui: Ui, value: &mut Value) {
-    if ui.sensitive() {
-        return;
-    }
-    let hide = |item: &mut Value| {
-        for key in ["value", "real_value"] {
-            if item[key].is_string() {
-                item[key] = Value::String("********".to_owned());
-            }
-        }
-    };
-    match value {
-        Value::Array(items) => items.iter_mut().for_each(hide),
-        Value::Object(_) => hide(value),
-        _ => {}
-    }
-}
-
 /// All variables of the resource, as the API sends them.
 fn fetch(client: &Client, label: &str, ui: Ui, base: &str) -> Result<Vec<Value>> {
     let client = client.clone();
@@ -323,7 +304,7 @@ fn list(
         items.retain(|item| is_preview(item) == preview);
     }
     let mut value = Value::Array(items);
-    hide_values(ui, &mut value);
+    resource::hide_variables(ui, &mut value);
     if json {
         outln!("{value}");
     } else {
@@ -337,7 +318,7 @@ fn get(owner: &Owner, target: &Target, key: &str, ui: Ui, json: bool) -> Result<
     let (client, label) = crate::client(&target.api)?;
     let base = format!("/{}/{}", owner.path, target.uuid);
     let mut item = find(fetch(&client, &label, ui, &base)?, key, owner, &target.uuid)?;
-    hide_values(ui, &mut item);
+    resource::hide_variables(ui, &mut item);
     if json {
         outln!("{item}");
     } else {
@@ -370,14 +351,10 @@ fn send(
     let (method, suffix, body) = request;
     let (client, label) = crate::client(&target.api)?;
     let path = format!("/{}/{}/envs{suffix}", owner.path, target.uuid);
-    resource::change(
-        client,
-        &label,
-        ui,
-        json,
-        (method, path, body.map(Value::Object)),
-        message,
-    )?;
+    let request = (method, path, body.map(Value::Object));
+    let mut value = resource::send(client, &label, ui, request)?;
+    resource::hide_variables(ui, &mut value);
+    resource::report(ui, json, &value, message);
     Ok(())
 }
 

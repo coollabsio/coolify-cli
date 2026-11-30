@@ -178,17 +178,7 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
                 &format!("Looking up shared variables on {label}…"),
                 path.to_owned(),
             )?;
-            if !ui.sensitive()
-                && let Some(items) = value.as_array_mut()
-            {
-                for item in items {
-                    for key in ["value", "real_value"] {
-                        if item[key].is_string() {
-                            item[key] = Value::String("********".to_owned());
-                        }
-                    }
-                }
-            }
+            resource::hide_variables(ui, &mut value);
             if json {
                 outln!("{value}");
                 return Ok(());
@@ -211,8 +201,7 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
             }
             let key = body["key"].as_str().unwrap_or_default().to_owned();
             let request = (Method::POST, path.to_owned(), Some(Value::Object(body)));
-            resource::change(client, &label, ui, json, request, &format!("Added {key}."))?;
-            Ok(())
+            changed(client, &label, ui, json, request, &format!("Added {key}."))
         }
         Action::Update(id, fields) => {
             let body = fields.body()?;
@@ -224,15 +213,14 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
                 format!("{path}/{id}"),
                 Some(Value::Object(body)),
             );
-            resource::change(
+            changed(
                 client,
                 &label,
                 ui,
                 json,
                 request,
                 &format!("Updated shared variable {id}."),
-            )?;
-            Ok(())
+            )
         }
         Action::Delete(id, yes) => {
             let command = format!("shared-env {scope} delete");
@@ -249,4 +237,19 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
             Ok(())
         }
     }
+}
+
+/// Sends a change and reports the answer, with the variable's value hidden.
+fn changed(
+    client: crate::api::Client,
+    label: &str,
+    ui: Ui,
+    json: bool,
+    request: (Method, String, Option<Value>),
+    message: &str,
+) -> Result<()> {
+    let mut value = resource::send(client, label, ui, request)?;
+    resource::hide_variables(ui, &mut value);
+    resource::report(ui, json, &value, message);
+    Ok(())
 }

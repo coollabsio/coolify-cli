@@ -99,3 +99,36 @@ fn create_update_delete() {
         assert!(matches!(code, Some(2 | 3)), "{args:?}: {code:?}");
     }
 }
+
+#[test]
+fn answers_to_changes_hide_values() {
+    let answer = r#"{"id":3,"key":"API_URL","value":"secret","real_value":"secret"}"#;
+    for args in [
+        &[
+            "shared-env",
+            "team",
+            "create",
+            "--key",
+            "API_URL",
+            "--value",
+            "x",
+            "--format",
+            "json",
+        ][..],
+        &[
+            "shared-env",
+            "team",
+            "update",
+            "3",
+            "--value",
+            "x",
+            "--format",
+            "json",
+        ],
+    ] {
+        let (out, _, _) = call(args, "", answer);
+        let value: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(value["value"], "********", "{args:?}");
+        assert_eq!(value["real_value"], "********", "{args:?}");
+    }
+}
