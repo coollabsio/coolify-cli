@@ -465,9 +465,19 @@ fn missing(command: &str, what: &str) -> ! {
 
 #[cfg(test)]
 mod tests {
+    /// clap checks a command only when it is built, so every subcommand is
+    /// built and checked here, not only the top.
     #[test]
     fn command_definition_is_valid() {
         use clap::CommandFactory;
-        super::Cli::command().debug_assert();
+        fn check(command: &clap::Command) {
+            command.clone().debug_assert();
+            for sub in command.get_subcommands() {
+                check(sub);
+            }
+        }
+        let mut cli = super::Cli::command();
+        cli.build();
+        check(&cli);
     }
 }
