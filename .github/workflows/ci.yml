@@ -63,6 +63,11 @@ jobs:
           docker run --rm --volume "$PWD:/mnt:ro"
           koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
           --shell=sh --severity=style scripts/install.sh
+      - name: shellcheck (bash)
+        run: >-
+          docker run --rm --volume "$PWD:/mnt:ro"
+          koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+          --severity=style scripts/compare.sh
 
   installers:
     name: Install script (${{ matrix.os }})
