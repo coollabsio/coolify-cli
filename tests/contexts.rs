@@ -113,3 +113,23 @@ fn switching_keeps_a_linked_config() {
     let doc: Value = serde_json::from_slice(&fs::read(&target).unwrap()).unwrap();
     assert_eq!(doc["instances"][1]["default"], true);
 }
+
+/// `--format pretty` prints the same JSON as `--format json`, indented.
+#[test]
+fn pretty_is_indented_json() {
+    let f = Fixture::new("https://two.invalid");
+    let json = f.run(&["context", "list", "--format", "json"]);
+    let pretty = f.run(&["context", "list", "--format", "pretty"]);
+    assert!(pretty.status.success());
+    let text = String::from_utf8(pretty.stdout).unwrap();
+    assert!(text.starts_with("[\n  {\n    \""), "{text}");
+    assert!(text.ends_with("]\n"), "{text}");
+    let parsed: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        parsed,
+        serde_json::from_slice::<Value>(&json.stdout).unwrap()
+    );
+    // Errors stay one JSON line on stderr.
+    let out = f.run(&["context", "get", "missing", "--format", "pretty"]);
+    assert_eq!(String::from_utf8_lossy(&out.stderr).lines().count(), 1);
+}

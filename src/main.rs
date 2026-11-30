@@ -80,6 +80,8 @@ struct Cli {
 enum Format {
     Table,
     Json,
+    /// JSON, indented by two spaces.
+    Pretty,
 }
 
 #[derive(Subcommand)]
@@ -345,7 +347,10 @@ struct ApiArgs {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let json = cli.format == Format::Json;
+    let json = cli.format != Format::Table;
+    if cli.format == Format::Pretty {
+        ui::set_pretty();
+    }
     let (current, style_warning) = styles::resolve(cli.style);
     let ui =
         ui::Ui::new(json, cli.quiet, cli.verbose, current.style).with_sensitive(cli.show_sensitive);

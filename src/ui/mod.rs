@@ -274,18 +274,44 @@ impl Ui {
     }
 }
 
+/// Set by `--format pretty`: JSON output is indented.
+static PRETTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Indents every JSON text that is written from now on (`--format pretty`).
+pub fn set_pretty() {
+    PRETTY.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Writes to stdout for the `out!` and `outln!` macros. When the reader of
 /// a pipe is gone (`coolify … | head`), the CLI stops quietly with exit
 /// code 0, like ripgrep and fd. Other write errors end it with code 1.
 pub fn write_out(args: std::fmt::Arguments) {
     let mut stdout = io::stdout().lock();
-    if let Err(error) = stdout.write_fmt(args).and_then(|()| stdout.flush()) {
+    let written = if PRETTY.load(std::sync::atomic::Ordering::Relaxed) {
+        stdout.write_all(pretty(&args.to_string()).as_bytes())
+    } else {
+        stdout.write_fmt(args)
+    };
+    if let Err(error) = written.and_then(|()| stdout.flush()) {
         restore();
         if error.kind() != io::ErrorKind::BrokenPipe {
             eprintln!("Couldn't write the output: {error}");
             std::process::exit(1);
         }
         std::process::exit(0);
+    }
+}
+
+/// The text with each JSON value indented by two spaces; other text as it
+/// is. Every JSON value of the CLI is one write, so each write is checked
+/// on its own.
+fn pretty(text: &str) -> String {
+    match serde_json::from_str::<serde_json::Value>(text) {
+        Ok(value) if value.is_object() || value.is_array() => {
+            let end = if text.ends_with('\n') { "\n" } else { "" };
+            format!("{value:#}{end}")
+        }
+        _ => text.to_owned(),
     }
 }
 
@@ -612,6 +638,18 @@ fn render_table(header: &[&str], rows: &[Vec<String>], indent: Option<usize>) ->
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pretty_indents_only_json_objects_and_arrays() {
+        assert_eq!(
+            super::pretty("{\"a\":[1]}\n"),
+            "{\n  \"a\": [\n    1\n  ]\n}\n"
+        );
+        assert_eq!(super::pretty("[]"), "[]");
+        for text in ["plain text\n", "42\n", "\"s\"\n", "{broken\n", ""] {
+            assert_eq!(super::pretty(text), text);
+        }
+    }
+
     use super::render_table;
 
     fn rows() -> Vec<Vec<String>> {

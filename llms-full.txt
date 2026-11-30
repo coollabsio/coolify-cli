@@ -8,7 +8,7 @@ Command-line interface for Coolify
 
 Usage: coolify [OPTIONS] [COMMAND]
 
-  --format <FORMAT>  Output format (default: table; values: table, json)
+  --format <FORMAT>  Output format (default: table; values: table, json, pretty)
   -v, --verbose  Show the raw cause of errors
   -q, --quiet  Plain output: no mascot, animation, or colors
   -s, --show-sensitive  Show secrets such as tokens, passwords, and keys. They are hidden by default

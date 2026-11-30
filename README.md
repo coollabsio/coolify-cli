@@ -222,7 +222,7 @@ coolify style --list     # see all styles
 
 The choice is saved in `cli.json` next to the contexts (`~/.config/coolify/cli.json`). It is a separate file because the Go CLI drops unknown fields when it saves `config.json`. For one run, use `--style <name>`; for a shell, set `COOLIFY_STYLE`. Precedence: `--style`, then `COOLIFY_STYLE`, then the saved style. An unknown `COOLIFY_STYLE` is ignored with a warning, so a typo never stops a command. Styles change only the look at a terminal: plain and JSON output stay the same.
 
-When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, or you pass `--quiet`, the output is plain and stable: no mascot, no animation, tab-separated rows with a header line, and one line for a result such as `Context prod added (Coolify 4.0.0, Root Team)`. `--format json` always prints JSON.
+When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, or you pass `--quiet`, the output is plain and stable: no mascot, no animation, tab-separated rows with a header line, and one line for a result such as `Context prod added (Coolify 4.0.0, Root Team)`. `--format json` always prints JSON, one line per value; `--format pretty` prints the same JSON indented.
 
 ## Docker
 

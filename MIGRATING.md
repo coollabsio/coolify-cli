@@ -17,7 +17,7 @@ Items marked **Breaking** can stop a script that works with v1.
 | --- | --- | --- |
 | `--token TOKEN` | `COOLIFY_TOKEN` with `COOLIFY_URL` | **Breaking.** A token in an argument shows up in shell history and process lists. Set both variables, or save a context. |
 | `--context NAME` | `--context NAME` | Same. |
-| `--format table\|json\|pretty` | `--format table\|json` | **Breaking:** `pretty` is not available yet. Use `--format json \| jq .`. |
+| `--format table\|json\|pretty` | `--format table\|json\|pretty` | Same. Errors stay one JSON line on stderr with `pretty`. |
 | `--show-sensitive`, `-s` | `--show-sensitive`, `-s` | Same flag. See [Secrets](#secrets). |
 | `--debug` | `--verbose`, `-v` | **Breaking.** `--verbose` adds the raw cause of an error (`cause: …`). |
 | | `--quiet`, `-q` | New: plain output, also at a terminal. |
