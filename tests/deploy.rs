@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Fixture, response, serve_body, serve_requests};
+use common::{Fixture, response, serve_body, serve_requests, serve_sequence};
 use serde_json::json;
 use std::process::Output;
 
@@ -200,4 +200,72 @@ fn app_deployments_and_build_logs() {
         server.join().unwrap().0[0],
         "GET /api/v1/deployments/d1 HTTP/1.1"
     );
+}
+
+fn deployment(status: &str, outputs: &[&str]) -> Vec<u8> {
+    let logs: Vec<_> = outputs
+        .iter()
+        .enumerate()
+        .map(|(i, o)| json!({"output": o, "batch": 1, "order": i, "hidden": false}))
+        .collect();
+    let body = json!({"deployment_uuid": "d1", "status": status, "logs": json!(logs).to_string()});
+    response("200 OK", body.to_string().as_bytes())
+}
+
+/// `--follow` prints new lines until the deployment ends, and stops at
+/// once when it has already ended.
+#[test]
+fn follow_ends_with_the_deployment() {
+    let (url, server) = serve_sequence(vec![
+        deployment("in_progress", &["Building."]),
+        deployment("finished", &["Building.", "Done."]),
+    ]);
+    let out = run(
+        &url,
+        &["app", "deployments", "logs", "a1", "d1", "--follow"],
+    );
+    assert_eq!(text(&out), "Building.\nDone.\n");
+    assert_eq!(server.join().unwrap().len(), 2);
+
+    let (url, server) = serve_sequence(vec![deployment("failed", &["Oops."])]);
+    let out = run(
+        &url,
+        &["app", "deployments", "logs", "a1", "d1", "--follow"],
+    );
+    assert_eq!(text(&out), "Oops.\n");
+    server.join().unwrap();
+}
+
+/// An error that won't pass, such as a rejected token, ends `--follow`
+/// with its exit code instead of polling forever.
+#[test]
+fn follow_stops_on_a_lasting_error() {
+    let (url, server) = serve_sequence(vec![
+        deployment("in_progress", &["Building."]),
+        response("401 Unauthorized", br#"{"message":"Unauthenticated."}"#),
+    ]);
+    let out = run(
+        &url,
+        &["app", "deployments", "logs", "a1", "d1", "--follow"],
+    );
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(4));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "Building.\n");
+}
+
+/// `app logs --follow` keeps going after an error that may pass (502 while
+/// Coolify restarts), and stops on one that won't (404).
+#[test]
+fn container_logs_follow_retries_and_stops() {
+    let logs = |text: &str| response("200 OK", json!({ "logs": text }).to_string().as_bytes());
+    let (url, server) = serve_sequence(vec![
+        logs("one"),
+        response("502 Bad Gateway", b"<html>restarting</html>"),
+        logs("one\ntwo"),
+        response("404 Not Found", br#"{"message":"Not found."}"#),
+    ]);
+    let out = run(&url, &["app", "logs", "a1", "--follow"]);
+    assert_eq!(server.join().unwrap().len(), 4);
+    assert_eq!(out.status.code(), Some(5));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "one\ntwo\n");
 }

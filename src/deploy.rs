@@ -379,7 +379,7 @@ pub fn run_app(command: AppDeployments, ui: Ui, json: bool) -> Result<()> {
                 Some(uuid) => format!("/deployments/{uuid}"),
                 None => format!("/deployments/applications/{}?skip=0&take=1", target.uuid),
             };
-            let read = |client: Client| -> Result<String> {
+            let read = |client: Client| -> Result<(String, bool)> {
                 let path = path.clone();
                 let value: Value = ui
                     .check(&format!("Reading the log on {label}…"), move || {
@@ -393,25 +393,31 @@ pub fn run_app(command: AppDeployments, ui: Ui, json: bool) -> Result<()> {
                 if deployment.is_null() {
                     return Err(Error::not_found("This application has no deployments yet."));
                 }
-                Ok(build_log(&deployment, debuglogs))
+                let done = matches!(
+                    deployment["status"].as_str(),
+                    Some("finished" | "failed" | "cancelled-by-user")
+                );
+                Ok((build_log(&deployment, debuglogs), done))
             };
-            let mut last = read(client.clone())?;
+            let (mut last, mut done) = read(client.clone())?;
             if json {
                 outln!("{}", Value::String(last));
                 return Ok(());
             }
             crate::app::print_logs(&tail(&last, lines));
-            if !follow {
-                return Ok(());
-            }
-            loop {
+            // Following ends with the deployment. A failed poll tries again,
+            // unless the token is rejected or the deployment is gone.
+            while follow && !done {
                 std::thread::sleep(Duration::from_secs(2));
-                let Ok(now) = read(client.clone()) else {
-                    continue;
+                let now = match read(client.clone()) {
+                    Ok(now) => now,
+                    Err(e) if e.lasts() => return Err(e),
+                    Err(_) => continue,
                 };
-                crate::app::print_logs(&crate::app::new_lines(&last, &now));
-                last = now;
+                crate::app::print_logs(&crate::app::new_lines(&last, &now.0));
+                (last, done) = now;
             }
+            Ok(())
         }
     }
 }

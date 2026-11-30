@@ -311,3 +311,41 @@ pub fn json_error(output: &Output) -> (String, String) {
         error["error"]["message"].as_str().unwrap().to_owned(),
     )
 }
+
+/// Answers one request after the other with `responses`, in order, and
+/// returns the first line of each request.
+pub fn serve_sequence(responses: Vec<Vec<u8>>) -> (String, thread::JoinHandle<Vec<String>>) {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", server.local_addr().unwrap());
+    server.set_nonblocking(true).unwrap();
+    let handle = thread::spawn(move || {
+        let mut lines = Vec::new();
+        for response in responses {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            let stream = loop {
+                match server.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(e)
+                        if e.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+                    {
+                        thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(e) => panic!("the CLI sent {} requests: {e}", lines.len()),
+                }
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(10)))
+                .unwrap();
+            let head: Vec<String> = BufReader::new(&stream)
+                .lines()
+                .map(Result::unwrap)
+                .take_while(|line| !line.is_empty())
+                .collect();
+            (&stream).write_all(&response).ok();
+            lines.push(head[0].clone());
+        }
+        lines
+    });
+    (url, handle)
+}

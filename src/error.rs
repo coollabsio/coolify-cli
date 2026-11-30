@@ -108,6 +108,12 @@ impl Error {
         self.hint.as_deref()
     }
 
+    /// True for an error that trying again won't fix: a rejected token or
+    /// a missing resource.
+    pub fn lasts(&self) -> bool {
+        matches!(self.kind, Kind::Auth | Kind::NotFound)
+    }
+
     pub fn exit_code(&self) -> u8 {
         match self.kind {
             Kind::Api => 1,

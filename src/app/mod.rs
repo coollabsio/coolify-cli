@@ -667,9 +667,12 @@ pub(crate) fn logs(
     }
     loop {
         std::thread::sleep(Duration::from_secs(2));
-        // A failed poll (a short network problem) tries again next time.
-        let Ok(now) = fetch(client.clone()) else {
-            continue;
+        // A failed poll (a network problem, or Coolify restarting) tries
+        // again next time. A rejected token or a deleted resource ends it.
+        let now = match fetch(client.clone()) {
+            Ok(now) => now,
+            Err(e) if e.lasts() => return Err(e),
+            Err(_) => continue,
         };
         print_logs(&new_lines(&last, &now));
         last = now;

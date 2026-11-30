@@ -131,7 +131,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app update` keeps v1's flags (`--name`, `--domains`, `--compose-domain`, `--git-branch`, the build and settings flags, and the others). Set a flag to false with `=`: `--is-gzip-enabled=false`. New: `--set key=value` and `--json` change any other field of the API.
 - `app delete` asks first, like v1; `-f` and `--force` still skip the question. New: `--keep-volumes`, `--keep-configurations`, `--keep-networks`, `--no-docker-cleanup`, and `--delete-backups`.
 - `app start` and `app restart` print `Deploying application UUID.` and then the deployment UUID on its own line.
-- `app logs` keeps `-n`, `-f`, `--show-timestamps`, and `--service`; `-n all` returns all lines. With `--follow`, v2 prints only the new lines; v1 printed the whole window again when it moved. At a terminal, control characters in log lines are dropped.
+- `app logs` keeps `-n`, `-f`, `--show-timestamps`, and `--service`; `-n all` returns all lines. With `--follow`, v2 prints only the new lines; v1 printed the whole window again when it moved. At a terminal, control characters in log lines are dropped. `--follow` tries again after a failed poll, as in v1, but stops with an error when the token is rejected or the application is gone; v1 then polled forever without output.
 - `app destinations remove` asks first. **Breaking:** without a terminal it needs `--yes`.
 - New: `app migrate` (move to another destination or server), and `app stop --no-docker-cleanup`.
 - `app create public`, `github`, `deploy-key`, `dockerfile`, and `dockerimage` keep their flags (`--server-uuid`, `--project-uuid`, `--environment-name` or `--environment-uuid`, `--git-repository`, `--git-branch`, `--build-pack`, `--tag`, `--tags`, and the build and settings flags). They print `Created the application.` and then the new UUID on its own line.
@@ -180,7 +180,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - New: `deploy tag` (every resource with a tag), `--cancel-previous none|queued|building`, and `--pr` for `--pull-request-id`.
 - `deploy cancel` asks first, like v1; `-f` and `--force` skip the question.
 - **Breaking:** `deploy FOLDER` (upload a folder as a static site) is not available. It needs API endpoints that are not in a Coolify release yet; see [Coolify versions](#coolify-versions).
-- `app deployments list` adds `--take` and `--skip`. `app deployments logs` keeps `-n`, `-f`, and `--debuglogs`; with `--follow` it prints only new lines.
+- `app deployments list` adds `--take` and `--skip`. `app deployments logs` keeps `-n`, `-f`, and `--debuglogs`; with `--follow` it prints only new lines. **Breaking:** `--follow` ends when the deployment is finished, failed, or cancelled; v1 kept polling until Ctrl-C. It also stops with an error when the token is rejected or the deployment is gone.
 
 ## Cloud providers
 
