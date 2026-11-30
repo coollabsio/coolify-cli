@@ -88,7 +88,7 @@ fn pick(ui: Ui, path: &Path) -> Result<String> {
         .collect();
     let current = cfg.instances().iter().position(|r| r.default).unwrap_or(0);
     let mut session = Session::start(ui)?;
-    let index = session.select("use", "Which one should be active?", &items, current)?;
+    let index = session.select("use", "Which one should be active?", &items, current, None)?;
     Ok(items[index].0.clone())
 }
 
@@ -135,7 +135,7 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
             "Connected.",
             &done_items(&host, version, team.as_deref(), &name),
         ));
-        ui.lines(&ui::next(NEXT));
+        ui.lines(&ui::next(ui, NEXT));
         ui.celebrate(&format!("You're all set. {name} is live."));
     } else {
         println!("{}", added_line(&name, version, team.as_deref()));
@@ -227,7 +227,7 @@ fn add_guided(
         "Connected.",
         &done_items(&host, version, team.as_deref(), &name),
     ));
-    session.lines(&ui::next(NEXT));
+    session.lines(&ui::next(ui, NEXT));
     session.celebrate(&format!("You're all set. {name} is live."));
     Ok(())
 }

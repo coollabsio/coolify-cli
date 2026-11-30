@@ -210,9 +210,6 @@ impl Config {
                 .map_err(|e| Error::config(format!("Cannot open Coolify config: {e}")))?,
             _ => path.to_owned(),
         };
-        let dir = path
-            .parent()
-            .ok_or_else(|| Error::config("The config folder is missing."))?;
         // Lock a stable sibling: replacing the config changes its file
         // identity. The lock file stays, because deleting it would let two
         // writers lock different files.
@@ -227,18 +224,29 @@ impl Config {
             .map_err(|e| Error::config(format!("Cannot lock config: {e}")))?;
         let mut cfg = Self::load_or_empty(&path)?;
         if change(&mut cfg)? {
-            let mut tmp = NamedTempFile::new_in(dir)
-                .map_err(|e| Error::config(format!("Cannot create private config file: {e}")))?;
-            serde_json::to_writer_pretty(&mut tmp, &cfg)
-                .map_err(|_| Error::config("Cannot write config JSON"))?;
-            tmp.write_all(b"\n")
-                .and_then(|()| tmp.as_file().sync_all())
-                .map_err(|e| Error::config(format!("Cannot flush config: {e}")))?;
-            tmp.persist(&path)
-                .map_err(|e| Error::config(format!("Cannot replace config: {}", e.error)))?;
+            write_private(&path, &cfg)?;
         }
         Ok(cfg)
     }
+}
+
+/// Writes `value` as JSON to `path` atomically: a temporary file in the
+/// same folder, readable only by the user, replaces the old file.
+pub fn write_private(path: &Path, value: &impl Serialize) -> Result<()> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| Error::config("The config folder is missing."))?;
+    create_private_dir(dir)?;
+    let mut tmp = NamedTempFile::new_in(dir)
+        .map_err(|e| Error::config(format!("Cannot create private config file: {e}")))?;
+    serde_json::to_writer_pretty(&mut tmp, value)
+        .map_err(|_| Error::config("Cannot write config JSON"))?;
+    tmp.write_all(b"\n")
+        .and_then(|()| tmp.as_file().sync_all())
+        .map_err(|e| Error::config(format!("Cannot flush config: {e}")))?;
+    tmp.persist(path)
+        .map_err(|e| Error::config(format!("Cannot replace config: {}", e.error)))?;
+    Ok(())
 }
 
 /// Creates the config folder, readable only by the user on Unix.

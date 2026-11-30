@@ -1,0 +1,98 @@
+mod common;
+
+use common::Fixture;
+use serde_json::Value;
+use std::fs;
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8(bytes.to_vec()).unwrap()
+}
+
+#[test]
+fn style_is_saved_in_its_own_file() {
+    let f = Fixture::new("https://two.invalid");
+    let config = fs::read(&f.path).unwrap();
+    assert_eq!(text(&f.run(&["style"]).stdout), "coolify\n");
+    let out = f.run(&["style", "minimal"]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert_eq!(text(&out.stdout), "Style set to minimal.\n");
+    assert_eq!(text(&f.run(&["style"]).stdout), "minimal\n");
+    let prefs = f.path.with_file_name("cli.json");
+    let saved: Value = serde_json::from_slice(&fs::read(&prefs).unwrap()).unwrap();
+    assert_eq!(saved["style"], "minimal");
+    // The shared config of the Go CLI is not touched.
+    assert_eq!(fs::read(&f.path).unwrap(), config);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(&prefs).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+}
+
+#[test]
+fn unknown_fields_in_cli_json_are_kept() {
+    let f = Fixture::new("https://two.invalid");
+    let prefs = f.path.with_file_name("cli.json");
+    fs::write(&prefs, r#"{"style":"retro","later":{"x":1}}"#).unwrap();
+    assert!(f.run(&["style", "clack"]).status.success());
+    let saved: Value = serde_json::from_slice(&fs::read(&prefs).unwrap()).unwrap();
+    assert_eq!(saved["style"], "clack");
+    assert_eq!(saved["later"]["x"], 1);
+}
+
+#[test]
+fn flag_then_environment_then_saved() {
+    let f = Fixture::new("https://two.invalid");
+    assert!(f.run(&["style", "minimal"]).status.success());
+    let json =
+        |out: std::process::Output| -> Value { serde_json::from_slice(&out.stdout).unwrap() };
+    let saved = json(f.run(&["style", "--format", "json"]));
+    assert_eq!(
+        saved,
+        serde_json::json!({"style": "minimal", "source": "saved"})
+    );
+    let env = json(f.run_with_env(
+        &["style", "--format", "json"],
+        &[("COOLIFY_STYLE", "retro")],
+    ));
+    assert_eq!(env, serde_json::json!({"style": "retro", "source": "env"}));
+    let flag = json(f.run_with_env(
+        &["style", "--format", "json", "--style", "clack"],
+        &[("COOLIFY_STYLE", "retro")],
+    ));
+    assert_eq!(
+        flag,
+        serde_json::json!({"style": "clack", "source": "flag"})
+    );
+}
+
+#[test]
+fn unknown_styles_are_rejected() {
+    let f = Fixture::new("https://two.invalid");
+    let out = f.run_with_env(&["context", "list"], &[("COOLIFY_STYLE", "fancy")]);
+    assert_eq!(out.status.code(), Some(3));
+    assert_eq!(
+        text(&out.stderr),
+        "COOLIFY_STYLE is set to an unknown style: fancy.\nhint: Use one of: coolify, minimal, clack, retro.\n"
+    );
+    let out = f.run(&["style", "fancy"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stderr).contains("[possible values: coolify, minimal, clack, retro]"));
+}
+
+#[test]
+fn list_is_plain_without_a_terminal() {
+    let f = Fixture::new("https://two.invalid");
+    let out = f.run(&["style", "--list"]);
+    assert_eq!(
+        text(&out.stdout),
+        "NAME\tDESCRIPTION\tCURRENT\n\
+         coolify\tMascot, step labels, and a checklist\ttrue\n\
+         minimal\tOne quiet line per step\tfalse\n\
+         clack\tA connected gutter of steps\tfalse\n\
+         retro\tASCII boot log with [ OK ] and [FAIL]\tfalse\n"
+    );
+}

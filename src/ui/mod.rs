@@ -7,9 +7,10 @@
 
 pub mod mascot;
 pub mod prompt;
+pub mod style;
 pub mod theme;
 
-use crate::error::{Error, Kind, Result};
+use crate::error::{Error, Result};
 use crossterm::{
     cursor, event,
     event::{
@@ -19,7 +20,7 @@ use crossterm::{
     terminal::{self, Clear, ClearType},
 };
 pub use mascot::Face;
-use mascot::{CHECK_FRAME, CHECKING, COLUMN, SUCCESS_FRAME};
+use mascot::SUCCESS_FRAME;
 use std::{
     env,
     io::{self, IsTerminal, Write},
@@ -27,8 +28,8 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-pub use theme::Badge;
-use theme::{Tone, badge, paint, strong};
+pub use style::Style;
+use theme::{Tone, paint, strong};
 
 /// What a cancelled prompt says. Prompts come before any change.
 pub const NOTHING_SAVED: &str = "No worries, nothing was saved.";
@@ -46,10 +47,11 @@ pub struct Ui {
     can_prompt: bool,
     verbose: bool,
     unicode: bool,
+    style: Style,
 }
 
 impl Ui {
-    pub fn new(json: bool, quiet: bool, verbose: bool) -> Self {
+    pub fn new(json: bool, quiet: bool, verbose: bool, style: Style) -> Self {
         let on = |name| env::var(name).is_ok_and(|v| !v.is_empty() && v != "0" && v != "false");
         let rich = !json
             && !quiet
@@ -74,7 +76,31 @@ impl Ui {
             can_prompt: rich && io::stdin().is_terminal(),
             verbose,
             unicode: mascot::unicode(),
+            style,
         }
+    }
+
+    /// A UI for rendering tests: no terminal, no colors.
+    #[cfg(test)]
+    pub fn for_tests(unicode: bool) -> Self {
+        Self {
+            mode: Mode::Plain,
+            can_prompt: false,
+            verbose: false,
+            unicode,
+            style: Style::Coolify,
+        }
+    }
+
+    pub fn style(self) -> Style {
+        self.style
+    }
+
+    /// The same UI in another style.
+    #[must_use]
+    pub fn with_style(mut self, style: Style) -> Self {
+        self.style = style;
+        self
     }
 
     pub fn rich(self) -> bool {
@@ -99,33 +125,29 @@ impl Ui {
         if self.unicode { "›" } else { ">" }
     }
 
-    /// `•`, or `*` without Unicode.
-    pub fn bullet(self) -> &'static str {
-        if self.unicode { "•" } else { "*" }
-    }
-
     /// The mascot with a message. Rich only.
     pub fn say(self, face: Face, message: &str) {
         if self.rich() {
-            println!(
-                "{}{}",
-                face.render(self.unicode),
-                paint(message, Tone::Bright)
-            );
+            println!("{}", style::say(self.style, self, face, message));
         }
     }
 
     /// A dim line under the mascot's message. Rich only.
     pub fn note(self, text: &str) {
         if self.rich() {
-            println!("{}{}", " ".repeat(COLUMN), paint(text, Tone::Dim));
+            println!(
+                "{}{}",
+                " ".repeat(self.style.column()),
+                paint(text, Tone::Dim)
+            );
         }
     }
 
     /// Prints rows on stdout: aligned under the mascot's message when rich,
     /// else the stable tab-separated format with a header line.
     pub fn table(self, header: &[&str], rows: &[Vec<String>]) {
-        print!("{}", render_table(header, rows, self.rich()));
+        let indent = self.rich().then_some(self.style.column());
+        print!("{}", render_table(header, rows, indent));
     }
 
     /// Runs `work` on a thread while the mascot glances around with
@@ -142,9 +164,8 @@ impl Ui {
             return work();
         };
         let mut region = Region::default();
-        let message = paint(message, Tone::Bright);
-        let result = animate_checking(work, |face| {
-            region.draw(&[format!("{}{message}", face.render(self.unicode))])
+        let result = animate_checking(work, self.style.frame_time(), |frame| {
+            region.draw(&[style::checking_line(self.style, self, frame, message)])
         });
         let _ = region.clear();
         drop(raw);
@@ -155,19 +176,30 @@ impl Ui {
         }
     }
 
-    /// The mascot in its box, typing `message`. Rich only.
+    /// The opening of a flow: the mascot in its box typing `message`, or
+    /// the style's still version. Rich only.
     pub fn banner(self, face: Face, message: &str) {
-        self.play(&[face.text(self.unicode)], face.tone(), message);
+        self.play(&[face.text(self.unicode)], face.tone(), message, false);
     }
 
-    /// The sunglasses moment: the mascot puts them on in its box and says
-    /// `message`. Rich only.
+    /// The end of a flow: the mascot puts on its sunglasses, or the style's
+    /// closing line. Rich only.
     pub fn celebrate(self, message: &str) {
-        self.play(&mascot::success_frames(self.unicode), Tone::Purple, message);
+        self.play(
+            &mascot::success_frames(self.unicode),
+            Tone::Purple,
+            message,
+            true,
+        );
     }
 
-    fn play(self, frames: &[&str], tone: Tone, message: &str) {
+    fn play(self, frames: &[&str], tone: Tone, message: &str, closing: bool) {
         if !self.rich() {
+            return;
+        }
+        if self.style != Style::Coolify {
+            let lines = opening_or_closing(self, frames, tone, message, closing);
+            println!("{}", lines.join("\n"));
             return;
         }
         let mut region = Region::default();
@@ -193,38 +225,18 @@ impl Ui {
             eprintln!("{}", error.to_json(self.verbose));
             return;
         }
-        let styled = self.rich() && io::stderr().is_terminal();
-        let mut lines = Vec::new();
-        if styled {
-            let face = if error.kind() == Kind::Cancelled {
-                Face::Cancelled
-            } else {
-                Face::Problem
-            };
-            lines.push(format!(
-                "{}{}",
-                face.render(self.unicode),
-                paint(error.message(), Tone::Bright)
-            ));
-            let pad = " ".repeat(COLUMN);
-            if let Some(hint) = error.next_step() {
-                lines.push(format!("{pad}{}", paint(hint, Tone::Dim)));
-            }
-            if let (true, Some(cause)) = (self.verbose, error.raw_cause()) {
-                lines.push(format!(
-                    "{pad}{}",
-                    paint(&format!("cause: {cause}"), Tone::Dim)
-                ));
-            }
+        let lines = if self.rich() && io::stderr().is_terminal() {
+            style::error(self.style, self, error)
         } else {
-            lines.push(error.message().to_owned());
+            let mut lines = vec![error.message().to_owned()];
             if let Some(hint) = error.next_step() {
                 lines.push(format!("hint: {hint}"));
             }
             if let (true, Some(cause)) = (self.verbose, error.raw_cause()) {
                 lines.push(format!("cause: {cause}"));
             }
-        }
+            lines
+        };
         eprintln!("{}", lines.join("\n"));
     }
 }
@@ -333,12 +345,13 @@ pub(crate) fn is_cancel(event: &Event) -> bool {
                 || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))))
 }
 
-/// Runs `work` on a thread and calls `draw` with the next face of the
-/// checking glance every 400 ms. Returns `None` if the user pressed Ctrl+C
-/// or Esc; the thread then ends on its own.
+/// Runs `work` on a thread and calls `draw` with the next frame number
+/// every `frame_time`. Returns `None` if the user pressed Ctrl+C or Esc;
+/// the thread then ends on its own.
 pub(crate) fn animate_checking<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
-    mut draw: impl FnMut(Face) -> io::Result<()>,
+    frame_time: Duration,
+    mut draw: impl FnMut(usize) -> io::Result<()>,
 ) -> io::Result<Option<T>> {
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
@@ -348,9 +361,9 @@ pub(crate) fn animate_checking<T: Send + 'static>(
     let mut next = Instant::now();
     loop {
         if Instant::now() >= next {
-            draw(CHECKING[frame % CHECKING.len()])?;
+            draw(frame)?;
             frame += 1;
-            next += CHECK_FRAME;
+            next += frame_time;
         }
         match receiver.try_recv() {
             Ok(value) => return Ok(Some(value)),
@@ -363,6 +376,27 @@ pub(crate) fn animate_checking<T: Send + 'static>(
             return Ok(None);
         }
     }
+}
+
+/// The still opening or closing lines of the styles without the animated
+/// banner, with the line under them.
+pub(crate) fn opening_or_closing(
+    ui: Ui,
+    frames: &[&str],
+    tone: Tone,
+    message: &str,
+    closing: bool,
+) -> Vec<String> {
+    let mut lines = if closing {
+        style::closing(ui.style, ui, message)
+    } else {
+        style::banner(ui.style, ui, frames[0], tone, message)
+    };
+    match ui.style.gap(ui) {
+        Some(gap) if !closing => lines.push(gap),
+        _ => lines.push(String::new()),
+    }
+    lines
 }
 
 /// The mascot's box, like Astro's Houston, with `coolify` on top and the
@@ -445,62 +479,19 @@ pub(crate) fn play_banner(
     out.flush()
 }
 
-/// An Astro-style checklist of what happened:
-///
-/// ```text
-///        ✔  connected.
-///           ■ found Coolify 4.0.0 at coolify.example.com
-/// ```
+/// What happened, as a list of finished tasks, in the UI's style.
 pub fn checklist(ui: Ui, title: &str, items: &[String]) -> Vec<String> {
-    let (check, square) = if ui.unicode {
-        ("✔", "■")
-    } else {
-        ("v", "-")
-    };
-    let pad = " ".repeat(COLUMN);
-    let mut lines = vec![format!(
-        "{}{}  {}",
-        " ".repeat(COLUMN - 3),
-        paint(check, Tone::Green),
-        strong(title, Tone::Bright)
-    )];
-    lines.extend(items.iter().map(|item| {
-        format!(
-            "{pad}{} {}",
-            paint(square, Tone::Purple),
-            paint(item, Tone::Dim)
-        )
-    }));
-    lines.push(String::new());
-    lines
+    style::checklist(ui.style, ui, title, items)
 }
 
-/// The `next` step: a label, then commands with a dim description.
-pub fn next(commands: &[(&str, &str)]) -> Vec<String> {
-    let width = commands.iter().map(|(c, _)| c.len()).max().unwrap_or(0);
-    let mut lines: Vec<String> = commands
-        .iter()
-        .enumerate()
-        .map(|(i, (command, about))| {
-            let label = if i == 0 {
-                badge("next", Badge::Done)
-            } else {
-                " ".repeat(COLUMN)
-            };
-            format!(
-                "{label}{}   {}",
-                paint(&format!("{command:<width$}"), Tone::Bright),
-                paint(about, Tone::Dim)
-            )
-        })
-        .collect();
-    lines.push(String::new());
-    lines
+/// The commands to try next, in the UI's style.
+pub fn next(ui: Ui, commands: &[(&str, &str)]) -> Vec<String> {
+    style::next(ui.style, ui, commands)
 }
 
-fn render_table(header: &[&str], rows: &[Vec<String>], rich: bool) -> String {
+fn render_table(header: &[&str], rows: &[Vec<String>], indent: Option<usize>) -> String {
     let mut out = String::new();
-    if !rich {
+    let Some(indent) = indent else {
         out.push_str(&header.join("\t"));
         out.push('\n');
         for row in rows {
@@ -508,7 +499,7 @@ fn render_table(header: &[&str], rows: &[Vec<String>], rich: bool) -> String {
             out.push('\n');
         }
         return out;
-    }
+    };
     let widths: Vec<usize> = (0..header.len())
         .map(|i| {
             rows.iter()
@@ -533,7 +524,7 @@ fn render_table(header: &[&str], rows: &[Vec<String>], rich: bool) -> String {
             })
             .collect::<Vec<_>>()
             .join("   ");
-        format!("{}{}\n", " ".repeat(COLUMN), text.trim_end())
+        format!("{}{}\n", " ".repeat(indent), text.trim_end())
     };
     out.push_str(&line(header.iter().map(|h| paint(h, Tone::Dim)).collect()));
     for row in rows {
@@ -556,7 +547,7 @@ mod tests {
     #[test]
     fn plain_table_is_tab_separated() {
         assert_eq!(
-            render_table(&["NAME", "URL", "DEFAULT"], &rows(), false),
+            render_table(&["NAME", "URL", "DEFAULT"], &rows(), None),
             "NAME\tURL\tDEFAULT\na\thttps://a.example\ttrue\nlonger\thttps://b\tfalse\n"
         );
     }
@@ -565,7 +556,7 @@ mod tests {
     fn rich_table_lines_up_with_the_message_column() {
         let pad = " ".repeat(10);
         assert_eq!(
-            render_table(&["NAME", "URL", "DEFAULT"], &rows(), true),
+            render_table(&["NAME", "URL", "DEFAULT"], &rows(), Some(10)),
             format!(
                 "{pad}NAME     URL                 DEFAULT\n\
                  {pad}a        https://a.example   true\n\

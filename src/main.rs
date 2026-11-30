@@ -2,7 +2,9 @@ mod api;
 mod config;
 mod context;
 mod error;
+mod prefs;
 mod project;
+mod styles;
 mod ui;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
@@ -23,6 +25,10 @@ struct Cli {
     /// Plain output: no mascot, animation, or colors.
     #[arg(long, short, global = true)]
     quiet: bool,
+    /// How the CLI looks at a terminal, for this run only. To keep a style,
+    /// use `coolify style`.
+    #[arg(long, global = true, value_enum)]
+    style: Option<ui::Style>,
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -41,6 +47,24 @@ enum Command {
     /// Manage projects on a Coolify instance.
     #[command(subcommand)]
     Project(ProjectCommand),
+    /// Choose how the CLI looks at a terminal. Without a name, pick one
+    /// from a list with a preview.
+    #[command(after_help = "\
+Styles: coolify (default), minimal, clack, retro. COOLIFY_STYLE and
+--style override the saved style. Scripts, pipes, and CI always get plain
+output.
+
+Examples:
+  coolify style
+  coolify style minimal
+  coolify style --list")]
+    Style {
+        /// The style to save.
+        name: Option<ui::Style>,
+        /// List the styles.
+        #[arg(long)]
+        list: bool,
+    },
     /// Print the CLI version.
     Version,
     /// Print a shell completion script.
@@ -105,7 +129,15 @@ struct ApiArgs {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.format == Format::Json;
-    let ui = ui::Ui::new(json, cli.quiet, cli.verbose);
+    let style = styles::resolve(cli.style);
+    let current = style
+        .as_ref()
+        .map_or((ui::Style::default(), styles::Source::Default), |s| *s);
+    let ui = ui::Ui::new(json, cli.quiet, cli.verbose, current.0);
+    if let Err(error) = style {
+        ui.error(&error);
+        return ExitCode::from(error.exit_code());
+    }
     let Some(command) = cli.command else {
         // A bare `coolify` shows help and succeeds, like `coolify --help`.
         Cli::command().print_help().ok();
@@ -125,6 +157,7 @@ fn main() -> ExitCode {
             Ok(())
         }
         Command::Context(command) => context(command, ui, json),
+        Command::Style { name, list } => styles::run(ui, json, name, list, current),
         Command::Project(ProjectCommand::List(api)) => {
             client(&api).and_then(|(client, label)| project::list(client, &label, ui, json))
         }

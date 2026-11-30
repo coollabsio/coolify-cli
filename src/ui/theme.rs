@@ -108,6 +108,14 @@ pub fn strong(text: &str, tone: Tone) -> String {
     }
 }
 
+/// White on violet, like a tag: ` Coolify `.
+pub fn chip(text: &str) -> String {
+    match (color((124, 58, 237), 92, 4), color((250, 250, 250), 255, 3)) {
+        (Some(bg), Some(fg)) => format!("\x1b[1;{fg};{bg}m {text} \x1b[0m"),
+        _ => format!(" {text} "),
+    }
+}
+
 /// A step label, right-aligned in the label column and followed by one
 /// space, so the step text starts right after it.
 pub fn badge(text: &str, kind: Badge) -> String {

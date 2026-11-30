@@ -89,6 +89,25 @@ At a terminal, the CLI works like Astro's installer. A small mascot in a box gre
 
 The mascot glances around while it checks something, shows `(•_• ;)` under a step that needs fixing, and puts on sunglasses `(⌐■_■)` when it's done. Terminals without UTF-8 get ASCII faces and box lines. Colors use true color where `COLORTERM=truecolor` is set, else 256 colors; `NO_COLOR=1` turns them off.
 
+### Styles
+
+Pick how the CLI looks at a terminal. Run `coolify style` to choose from a list with a live preview, or name one directly:
+
+```sh
+coolify style            # pick from a list
+coolify style minimal    # set it
+coolify style --list     # see all styles
+```
+
+| Style | Look |
+|---|---|
+| `coolify` (default) | Mascot, step labels, and a checklist, like Astro's installer |
+| `minimal` | One quiet line per step, like Vercel's CLI |
+| `clack` | A connected gutter of steps, like the Svelte and Nuxt installers |
+| `retro` | ASCII boot log with `[ OK ]` and `[FAIL]` |
+
+The choice is saved in `cli.json` next to the contexts (`~/.config/coolify/cli.json`). It is a separate file because the Go CLI drops unknown fields when it saves `config.json`. For one run, use `--style <name>`; for a shell, set `COOLIFY_STYLE`. Precedence: `--style`, then `COOLIFY_STYLE`, then the saved style. Styles change only the look at a terminal: plain and JSON output stay the same.
+
 When stdout goes to a pipe or a file, or `CI` or `TERM=dumb` is set, or you pass `--quiet`, the output is plain and stable: no mascot, no animation, tab-separated rows with a header line, and one line for a result such as `Context prod added (Coolify 4.0.0, Root Team)`. `--format json` always prints JSON.
 
 ## Docker
