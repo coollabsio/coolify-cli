@@ -287,3 +287,31 @@ fn an_empty_batch_is_a_usage_error() {
     let out = run("http://127.0.0.1:1", &["deploy", "batch", " , "]);
     assert_eq!(out.status.code(), Some(2));
 }
+
+/// `--format pretty` only re-indents JSON: log lines that are JSON stay
+/// one line, and `coolify api` keeps key order and numbers as sent.
+#[test]
+fn pretty_keeps_logs_and_raw_json() {
+    let line = r#"{"msg":"hi","n":12345678901234567890123}"#;
+    let body = json!({ "logs": format!("{line}\n") }).to_string();
+    // The 404 ends `--follow`.
+    let (url, server) = serve_sequence(vec![
+        response("200 OK", body.as_bytes()),
+        response("404 Not Found", b"{}"),
+    ]);
+    let out = run(
+        &url,
+        &["app", "logs", "a1", "--follow", "--format", "pretty"],
+    );
+    server.join().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), format!("{line}\n"));
+
+    let raw = r#"{"z":1,"a":1e5}"#;
+    let (url, server) = serve_body(response("200 OK", raw.as_bytes()));
+    let out = run(&url, &["api", "/x", "--format", "pretty"]);
+    server.join().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "{\n  \"z\": 1,\n  \"a\": 1e5\n}\n"
+    );
+}

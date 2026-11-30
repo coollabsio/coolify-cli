@@ -707,12 +707,12 @@ pub(crate) fn print_logs(text: &str) {
             .chars()
             .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
             .collect();
-        out!("{clean}");
+        crate::ui::write_text(&clean);
     } else {
-        out!("{text}");
+        crate::ui::write_text(text);
     }
     if !text.ends_with('\n') {
-        outln!();
+        crate::ui::write_text("\n");
     }
 }
 

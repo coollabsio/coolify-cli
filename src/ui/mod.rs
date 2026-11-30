@@ -291,13 +291,22 @@ pub fn set_pretty() {
 /// a pipe is gone (`coolify … | head`), the CLI stops quietly with exit
 /// code 0, like ripgrep and fd. Other write errors end it with code 1.
 pub fn write_out(args: std::fmt::Arguments) {
-    let mut stdout = io::stdout().lock();
-    let written = if PRETTY.load(std::sync::atomic::Ordering::Relaxed) {
-        stdout.write_all(pretty(&args.to_string()).as_bytes())
+    if PRETTY.load(std::sync::atomic::Ordering::Relaxed) {
+        write_text(&pretty(&args.to_string()));
     } else {
-        stdout.write_fmt(args)
-    };
-    if let Err(error) = written.and_then(|()| stdout.flush()) {
+        emit(|stdout| stdout.write_fmt(args));
+    }
+}
+
+/// Writes text to stdout as it is, also with `--format pretty`: log lines
+/// that happen to be JSON stay one line each.
+pub fn write_text(text: &str) {
+    emit(|stdout| stdout.write_all(text.as_bytes()));
+}
+
+fn emit(write: impl FnOnce(&mut io::StdoutLock<'static>) -> io::Result<()>) {
+    let mut stdout = io::stdout().lock();
+    if let Err(error) = write(&mut stdout).and_then(|()| stdout.flush()) {
         restore();
         if error.kind() != io::ErrorKind::BrokenPipe {
             eprintln!("Couldn't write the output: {error}");
@@ -307,17 +316,73 @@ pub fn write_out(args: std::fmt::Arguments) {
     }
 }
 
-/// The text with each JSON value indented by two spaces; other text as it
-/// is. Every JSON value of the CLI is one write, so each write is checked
-/// on its own.
+/// The text with a JSON object or array indented by two spaces; other text
+/// as it is. Every JSON value of the CLI is one write, so each write is
+/// checked on its own. Only whitespace changes: keys, their order, and
+/// numbers stay exactly as written.
 fn pretty(text: &str) -> String {
-    match serde_json::from_str::<serde_json::Value>(text) {
-        Ok(value) if value.is_object() || value.is_array() => {
-            let end = if text.ends_with('\n') { "\n" } else { "" };
-            format!("{value:#}{end}")
-        }
-        _ => text.to_owned(),
+    let json = text.trim();
+    if !json.starts_with(['{', '[']) || serde_json::from_str::<serde::de::IgnoredAny>(json).is_err()
+    {
+        return text.to_owned();
     }
+    let mut out = String::with_capacity(json.len() * 2);
+    let mut depth = 0usize;
+    let (mut in_string, mut escaped) = (false, false);
+    let newline = |out: &mut String, depth: usize| {
+        out.push('\n');
+        out.push_str(&"  ".repeat(depth));
+    };
+    let mut chars = json.chars().peekable();
+    while let Some(c) = chars.next() {
+        if in_string {
+            out.push(c);
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match c {
+            '"' => {
+                in_string = true;
+                out.push(c);
+            }
+            '{' | '[' => {
+                while chars.peek().is_some_and(char::is_ascii_whitespace) {
+                    chars.next();
+                }
+                let close = if c == '{' { '}' } else { ']' };
+                out.push(c);
+                if chars.peek() == Some(&close) {
+                    chars.next();
+                    out.push(close);
+                } else {
+                    depth += 1;
+                    newline(&mut out, depth);
+                }
+            }
+            '}' | ']' => {
+                depth = depth.saturating_sub(1);
+                newline(&mut out, depth);
+                out.push(c);
+            }
+            ',' => {
+                out.push(',');
+                newline(&mut out, depth);
+            }
+            ':' => out.push_str(": "),
+            c if c.is_ascii_whitespace() => {}
+            c => out.push(c),
+        }
+    }
+    if text.ends_with('\n') {
+        out.push('\n');
+    }
+    out
 }
 
 /// Windows consoles need ANSI codes switched on first.
@@ -653,6 +718,14 @@ mod tests {
         for text in ["plain text\n", "42\n", "\"s\"\n", "{broken\n", ""] {
             assert_eq!(super::pretty(text), text);
         }
+        // Only whitespace changes: order, duplicate keys, numbers, and
+        // escapes stay as sent.
+        let raw =
+            r#"{"z":1,"a":12345678901234567890123,"e":1e5,"z":2,"s":"a\"{,}[]:b","o":{ },"l":[ ]}"#;
+        assert_eq!(
+            super::pretty(raw),
+            "{\n  \"z\": 1,\n  \"a\": 12345678901234567890123,\n  \"e\": 1e5,\n  \"z\": 2,\n  \"s\": \"a\\\"{,}[]:b\",\n  \"o\": {},\n  \"l\": []\n}"
+        );
     }
 
     use super::render_table;

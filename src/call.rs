@@ -42,11 +42,14 @@ pub fn parse_path(input: &str) -> std::result::Result<String, String> {
 }
 
 /// `key=value` with a JSON value: `true`, `false`, `null`, and numbers keep
-/// their type; anything else is a string.
+/// their type; anything else is a string. A number that JSON would change
+/// (`1.10`, `1e5`, too many digits) stays a string, so a tag such as `1.10`
+/// is sent as written.
 pub fn typed_field(input: &str) -> std::result::Result<(String, Value), String> {
     let (key, value) = split_field(input)?;
     let value = match serde_json::from_str::<Value>(value) {
-        Ok(v @ (Value::Bool(_) | Value::Null | Value::Number(_))) => v,
+        Ok(v @ (Value::Bool(_) | Value::Null)) => v,
+        Ok(Value::Number(n)) if n.to_string() == value => Value::Number(n),
         _ => Value::String(value.to_owned()),
     };
     Ok((key, value))
@@ -183,6 +186,15 @@ mod tests {
         assert_eq!(typed_field("n=42"), Ok(("n".into(), json!(42))));
         assert_eq!(typed_field("on=true"), Ok(("on".into(), json!(true))));
         assert_eq!(typed_field("x=null"), Ok(("x".into(), json!(null))));
+        assert_eq!(typed_field("f=1.5"), Ok(("f".into(), json!(1.5))));
+        assert_eq!(typed_field("neg=-3"), Ok(("neg".into(), json!(-3))));
+        for kept in ["1.10", "1e5", "-1001234567890123456789", "007"] {
+            assert_eq!(
+                typed_field(&format!("v={kept}")),
+                Ok(("v".into(), json!(kept))),
+                "{kept}"
+            );
+        }
         assert_eq!(typed_field("name=shop"), Ok(("name".into(), json!("shop"))));
         assert_eq!(typed_field("a=b=c"), Ok(("a".into(), json!("b=c"))));
         assert_eq!(raw_field("n=42"), Ok(("n".into(), json!("42"))));
