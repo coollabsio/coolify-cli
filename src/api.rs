@@ -1,38 +1,211 @@
-use crate::error::{Error, Result};
+use crate::error::{Error, Kind, Result};
 use serde::de::DeserializeOwned;
-use std::{net::IpAddr, time::Duration};
+use serde_json::Value;
+use std::{io, net::IpAddr, time::Duration};
 use ureq::{Agent, http::Uri};
 
 const USER_AGENT: &str = concat!("coolify-cli/", env!("CARGO_PKG_VERSION"));
 const TIMEOUT: Duration = Duration::from_secs(30);
 /// Upper bound for one response body, so a broken server cannot exhaust memory.
 const BODY_LIMIT: u64 = 16 * 1024 * 1024;
+/// Error bodies are read only to find Coolify's `message` field.
+const ERROR_BODY_LIMIT: u64 = 64 * 1024;
 
 /// Refuses plain HTTP to a remote host, so a token never crosses the network
 /// unencrypted. Returns true for a loopback host, which may use HTTP.
 pub fn check_transport(base: &str) -> Result<bool> {
     let uri: Uri = base
         .parse()
-        .map_err(|_| Error::config("invalid context URL"))?;
+        .map_err(|_| Error::config("that doesn't look like a URL."))?;
     let host = uri
         .host()
-        .ok_or_else(|| Error::config("missing context host"))?;
+        .ok_or_else(|| Error::config("that URL has no host."))?;
     let local = host.eq_ignore_ascii_case("localhost")
         || host
             .trim_matches(['[', ']'])
             .parse::<IpAddr>()
             .is_ok_and(|ip| ip.is_loopback());
     if uri.scheme_str() != Some("https") && !local {
-        return Err(Error::config("use HTTPS for a remote Coolify instance")
-            .hint("Use an https:// URL. Plain HTTP is allowed only for localhost."));
+        return Err(Error::config("plain http only works for localhost.")
+            .hint("use an https:// address, so the token stays encrypted"));
     }
     Ok(local)
+}
+
+/// The host and port of a base URL, as people write it: `coolify.example.com`.
+pub fn host_of(base: &str) -> String {
+    base.parse::<Uri>()
+        .ok()
+        .and_then(|uri| uri.authority().map(|a| a.as_str().to_owned()))
+        .unwrap_or_else(|| base.to_owned())
+}
+
+fn agent(local: bool) -> Agent {
+    // Redirects stay off: following one could send the token to another host.
+    let mut builder = Agent::config_builder()
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .timeout_global(Some(TIMEOUT))
+        .user_agent(USER_AGENT);
+    if local {
+        builder = builder.proxy(None);
+    }
+    builder.build().into()
+}
+
+/// Checks that `base` runs Coolify with `GET /api/health`, which needs no
+/// token. Coolify answers `OK`, or 503 while its migrations run.
+pub fn health(base: &str) -> Result<()> {
+    let local = check_transport(base)?;
+    let host = host_of(base);
+    let mut response = agent(local)
+        .get(format!("{}/api/health", base.trim_end_matches('/')))
+        .call()
+        .map_err(|e| network_error(&host, &e))?;
+    let status = response.status().as_u16();
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(ERROR_BODY_LIMIT)
+        .read_to_vec()
+        .unwrap_or_default();
+    let body = String::from_utf8_lossy(&body);
+    match status {
+        200 if body.trim() == "OK" => Ok(()),
+        503 if body.contains("migrations") => Err(Error::api(format!(
+            "Coolify on {host} is updating right now."
+        ))
+        .hint("try again in a minute")
+        .cause(format!("GET /api/health returned 503: {}", body.trim()))),
+        300..=399 => Err(status_error(status, &[], &host)),
+        _ => Err(Error::api("that's a website, but not Coolify.")
+            .hint("check the address of your Coolify dashboard")
+            .cause(format!("GET /api/health returned {status}"))),
+    }
+}
+
+/// The kinds of network failure that people can act on.
+#[derive(Debug, PartialEq, Eq)]
+enum Net {
+    /// The name does not resolve.
+    Dns,
+    /// The host exists but nothing answers: refused, reset, or timed out.
+    Down,
+    /// TLS failed, mostly an untrusted or expired certificate.
+    Tls,
+    Other,
+}
+
+fn classify(error: &ureq::Error) -> Net {
+    match error {
+        ureq::Error::HostNotFound => Net::Dns,
+        ureq::Error::ConnectionFailed | ureq::Error::Timeout(_) => Net::Down,
+        ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::Pem(_) => Net::Tls,
+        ureq::Error::Io(io) => classify_io(io),
+        _ => Net::Other,
+    }
+}
+
+fn classify_io(error: &io::Error) -> Net {
+    use io::ErrorKind as K;
+    let text = error.to_string().to_ascii_lowercase();
+    // The resolver reports failures only as text, which differs per system.
+    let dns = [
+        "lookup address",
+        "name or service not known",
+        "nodename nor servname",
+        "no such host",
+        "temporary failure in name resolution",
+    ];
+    if dns.iter().any(|d| text.contains(d)) {
+        return Net::Dns;
+    }
+    if text.contains("certificate") || text.contains("handshake") {
+        return Net::Tls;
+    }
+    match error.kind() {
+        K::ConnectionRefused
+        | K::ConnectionReset
+        | K::ConnectionAborted
+        | K::TimedOut
+        | K::HostUnreachable
+        | K::NetworkUnreachable
+        | K::NetworkDown
+        | K::NotConnected => Net::Down,
+        _ => Net::Other,
+    }
+}
+
+/// Explains a failed request in plain words. The raw library text becomes
+/// the cause, which only `--verbose` shows.
+pub fn network_error(host: &str, error: &ureq::Error) -> Error {
+    let message = match classify(error) {
+        Net::Dns => format!("hmm, {host} doesn't seem to exist."),
+        Net::Down => format!("{host} is there but not answering. is Coolify running?"),
+        Net::Tls => format!("couldn't verify {host}'s certificate."),
+        Net::Other => format!("couldn't reach {host}."),
+    };
+    let hint = match classify(error) {
+        Net::Dns => "check the spelling of the address",
+        Net::Down => "check that Coolify is up and the port is right",
+        Net::Tls => "Coolify needs a valid certificate for https",
+        Net::Other => "check the address and your connection",
+    };
+    Error::network(message).hint(hint).cause(error.to_string())
+}
+
+/// Explains an unsuccessful HTTP status in plain words. Coolify puts the
+/// reason for a 403 in the `message` field of a JSON body.
+pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
+    let reason = serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|v| v["message"].as_str().map(str::to_owned))
+        .unwrap_or_default();
+    let error = match status {
+        401 => Error::auth("that token didn't work.")
+            .hint("create a new one in Coolify under Keys & Tokens"),
+        403 => {
+            if let Some(list) = reason.strip_prefix("Missing required permissions: ") {
+                // Only permission names; never echo arbitrary server text.
+                let list: String = list
+                    .chars()
+                    .filter(|c| {
+                        c.is_ascii_alphanumeric() || matches!(c, ':' | ',' | ' ' | '-' | '_')
+                    })
+                    .take(80)
+                    .collect();
+                Error::auth(format!(
+                    "that token is missing the {} permission.",
+                    list.trim()
+                ))
+                .hint("create a token with that permission in Coolify under Keys & Tokens")
+            } else if reason == "API is disabled." {
+                Error::api(format!("the API is turned off on {host}."))
+                    .hint("turn on API access in Coolify's settings")
+            } else if reason.starts_with("This API token is limited") {
+                Error::auth("that token only covers some projects, so it can't do this.")
+                    .hint("use a token for the whole team")
+            } else {
+                Error::auth(format!("{host} turned that token away."))
+                    .hint("check the token's permissions in Coolify under Keys & Tokens")
+            }
+        }
+        404 => Error::not_found(format!("{host} doesn't have that (404).")),
+        300..=399 => Error::api(format!("{host} redirected the request ({status})."))
+            .hint("use the address it redirects to, for example https:// instead of http://"),
+        500..=599 => {
+            Error::api(format!("{host} had a problem ({status}).")).hint("try again in a moment")
+        }
+        _ => Error::api(format!("{host} answered with {status}.")),
+    };
+    error.cause(format!("HTTP {status}"))
 }
 
 /// An authenticated client for one Coolify instance.
 pub struct Client {
     agent: Agent,
     base: String,
+    host: String,
     authorization: String,
 }
 
@@ -43,19 +216,11 @@ impl Client {
         let local = check_transport(base)?;
         let token = token
             .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_graphic()))
-            .ok_or_else(|| Error::config("context has a missing or invalid API token"))?;
-        // Redirects stay off: following one could send the token to another host.
-        let mut builder = Agent::config_builder()
-            .max_redirects(0)
-            .http_status_as_error(false)
-            .timeout_global(Some(TIMEOUT))
-            .user_agent(USER_AGENT);
-        if local {
-            builder = builder.proxy(None);
-        }
+            .ok_or_else(|| Error::config("this context has no usable API token."))?;
         Ok(Self {
-            agent: builder.build().into(),
+            agent: agent(local),
             base: format!("{}/api/v1", base.trim_end_matches('/')),
+            host: host_of(base),
             authorization: format!("Bearer {token}"),
         })
     }
@@ -66,8 +231,8 @@ impl Client {
         // serde_json messages can quote response values, which may be secrets.
         // Report only where the response stops matching the expected shape.
         serde_json::from_slice(&body).map_err(|e| {
-            Error::api(format!(
-                "unexpected API response ({:?} error at line {}, column {})",
+            Error::api(format!("{} sent an answer this CLI can't read.", self.host)).cause(format!(
+                "{:?} error at line {}, column {}",
                 e.classify(),
                 e.line(),
                 e.column()
@@ -85,10 +250,28 @@ impl Client {
             || version.len() > 64
             || !version.chars().all(|c| c.is_ascii_graphic())
         {
-            return Err(Error::api("unexpected response from GET /version")
-                .hint("Check that the URL points to a Coolify instance."));
+            return Err(Error::api("that's a website, but not Coolify.")
+                .cause("GET /api/v1/version did not return a version"));
         }
         Ok(version.to_owned())
+    }
+
+    /// Returns the name of the token's team (`GET /teams/current`). A token
+    /// limited to some projects cannot read it, so the name is optional.
+    pub fn team(&self) -> Result<Option<String>> {
+        match self.get::<Value>("/teams/current") {
+            Ok(team) => Ok(team["name"]
+                .as_str()
+                .map(|n| {
+                    n.chars()
+                        .filter(|c| !c.is_control())
+                        .take(80)
+                        .collect::<String>()
+                })
+                .filter(|n| !n.trim().is_empty())),
+            Err(e) if matches!(e.kind(), Kind::Auth | Kind::NotFound) => Ok(None),
+            Err(e) => Err(e),
+        }
     }
 
     fn call(&self, path: &str, accept: &str) -> Result<Vec<u8>> {
@@ -98,35 +281,131 @@ impl Client {
             .header("Authorization", &self.authorization)
             .header("Accept", accept)
             .call()
-            .map_err(|e| {
-                Error::network(format!("could not reach Coolify: {e}"))
-                    .hint("Check the URL and your network connection.")
-            })?;
+            .map_err(|e| network_error(&self.host, &e))?;
         let status = response.status().as_u16();
-        match status {
-            200..=299 => {}
-            300..=399 => {
-                return Err(
-                    Error::api(format!("Coolify redirected the request (HTTP {status})")).hint(
-                        "Set the URL to the final address, for example with https:// instead of http://.",
-                    ),
-                );
-            }
-            401 | 403 => {
-                return Err(
-                    Error::auth(format!("Coolify rejected the API token (HTTP {status})")).hint(
-                        "Check the token, or create a new one in Coolify under Keys & Tokens.",
-                    ),
-                );
-            }
-            404 => return Err(Error::not_found(format!("Coolify returned HTTP {status}"))),
-            _ => return Err(Error::api(format!("Coolify returned HTTP {status}"))),
+        if !(200..=299).contains(&status) {
+            let body = response
+                .body_mut()
+                .with_config()
+                .limit(ERROR_BODY_LIMIT)
+                .read_to_vec()
+                .unwrap_or_default();
+            return Err(status_error(status, &body, &self.host));
         }
         response
             .body_mut()
             .with_config()
             .limit(BODY_LIMIT)
             .read_to_vec()
-            .map_err(|e| Error::api(format!("cannot read the API response: {e}")))
+            .map_err(|e| {
+                Error::api(format!("couldn't read the answer from {}.", self.host))
+                    .cause(e.to_string())
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Net, classify, network_error, status_error};
+    use crate::error::Kind;
+    use std::io;
+
+    #[test]
+    fn network_failures_get_plain_copy() {
+        let io = |kind, text: &str| ureq::Error::Io(io::Error::new(kind, text.to_owned()));
+        let cases = [
+            (ureq::Error::HostNotFound, Net::Dns),
+            (
+                io(
+                    io::ErrorKind::Other,
+                    "failed to lookup address information: nodename nor servname provided, or not known",
+                ),
+                Net::Dns,
+            ),
+            (
+                io(
+                    io::ErrorKind::Other,
+                    "failed to lookup address information: Name or service not known",
+                ),
+                Net::Dns,
+            ),
+            (
+                io(
+                    io::ErrorKind::ConnectionRefused,
+                    "Connection refused (os error 61)",
+                ),
+                Net::Down,
+            ),
+            (
+                io(io::ErrorKind::TimedOut, "operation timed out"),
+                Net::Down,
+            ),
+            (ureq::Error::ConnectionFailed, Net::Down),
+            (
+                io(
+                    io::ErrorKind::InvalidData,
+                    "invalid peer certificate: UnknownIssuer",
+                ),
+                Net::Tls,
+            ),
+            (ureq::Error::Tls("bad"), Net::Tls),
+            (ureq::Error::TooManyRedirects, Net::Other),
+        ];
+        for (error, expected) in &cases {
+            assert_eq!(&classify(error), expected, "{error}");
+        }
+        let dns = network_error("coolify.example.com", &cases[0].0);
+        assert_eq!(
+            dns.message(),
+            "hmm, coolify.example.com doesn't seem to exist."
+        );
+        let down = network_error("coolify.example.com", &cases[3].0);
+        assert_eq!(
+            down.message(),
+            "coolify.example.com is there but not answering. is Coolify running?"
+        );
+        assert_eq!(
+            down.raw_cause(),
+            Some("io: Connection refused (os error 61)")
+        );
+        let tls = network_error("coolify.example.com", &cases[6].0);
+        assert_eq!(
+            tls.message(),
+            "couldn't verify coolify.example.com's certificate."
+        );
+    }
+
+    #[test]
+    fn statuses_get_plain_copy() {
+        let host = "coolify.example.com";
+        let e = status_error(401, b"{\"message\":\"Unauthenticated.\"}", host);
+        assert_eq!(
+            (e.kind(), e.message()),
+            (Kind::Auth, "that token didn't work.")
+        );
+        let e = status_error(
+            403,
+            b"{\"message\":\"Missing required permissions: read\"}",
+            host,
+        );
+        assert_eq!(e.message(), "that token is missing the read permission.");
+        let e = status_error(
+            403,
+            b"{\"success\":false,\"message\":\"API is disabled.\"}",
+            host,
+        );
+        assert_eq!(e.message(), "the API is turned off on coolify.example.com.");
+        // Unknown server text is never echoed.
+        let e = status_error(403, b"{\"message\":\"<script>secret</script>\"}", host);
+        assert!(!e.message().contains("secret"));
+        let e = status_error(
+            403,
+            b"{\"message\":\"Missing required permissions: read\\u001b[31m\"}",
+            host,
+        );
+        assert!(!e.message().contains('\u{1b}'));
+        assert_eq!(status_error(404, b"", host).kind(), Kind::NotFound);
+        assert!(status_error(302, b"", host).message().contains("302"));
+        assert_eq!(status_error(500, b"", host).raw_cause(), Some("HTTP 500"));
     }
 }

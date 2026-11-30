@@ -39,8 +39,9 @@ fn project_list_contract() {
         let (error_kind, message) = json_error(&out);
         assert_eq!(error_kind, kind);
         assert!(!message.contains("secret"), "{message}");
-        if status != "200 OK" {
-            assert!(message.contains(&status[..3]));
+        // The status code stays in the copy, except for the plain 401 message.
+        if status != "200 OK" && code != 4 {
+            assert!(message.contains(&status[..3]), "{message}");
         }
     }
 }
@@ -64,10 +65,30 @@ fn oversized_response_is_rejected() {
     let body = vec![b' '; 16 * 1024 * 1024 + 1];
     let (url, server) = serve(response("200 OK", &body));
     let f = Fixture::new(&url);
-    let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
+    let out = f.run(&[
+        "project",
+        "list",
+        "--context",
+        "second",
+        "--format",
+        "json",
+        "--verbose",
+    ]);
     server.join().unwrap();
     assert_eq!(out.status.code(), Some(1));
-    assert!(json_error(&out).1.contains("larger than"));
+    let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("couldn't read")
+    );
+    assert!(
+        error["error"]["cause"]
+            .as_str()
+            .unwrap()
+            .contains("larger than")
+    );
 }
 
 #[test]
@@ -83,9 +104,12 @@ fn unreachable_instance_is_a_network_error() {
     let (kind, message) = json_error(&out);
     assert_eq!(kind, "network");
     assert!(
-        message.starts_with("could not reach Coolify: "),
+        message.ends_with("is there but not answering. is Coolify running?"),
         "{message}"
     );
+    // The raw cause appears only with --verbose.
+    let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert!(error["error"].get("cause").is_none());
 }
 
 #[test]
@@ -94,7 +118,11 @@ fn remote_http_is_rejected_before_sending_credentials() {
     assert!(f.run(&["context", "use", "second"]).status.success());
     let out = f.run(&["project", "list"]);
     assert_eq!(out.status.code(), Some(3));
-    assert!(String::from_utf8(out.stderr).unwrap().contains("HTTPS"));
+    assert!(
+        String::from_utf8(out.stderr)
+            .unwrap()
+            .contains("plain http only works for localhost")
+    );
 }
 
 #[test]
@@ -175,10 +203,18 @@ fn errors_carry_a_next_step() {
     let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
     server.join().unwrap();
     let error: Value = serde_json::from_slice(&out.stderr).unwrap();
-    assert!(error["error"]["hint"].as_str().unwrap().contains("token"));
+    assert!(
+        error["error"]["hint"]
+            .as_str()
+            .unwrap()
+            .contains("Keys & Tokens")
+    );
     let f = Fixture::new("http://example.invalid");
     let out = f.run(&["project", "list", "--context", "second"]);
     let text = String::from_utf8(out.stderr).unwrap();
-    assert!(text.starts_with("error: use HTTPS"), "{text}");
-    assert!(text.contains("\nhint: Use an https:// URL"), "{text}");
+    assert!(
+        text.starts_with("error: plain http only works for localhost."),
+        "{text}"
+    );
+    assert!(text.contains("\nhint: use an https:// address"), "{text}");
 }

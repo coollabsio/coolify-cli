@@ -240,12 +240,18 @@ fn read_token(stdin: bool, env_token: Option<String>, guided: bool) -> Result<St
 /// At a terminal, a spinner turns into a check line.
 fn verify(styled: bool, url: &str, token: &str) -> Result<String> {
     let client = api::Client::new(url, Some(token))?;
+    let check = || {
+        api::health(url)?;
+        let version = client.version()?;
+        client.team()?;
+        Ok(version)
+    };
     if !styled {
-        return client.version();
+        return check();
     }
     let spinner = cliclack::spinner();
     spinner.start("Checking the token");
-    match client.version() {
+    match check() {
         Ok(version) => {
             spinner.stop(format!("Connected to Coolify {version}"));
             Ok(version)

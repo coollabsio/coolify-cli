@@ -131,6 +131,65 @@ pub fn serve(response: Vec<u8>) -> (String, thread::JoinHandle<Vec<String>>) {
     (url, handle)
 }
 
+/// Serves one response per request, chosen by path, for `count` requests.
+/// Returns the request heads in order. Like `serve`, it gives up after 10
+/// seconds without a request.
+pub fn serve_routes(
+    routes: Vec<(&'static str, Vec<u8>)>,
+    count: usize,
+) -> (String, thread::JoinHandle<Vec<Vec<String>>>) {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", server.local_addr().unwrap());
+    server.set_nonblocking(true).unwrap();
+    let handle = thread::spawn(move || {
+        let mut heads = Vec::new();
+        while heads.len() < count {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            let stream = loop {
+                match server.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(e)
+                        if e.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+                    {
+                        thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(e) => panic!("the CLI sent {} of {count} requests: {e}", heads.len()),
+                }
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(10)))
+                .unwrap();
+            let head: Vec<String> = BufReader::new(&stream)
+                .lines()
+                .map(Result::unwrap)
+                .take_while(|line| !line.is_empty())
+                .collect();
+            let path = head[0].split(' ').nth(1).unwrap_or_default().to_owned();
+            let (_, reply) = routes
+                .iter()
+                .find(|(p, _)| *p == path)
+                .unwrap_or_else(|| panic!("unexpected request: {path}"));
+            (&stream).write_all(reply).ok();
+            heads.push(head);
+        }
+        heads
+    });
+    (url, handle)
+}
+
+/// A healthy Coolify: health, version, and team.
+pub fn coolify_routes() -> Vec<(&'static str, Vec<u8>)> {
+    vec![
+        ("/api/health", response("200 OK", b"OK")),
+        ("/api/v1/version", response("200 OK", b"4.0.0-beta.460\n")),
+        (
+            "/api/v1/teams/current",
+            response("200 OK", br#"{"id":0,"name":"Root Team"}"#),
+        ),
+    ]
+}
+
 /// Parses the JSON error that a failed `--format json` command prints.
 pub fn json_error(output: &Output) -> (String, String) {
     let error: Value = serde_json::from_slice(&output.stderr).unwrap();

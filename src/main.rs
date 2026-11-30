@@ -18,6 +18,9 @@ struct Cli {
     /// Output format.
     #[arg(long, global = true, value_enum, default_value_t = Format::Table)]
     format: Format,
+    /// Show the raw cause of errors.
+    #[arg(long, short, global = true)]
+    verbose: bool,
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -105,7 +108,7 @@ struct ApiArgs {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.format == Format::Json;
-    let ui = ui::Ui::new(json);
+    let ui = ui::Ui::new(json, cli.verbose);
     let Some(command) = cli.command else {
         // A bare `coolify` shows help and succeeds, like `coolify --help`.
         Cli::command().print_help().ok();

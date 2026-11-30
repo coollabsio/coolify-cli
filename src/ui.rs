@@ -17,6 +17,7 @@ use std::{env, io::IsTerminal};
 pub struct Ui {
     rich: bool,
     interactive: bool,
+    verbose: bool,
     errors: ErrorStyle,
 }
 
@@ -32,13 +33,14 @@ enum ErrorStyle {
 }
 
 impl Ui {
-    pub fn new(json: bool) -> Self {
+    pub fn new(json: bool, verbose: bool) -> Self {
         let off = |name| env::var(name).is_ok_and(|v| !v.is_empty() && v != "0" && v != "false");
         let plain_env = off("CI") || env::var("TERM").is_ok_and(|t| t == "dumb");
         let stderr = std::io::stderr().is_terminal();
         let ui = Self {
             rich: !json && !plain_env && stderr && std::io::stdout().is_terminal(),
             interactive: !plain_env && stderr && std::io::stdin().is_terminal(),
+            verbose,
             errors: if json {
                 ErrorStyle::Json
             } else if !plain_env && stderr {
@@ -119,7 +121,7 @@ impl Ui {
     /// Prints an error and its next step on stderr in the right format.
     pub fn error(self, error: &Error) {
         match self.errors {
-            ErrorStyle::Json => eprintln!("{}", error.to_json()),
+            ErrorStyle::Json => eprintln!("{}", error.to_json(self.verbose)),
             // The prompt already shows "Cancelled." in its footer.
             ErrorStyle::Styled if error.kind() == Kind::Cancelled => {}
             ErrorStyle::Styled => {
@@ -131,12 +133,21 @@ impl Ui {
                 if let Some(hint) = error.next_step() {
                     eprintln!("{INDENT}{}", theme::dim().apply_to(hint));
                 }
+                if let (true, Some(cause)) = (self.verbose, error.raw_cause()) {
+                    eprintln!(
+                        "{INDENT}{}",
+                        theme::dim().apply_to(format!("cause: {cause}"))
+                    );
+                }
                 eprintln!();
             }
             ErrorStyle::Plain => {
                 eprintln!("error: {error}");
                 if let Some(hint) = error.next_step() {
                     eprintln!("hint: {hint}");
+                }
+                if let (true, Some(cause)) = (self.verbose, error.raw_cause()) {
+                    eprintln!("cause: {cause}");
                 }
             }
         }

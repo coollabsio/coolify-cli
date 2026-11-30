@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Fixture, json_error, response, serve};
+use common::{Fixture, coolify_routes, json_error, response, serve_routes};
 use serde_json::Value;
 use std::fs;
 
@@ -12,19 +12,28 @@ fn fresh() -> Fixture {
 
 #[test]
 fn first_context_is_created_private_and_default() {
-    let (url, server) = serve(response("200 OK", b"v4.0.0-beta.460\n"));
+    let (url, server) = serve_routes(coolify_routes(), 3);
     let f = fresh();
     let out = f.run_with_env(
         &["context", "add", "prod", "--url", &url, "--format", "json"],
         &[("COOLIFY_TOKEN", "env-secret")],
     );
-    let head = server.join().unwrap();
+    let heads = server.join().unwrap();
     assert!(out.status.success(), "{:?}", out.stderr);
-    assert_eq!(head[0], "GET /api/v1/version HTTP/1.1");
+    // The health check needs no token and must not get one.
+    assert_eq!(heads[0][0], "GET /api/health HTTP/1.1");
     assert!(
-        head.iter()
+        !heads[0]
+            .iter()
+            .any(|h| h.to_ascii_lowercase().starts_with("authorization"))
+    );
+    assert_eq!(heads[1][0], "GET /api/v1/version HTTP/1.1");
+    assert!(
+        heads[1]
+            .iter()
             .any(|h| h.eq_ignore_ascii_case("authorization: Bearer env-secret"))
     );
+    assert_eq!(heads[2][0], "GET /api/v1/teams/current HTTP/1.1");
     let rows: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(rows[0]["name"], "prod");
     assert_eq!(rows[0]["default"], true);
@@ -136,7 +145,13 @@ fn invalid_input_changes_nothing() {
 
 #[test]
 fn rejected_token_is_not_saved() {
-    let (url, server) = serve(response("401 Unauthorized", b""));
+    let (url, server) = serve_routes(
+        vec![
+            ("/api/health", response("200 OK", b"OK")),
+            ("/api/v1/version", response("401 Unauthorized", b"")),
+        ],
+        2,
+    );
     let f = Fixture::new("https://two.invalid");
     let before = fs::read(&f.path).unwrap();
     let out = f.run_with_env(

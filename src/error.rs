@@ -22,12 +22,14 @@ pub enum Kind {
     Cancelled,
 }
 
-/// A command failure: a kind, a message, and an optional next step.
+/// A command failure: a kind, a message in plain words, an optional next
+/// step, and the raw cause (library or HTTP detail) for `--verbose`.
 #[derive(Debug)]
 pub struct Error {
     kind: Kind,
     message: String,
     hint: Option<String>,
+    cause: Option<String>,
 }
 
 impl Error {
@@ -36,6 +38,7 @@ impl Error {
             kind,
             message: message.into(),
             hint: None,
+            cause: None,
         }
     }
 
@@ -64,6 +67,17 @@ impl Error {
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
         self
+    }
+
+    /// Keeps the raw detail behind the message. Only `--verbose` shows it.
+    #[must_use]
+    pub fn cause(mut self, cause: impl Into<String>) -> Self {
+        self.cause = Some(cause.into());
+        self
+    }
+
+    pub fn raw_cause(&self) -> Option<&str> {
+        self.cause.as_deref()
     }
 
     pub fn message(&self) -> &str {
@@ -100,13 +114,17 @@ impl Error {
         }
     }
 
-    /// The error as one line of JSON for `--format json`.
-    pub fn to_json(&self) -> String {
+    /// The error as one line of JSON for `--format json`. The cause is
+    /// included only with `--verbose`.
+    pub fn to_json(&self, verbose: bool) -> String {
         let mut error = Map::new();
         error.insert("kind".into(), self.kind_name().into());
         error.insert("message".into(), self.message.clone().into());
         if let Some(hint) = &self.hint {
             error.insert("hint".into(), hint.clone().into());
+        }
+        if let (true, Some(cause)) = (verbose, &self.cause) {
+            error.insert("cause".into(), cause.clone().into());
         }
         Value::Object(Map::from_iter([("error".into(), Value::Object(error))])).to_string()
     }
