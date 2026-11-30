@@ -179,3 +179,116 @@ fn update_delete_and_lifecycle() {
     );
     assert_eq!(line, "POST /api/v1/databases/d1/tags");
 }
+
+#[test]
+fn scheduled_backups() {
+    let (out, line, _) = call(
+        &["database", "backup", "list", "d1"],
+        "",
+        "200 OK",
+        r#"[{"uuid":"b1","frequency":"daily","enabled":true}]"#,
+    );
+    assert_eq!(line, "GET /api/v1/databases/d1/backups");
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "UUID\tENABLED\tFREQUENCY\nb1\ttrue\tdaily\n"
+    );
+    let (out, line, sent) = call(
+        &[
+            "database",
+            "backups",
+            "create",
+            "d1",
+            "--frequency",
+            "daily",
+            "--save-s3",
+            "--s3-storage-uuid",
+            "s3a",
+            "--retention-amount-s3",
+            "14",
+            "--backup-now",
+        ],
+        "",
+        "201 Created",
+        r#"{"uuid":"b2","message":"ok"}"#,
+    );
+    assert_eq!(line, "POST /api/v1/databases/d1/backups");
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap(),
+        json!({"frequency": "daily", "save_s3": true, "s3_storage_uuid": "s3a", "backup_now": true,
+            "database_backup_retention_amount_s3": 14})
+    );
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "Added the scheduled backup.\nb2\n"
+    );
+}
+
+#[test]
+fn scheduled_backup_changes() {
+    let (_, line, sent) = call(
+        &[
+            "database",
+            "backup",
+            "update",
+            "d1",
+            "b1",
+            "--enabled=false",
+        ],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "PATCH /api/v1/databases/d1/backups/b1");
+    assert_eq!(sent, r#"{"enabled":false}"#);
+    fails(&["database", "backup", "update", "d1", "b1"], 2);
+    let (_, line, sent) = call(
+        &["database", "backup", "trigger", "d1", "b1"],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "PATCH /api/v1/databases/d1/backups/b1");
+    assert_eq!(sent, r#"{"backup_now":true}"#);
+    let (_, line, _) = call(
+        &["database", "backup", "executions", "d1", "b1"],
+        "",
+        "200 OK",
+        r#"{"executions":[{"uuid":"x1","status":"success","filename":"/b/x.dmp","size":42,"created_at":"2026-11-30"}]}"#,
+    );
+    assert_eq!(line, "GET /api/v1/databases/d1/backups/b1/executions");
+    fails(&["database", "backup", "delete", "d1", "b1"], 2);
+    let (_, line, _) = call(
+        &[
+            "database",
+            "backup",
+            "delete",
+            "d1",
+            "b1",
+            "--delete-s3",
+            "-f",
+        ],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(
+        line,
+        "DELETE /api/v1/databases/d1/backups/b1?delete_s3=true"
+    );
+    let (_, line, _) = call(
+        &[
+            "database",
+            "backup",
+            "delete-execution",
+            "d1",
+            "b1",
+            "x1",
+            "--yes",
+        ],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "DELETE /api/v1/databases/d1/backups/b1/executions/x1");
+}

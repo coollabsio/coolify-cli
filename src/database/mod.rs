@@ -1,5 +1,6 @@
 //! `coolify database`: standalone databases.
 
+mod backups;
 mod flags;
 
 use crate::{
@@ -81,6 +82,9 @@ pub enum Command {
     Lifecycle(Lifecycle),
     #[command(flatten)]
     Relocate(Relocate),
+    /// Scheduled backups of a database, and their runs.
+    #[command(subcommand, alias = "backups")]
+    Backup(backups::Backup),
     /// The environment variables of a database.
     #[command(subcommand, aliases = ["envs", "environment"])]
     Env(crate::envs::Env),
@@ -280,6 +284,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
         Command::Core(command) => core(command, ui, json),
         Command::Lifecycle(command) => lifecycle(command, ui, json),
         Command::Relocate(command) => relocate(command, ui, json),
+        Command::Backup(command) => backups::run(command, ui, json),
         Command::Env(command) => crate::envs::run(&OWNER, command, ui, json),
         Command::Storage(command) => crate::storage::run(&OWNER, command, ui, json),
         Command::RunStorageBackup { target, storage } => {

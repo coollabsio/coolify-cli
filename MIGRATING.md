@@ -133,6 +133,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - **Breaking:** `database create` drops `--mongo-database` and `--mongo-root-password`: the API's create doesn't take them. Set them with `database update`.
 - `database update` adds the engine fields, health checks, limits, `--is-log-drain-enabled`, and `--set` and `--json`.
 - `database delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks`, and adds `--delete-backups`.
+- `database backup` (also `backups`) keeps `list`, `create`, `update`, `delete`, `executions`, `delete-execution`, and `trigger`, with the same flags. `delete` and `delete-execution` ask first, like v1; `-f` and `--force` skip the question. New: `--s3-storage-uuids`, `--backup-now`, `--missing-backup-notification-days`, and `--timeout` on `update`.
 - `database logs` adds `--follow`. New: `database migrate`, `database stop --no-docker-cleanup`, and `database secret-manager`.
 
 ## Deploy
@@ -172,5 +173,5 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `database backup` and `database import`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
+- `database import`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`
