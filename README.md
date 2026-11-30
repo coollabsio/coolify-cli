@@ -1,6 +1,6 @@
 # Coolify CLI
 
-The Rust CLI is in early development. Help, version, and context commands run offline. Project listing uses the selected Coolify instance. The Go CLI is on the `legacy` branch.
+Coolify CLI v2 is a rewrite in Rust and is in early development. The Go CLI (v1) is on the `legacy` branch. Coming from v1? [MIGRATING.md](MIGRATING.md) lists every change in behavior.
 
 ## Install
 

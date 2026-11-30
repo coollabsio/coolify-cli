@@ -1,0 +1,98 @@
+# Migrating from the Go CLI (v1) to v2
+
+Coolify CLI v2 is a rewrite in Rust. Most commands keep their names and flags, and v2 reads your existing contexts. This page lists every change in behavior, so you know what to expect and what to change in your scripts.
+
+Items marked **Breaking** can stop a script that works with v1.
+
+## Install and config
+
+- **Same config file.** v2 reads and writes `~/.config/coolify/config.json` (`%APPDATA%\coolify\config.json` on Windows), so your contexts work without changes. v2 keeps fields that it doesn't use, and writes `default` only when it is true, like v1.
+- **One new file.** v2 saves its output style in `cli.json` next to the config. v1 removes unknown fields when it saves `config.json`, so the style can't go there.
+- **A lock file stays.** Changes to the config are made under a lock on `config.json.lock`. The lock file stays after the change; this is on purpose.
+- **No update check on every run.** v1 asks api.github.com for a newer version each time it starts. v2 doesn't, so it also works offline without a delay.
+
+## Global flags
+
+| v1 | v2 | |
+| --- | --- | --- |
+| `--token TOKEN` | `COOLIFY_TOKEN` with `COOLIFY_URL` | **Breaking.** A token in an argument shows up in shell history and process lists. Set both variables, or save a context. |
+| `--context NAME` | `--context NAME` | Same. |
+| `--format table\|json\|pretty` | `--format table\|json` | **Breaking:** `pretty` is not available yet. Use `--format json \| jq .`. |
+| `--show-sensitive`, `-s` | `--show-sensitive`, `-s` | Same flag. See [Secrets](#secrets). |
+| `--debug` | `--verbose`, `-v` | **Breaking.** `--verbose` adds the raw cause of an error (`cause: …`). |
+| | `--quiet`, `-q` | New: plain output, also at a terminal. |
+| | `--style NAME` | New: the look at a terminal. See `coolify style`. |
+
+## Output
+
+- **Two kinds of output.** At a terminal, v2 shows rich output: colors, a small mascot, a spinner while it waits, and aligned tables. When the output goes to a pipe or a file, or when `CI` or `TERM=dumb` is set, it is plain text with tab-separated columns. Scripts always get the plain form.
+- **Tables changed.** Plain tables are tab-separated, with an upper-case header line. Columns can differ from v1. For example, `server list` has `UUID NAME IP USER PORT REACHABLE USABLE`. If a script reads columns, use `--format json` instead.
+- **JSON has all the fields.** In v1, `--format json` printed the fields of v1's own data types. v2 prints the whole answer of the API. The fields of v1 are still there with the same names, so `jq` filters keep working, but there are more fields.
+- **Errors go to stderr.** An error is one plain sentence, with a `hint:` line when there is a clear next step. With `--format json`, the error is JSON on stderr: `{"error":{"kind":"auth","message":"…","hint":"…"}}`.
+
+## Exit codes
+
+**Breaking.** v1 exits with 1 for every error. v2 uses an exit code for each kind of error, so scripts can react without reading the message:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | The API answered with an error, or an answer the CLI can't read |
+| 2 | Wrong arguments, or a value that is missing and can't be asked for |
+| 3 | Config problem: no context, bad address, bad input file |
+| 4 | The token was rejected (401 or 403) |
+| 5 | Not found (404) |
+| 6 | Network problem: DNS, connection, TLS, timeout |
+| 130 | Stopped by the user (Ctrl+C, Esc, or "No" at a question) |
+
+## Security
+
+- **Plain HTTP needs `--insecure`.** **Breaking.** v1 sends the token over plain `http://` to any host. v2 does that only for `localhost` and loopback addresses. For a remote `http://` address, such as a default install on `http://IP:8000`, pass `--insecure` to `context add`, `context update`, or with `COOLIFY_URL`. A context that is already saved with `http://` keeps working.
+- **No token in arguments.** `--token -` reads the token from stdin. At a terminal, v2 asks for it and hides what you type.
+- **Redirects are not followed**, so the token never goes to another host. If your instance redirects `http://` to `https://`, save the `https://` address.
+
+## Secrets
+
+- v2 hides tokens, passwords, and API or license keys as `********` in every format, like v1. `-s` shows them. Coolify sends them only to tokens with the `read:sensitive` permission.
+- **Server IP, user, and port are shown.** v1 masked them; v2 doesn't, because they identify a server. They aren't secrets that give access.
+
+## Deleting
+
+**Breaking.** v1 deletes without asking. v2 asks at a terminal, and needs `--yes` (`-y`) without a terminal, so a script can't delete by accident:
+
+```sh
+coolify server remove UUID --yes
+```
+
+## Contexts
+
+| v1 | v2 |
+| --- | --- |
+| `context add NAME URL TOKEN` | **Breaking:** `context add --name NAME --url URL --token -` (the token from stdin). At a terminal, `context add` asks for each value and checks the address and the token first. |
+| `context set-token NAME TOKEN` | **Breaking:** `context set-token NAME --token -`, or no `--token` at a terminal to type it hidden. v2 checks the new token before it saves it. |
+| `context update NAME --name --url --token` | Same flags. `--token -` reads stdin. Short flags (`-n`, `-u`, `-t`) are not available. |
+| `context use`, `set-default` | Same. Without a name at a terminal, `use` lets you pick from a list. |
+| `context delete`, `get`, `list`, `verify`, `version` | Same. |
+
+A new context address without a scheme gets `https://`, and a trailing slash is removed.
+
+## Servers
+
+- `server list`, `get`, `add`, `update`, `remove`, `validate`, and `domains` keep their names and arguments.
+- `server remove` asks first; see [Deleting](#deleting).
+- `server add` prints `Added server NAME.` and then the new UUID on its own line. With `--format json`, it prints the API answer (`{"uuid":"…"}`).
+- `server update` drops `--is-terminal-enabled`: the API doesn't accept that field. It adds `--wildcard-domain` and `--timezone`.
+
+## New in v2
+
+- `coolify api PATH` sends a request to any endpoint of the API, like `gh api`. It works for everything that doesn't have its own command yet.
+- `coolify style` chooses the look at a terminal.
+- `coolify completion SHELL` prints a completion script for bash, zsh, fish, elvish, or PowerShell.
+
+## Not available yet
+
+These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
+
+- The server sub-commands (`proxy`, `docker-cleanup`, `sentinel`, `registry`, `log-drains`, `cloudflare-tunnel`, `destinations`, `metrics`) and the cloud providers (`hetzner`, `digitalocean`, `vultr`, `hostinger`)
+- `application`, `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `destination`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
+- `update` (self-update), `docs`, and `init`
