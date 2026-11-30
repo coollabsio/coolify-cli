@@ -548,6 +548,13 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
 
 /// Without a terminal there is nobody to ask, so a missing value is a usage
 /// error (exit code 2) instead of a prompt that waits forever.
+/// Ends with a usage error (exit 2) for flags that don't go together.
+fn conflict(message: &str) -> ! {
+    Cli::command()
+        .error(clap::error::ErrorKind::ArgumentConflict, message)
+        .exit()
+}
+
 fn missing(command: &str, what: &str) -> ! {
     Cli::command()
         .error(

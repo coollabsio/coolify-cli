@@ -135,7 +135,7 @@ fn create_update_and_delete() {
     let requests = server.join().unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(&requests[1].1).unwrap(),
-        json!({"key": "PORT", "value": "8080", "is_runtime": false})
+        json!({"key": "PORT", "value": "8080", "is_runtime": false, "is_preview": false})
     );
 
     // Delete by key: the CLI looks up the UUID.
@@ -237,4 +237,75 @@ fn list_hides_every_secret_key() {
         out.trim(),
         r#"[{"key":"A","token":"********","uuid":"e1","value":"********"}]"#
     );
+}
+
+/// Updating the preview variable by its UUID changes the preview one, not
+/// the normal variable with the same key.
+#[test]
+fn update_keeps_the_preview_kind() {
+    let (url, server) = serve_requests(
+        vec![
+            (
+                "GET /api/v1/applications/a1/envs",
+                response("200 OK", ENVS.as_bytes()),
+            ),
+            (
+                "PATCH /api/v1/applications/a1/envs",
+                response("200 OK", b"{}"),
+            ),
+        ],
+        2,
+    );
+    let out = run(
+        &Fixture::new(&url),
+        &["app", "env", "update", "a1", "e2", "--value", "new"],
+        "",
+    );
+    assert_eq!(text(&out), "Updated API_KEY.\n");
+    let requests = server.join().unwrap();
+    let body: Value = serde_json::from_str(&requests[1].1).unwrap();
+    assert_eq!(body["is_preview"], true);
+}
+
+/// Services and databases don't take the application-only options, so
+/// they are a usage error instead of being dropped.
+#[test]
+fn app_only_options_are_refused_elsewhere() {
+    let f = Fixture::new("http://127.0.0.1:1");
+    for args in [
+        &[
+            "service",
+            "env",
+            "create",
+            "s1",
+            "--key",
+            "A",
+            "--value",
+            "1",
+            "--runtime=false",
+        ][..],
+        &[
+            "database",
+            "env",
+            "update",
+            "d1",
+            "A",
+            "--value",
+            "1",
+            "--build-time",
+        ],
+        &[
+            "service",
+            "env",
+            "sync",
+            "s1",
+            "--file",
+            "x.env",
+            "--preview",
+        ],
+    ] {
+        let out = run(&f, args, "");
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("for application variables"));
+    }
 }

@@ -136,6 +136,20 @@ pub struct Options {
 }
 
 impl Options {
+    /// Coolify takes `--preview`, `--build-time`, and `--runtime` only for
+    /// application variables; services and databases would drop them
+    /// without a word.
+    fn check(&self, owner: &Owner) {
+        let app_only =
+            self.preview.is_some() || self.build_time.is_some() || self.runtime.is_some();
+        if app_only && owner.path != "applications" {
+            crate::conflict(&format!(
+                "--preview, --build-time, and --runtime are for application variables; `{} env` doesn't take them",
+                owner.command
+            ));
+        }
+    }
+
     fn put(&self, body: &mut Map<String, Value>) {
         put(body, "is_preview", self.preview);
         put(body, "is_literal", self.literal);
@@ -180,6 +194,11 @@ fn find(items: Vec<Value>, key: &str, owner: &Owner, uuid: &str) -> Result<Value
 }
 
 pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
+    if let Env::Create { options, .. } | Env::Update { options, .. } | Env::Sync { options, .. } =
+        &command
+    {
+        options.check(owner);
+    }
     match command {
         Env::List {
             target,
@@ -227,6 +246,12 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
             put(&mut body, "key", Some(&key));
             put(&mut body, "value", Some(resource::value_or_stdin(&text)?));
             options.put(&mut body);
+            // A key can have a normal and a preview variable, and the API
+            // takes the normal one unless told otherwise: keep the kind of
+            // the variable that was found.
+            if owner.path == "applications" && options.preview.is_none() {
+                put(&mut body, "is_preview", item["is_preview"].as_bool());
+            }
             let message = format!("Updated {key}.");
             send(
                 owner,
@@ -413,6 +438,18 @@ fn read_file(path: &str) -> Result<String> {
 /// Parses a .env file: `KEY=value`, `KEY="value"`, `KEY='value'`, quoted
 /// values over more lines, `export KEY=value`, comments, and empty lines.
 /// Like the Go CLI, it doesn't expand `$VARIABLES` or escapes.
+/// The text before the closing quote `q`: the line ends with it, or a
+/// comment follows it (`"value" # note`).
+fn closing(text: &str, q: char) -> Option<&str> {
+    let text = text.trim_end();
+    if let Some(inner) = text.strip_suffix(q) {
+        return Some(inner);
+    }
+    text.match_indices(q)
+        .find(|(i, _)| text[i + 1..].trim_start().starts_with('#'))
+        .map(|(i, _)| &text[..i])
+}
+
 fn parse_env(text: &str) -> Result<Vec<(String, String)>> {
     let mut out = Vec::new();
     let mut lines = text.lines().enumerate();
@@ -432,11 +469,12 @@ fn parse_env(text: &str) -> Result<Vec<(String, String)>> {
         let value = value.trim_start();
         let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''));
         let value = match quote {
-            Some(q) if value.len() > 1 && value.ends_with(q) => {
-                value[1..value.len() - 1].to_owned()
-            }
             Some(q) => {
-                // A quoted value that goes on until a line ends with the quote.
+                if let Some(inner) = closing(&value[1..], q) {
+                    out.push((key.to_owned(), inner.to_owned()));
+                    continue;
+                }
+                // A quoted value that goes on until a line closes the quote.
                 let mut value = value[1..].to_owned();
                 loop {
                     let Some((_, next)) = lines.next() else {
@@ -445,7 +483,7 @@ fn parse_env(text: &str) -> Result<Vec<(String, String)>> {
                         )));
                     };
                     value.push('\n');
-                    if let Some(end) = next.strip_suffix(q) {
+                    if let Some(end) = closing(next, q) {
                         value.push_str(end);
                         break;
                     }
@@ -477,6 +515,19 @@ mod tests {
                 ("C".into(), "x=y".into()),
                 ("D".into(), "line 1\nline 2".into()),
                 ("E".into(), String::new()),
+            ]
+        );
+        let text =
+            "A=\"x\" # comment\nB=2\nC='y'  # c\nD=\"a # b\" # c\nE=\"1\n2\" # end\nF=u#frag\n";
+        assert_eq!(
+            parse_env(text).unwrap(),
+            [
+                ("A".into(), "x".into()),
+                ("B".into(), "2".into()),
+                ("C".into(), "y".into()),
+                ("D".into(), "a # b".into()),
+                ("E".into(), "1\n2".into()),
+                ("F".into(), "u#frag".into()),
             ]
         );
         assert!(parse_env("NOEQUALS\n").is_err());
