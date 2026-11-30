@@ -27,27 +27,35 @@ home_of() {
 	if [[ $1 == "$go" ]]; then echo "$work/home-go"; else echo "$work/home-rust"; fi
 }
 
-# The mean time of one run in milliseconds, after one warm-up run.
-mean_ms() {
-	local runs=$1 binary=$2 home start end
-	shift 2
-	home=$(home_of "$binary")
-	HOME=$home "$@" "$binary" version >/dev/null 2>&1 || true
-	start=$(date +%s%N)
-	for ((i = 0; i < runs; i++)); do
-		HOME=$home "$@" "$binary" version >/dev/null 2>&1 || true
-	done
-	end=$(date +%s%N)
-	awk -v ns=$((end - start)) -v n="$runs" 'BEGIN { printf "%.1f", ns / n / 1e6 }'
-}
-
 # Offline: the Go CLI checks GitHub for a new version on every run. A proxy
 # that refuses connections makes that check fail at once.
-offline=(env HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9)
+proxy=http://127.0.0.1:9
 
-# Peak memory of `version` in KiB.
+# The mean time of one run in milliseconds, after one warm-up run. With
+# "offline", the proxy is set. The variables are set in a subshell, so no
+# extra process runs with each CLI.
+mean_ms() {
+	local runs=$1 binary=$2 mode=${3:-} start end
+	(
+		HOME=$(home_of "$binary")
+		export HOME
+		if [[ $mode == offline ]]; then
+			export HTTPS_PROXY=$proxy HTTP_PROXY=$proxy
+		fi
+		"$binary" version >/dev/null 2>&1 || true
+		start=$(date +%s%N)
+		for ((i = 0; i < runs; i++)); do
+			"$binary" version >/dev/null 2>&1 || true
+		done
+		end=$(date +%s%N)
+		awk -v ns=$((end - start)) -v n="$runs" 'BEGIN { printf "%.1f", ns / n / 1e6 }'
+	)
+}
+
+# Peak memory of `version` in KiB, offline.
 peak_kib() {
-	HOME=$(home_of "$1") "${offline[@]}" /usr/bin/time -f %M "$1" version 2>&1 >/dev/null | tail -n 1
+	HOME=$(home_of "$1") HTTPS_PROXY=$proxy HTTP_PROXY=$proxy \
+		/usr/bin/time -f %M "$1" version 2>&1 >/dev/null | tail -n 1
 }
 
 size() { stat -c %s "$1"; }
@@ -84,7 +92,7 @@ go_bin=$(size "$go") rust_bin=$(size "$rust")
 go_tar=$(size "$go_archive") rust_tar=$(size "$work/rust.tar.gz")
 go_dep=$(go_deps) rust_dep=$(rust_deps)
 go_net=$(mean_ms 10 "$go") rust_net=$(mean_ms 10 "$rust")
-go_off=$(mean_ms 50 "$go" "${offline[@]}") rust_off=$(mean_ms 50 "$rust" "${offline[@]}")
+go_off=$(mean_ms 50 "$go" offline) rust_off=$(mean_ms 50 "$rust" offline)
 go_mem=$(peak_kib "$go") rust_mem=$(peak_kib "$rust")
 
 cat <<EOF
@@ -97,11 +105,11 @@ Go CLI $go_version (latest release) and Rust CLI $rust_version (this commit, \`$
 EOF
 row "Binary size" "$(mib "$go_bin")" "$(mib "$rust_bin")" "$go_bin" "$rust_bin"
 row "Download (.tar.gz)" "$(mib "$go_tar")" "$(mib "$rust_tar")" "$go_tar" "$rust_tar"
-row "Linked dependencies" "$go_dep" "$rust_dep" "$go_dep" "$rust_dep"
+row "Dependencies (Go modules / Rust crates)" "$go_dep" "$rust_dep" "$go_dep" "$rust_dep"
 row "\`coolify version\`, as shipped" "$go_net ms" "$rust_net ms" "$go_net" "$rust_net"
 row "\`coolify version\`, offline" "$go_off ms" "$rust_off ms" "$go_off" "$rust_off"
 row "Peak memory (\`version\`)" "$(kib "$go_mem")" "$(kib "$rust_mem")" "$go_mem" "$rust_mem"
 cat <<EOF
 
-Lower is better in every row. Times are the mean of 10 runs (as shipped) and 50 runs (offline). As shipped, the Go CLI asks api.github.com for a newer version on every run; offline, a refusing proxy makes that check fail at once. Dependencies are Go modules (\`go version -m\`) and Rust crates (\`cargo tree\`).
+Lower is better in every row. Times are the mean of 10 runs (as shipped) and 50 runs (offline). As shipped, the Go CLI asks api.github.com for a newer version on every run; offline, a refusing proxy makes that check fail at once. Dependencies are Go modules (\`go version -m\`) and Rust crates (\`cargo tree\`): a Go module often holds many packages, so the counts are not the same unit.
 EOF
