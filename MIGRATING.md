@@ -212,6 +212,9 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics`, `service traffic`, `deploy FOLDER`, and `config` (coolify.json): their API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
-- `init`
+## Not in v2
 
-`firewall` was an unregistered test command for Coolify v5 in v1, so v2 has no counterpart.
+v2 doesn't have v1's commands for Coolify v5:
+
+- `init` (with `init upgrade`) set up Coolify v5 servers and their WireGuard network over SSH. It was an alpha.
+- `firewall` was an unregistered test command.
