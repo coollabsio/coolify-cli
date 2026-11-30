@@ -367,6 +367,34 @@ pub fn json_object(input: &str) -> Result<Map<String, Value>> {
     }
 }
 
+/// A value from a flag, or from stdin for `-` (without the new line at
+/// its end).
+pub fn value_or_stdin(input: &str) -> Result<String> {
+    if input != "-" {
+        return Ok(input.to_owned());
+    }
+    let mut text = String::new();
+    std::io::Read::read_to_string(
+        &mut std::io::Read::take(std::io::stdin(), 1 << 20),
+        &mut text,
+    )
+    .map_err(|e| Error::config("Couldn't read stdin.").cause(e.to_string()))?;
+    Ok(text.strip_suffix('\n').unwrap_or(&text).to_owned())
+}
+
+/// The content of a file, a file path, or `-` for stdin: a path that
+/// exists is read, anything else is taken as the content itself.
+pub fn file_or_text(input: &str) -> Result<String> {
+    if input == "-" {
+        return value_or_stdin(input);
+    }
+    match std::fs::read_to_string(input) {
+        Ok(text) => Ok(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(input.to_owned()),
+        Err(e) => Err(Error::config(format!("Couldn't read {input}.")).cause(e.to_string())),
+    }
+}
+
 /// A secret such as a password: from stdin when `stdin` is set, else asked
 /// for hidden at a terminal. Without either, the command needs `flag`.
 pub fn secret(ui: Ui, stdin: bool, command: &str, flag: &str, question: &str) -> Result<String> {

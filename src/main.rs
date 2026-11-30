@@ -26,9 +26,11 @@ mod deploy;
 mod destination;
 mod envs;
 mod error;
+mod keys;
 mod prefs;
 mod project;
 mod resource;
+mod s3;
 mod secrets;
 mod server;
 mod service;
@@ -101,6 +103,23 @@ enum Command {
     /// Show teams and their members.
     #[command(subcommand, alias = "team")]
     Teams(teams::Teams),
+    /// Manage the private keys that Coolify connects to servers and Git
+    /// with.
+    #[command(subcommand, aliases = ["private-keys", "key", "keys"])]
+    PrivateKey(keys::PrivateKey),
+    /// Manage the API tokens of cloud providers, such as Hetzner and Vultr.
+    #[command(subcommand, alias = "cloud-tokens")]
+    CloudToken(keys::CloudToken),
+    /// Manage integration tokens: Cloudflare for DNS, and Doppler,
+    /// Infisical, or Vault for secrets.
+    #[command(subcommand, alias = "integration-tokens")]
+    IntegrationToken(keys::IntegrationToken),
+    /// Manage S3 and other backup storages (SFTP, FTPS).
+    #[command(subcommand, aliases = ["s3-storage", "s3-storages"])]
+    S3(s3::S3),
+    /// Manage cloud-init scripts for new cloud servers.
+    #[command(subcommand, alias = "cloud-init-scripts")]
+    CloudInit(s3::CloudInit),
     /// Manage the servers that Coolify deploys to.
     #[command(subcommand)]
     Server(server::Command),
@@ -317,6 +336,11 @@ fn main() -> ExitCode {
         Command::Database(command) => database::run(command, ui, json),
         Command::Resource(command) => teams::resources(command, ui, json),
         Command::Teams(command) => teams::teams(command, ui, json),
+        Command::PrivateKey(command) => keys::private_key(command, ui, json),
+        Command::CloudToken(command) => keys::cloud_token(command, ui, json),
+        Command::IntegrationToken(command) => keys::integration_token(command, ui, json),
+        Command::S3(command) => s3::run(command, ui, json),
+        Command::CloudInit(command) => s3::cloud_init(command, ui, json),
         Command::Server(command) => server::run(command, ui, json),
         Command::Service(command) => service::run(command, ui, json),
         Command::Destination(command) => destination::run(command, ui, json),
