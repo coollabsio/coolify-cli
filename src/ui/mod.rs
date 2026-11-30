@@ -545,7 +545,9 @@ pub(crate) fn animate_checking<T: Send + 'static>(
             }
             Err(mpsc::TryRecvError::Empty) => {}
         }
-        if event::poll(Duration::from_millis(25))? && is_cancel(&event::read()?) {
+        // A short wait for keys: the answer shows at most 5 ms after it
+        // arrives, instead of waiting out a longer poll.
+        if event::poll(Duration::from_millis(5))? && is_cancel(&event::read()?) {
             return Ok(None);
         }
     }
