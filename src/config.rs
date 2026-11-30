@@ -1,14 +1,19 @@
-use serde_json::{Value, json};
+//! The config file of the Go CLI (`~/.config/coolify/config.json`).
+//!
+//! Both CLIs share the file, so a write keeps every field this CLI does not
+//! know, and writes `default` only when it is true, like Go's `omitempty`.
+
+use crate::error::{Error, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use std::{
     collections::HashSet,
     env,
     fs::File,
-    io::Write,
+    io::{self, Write},
     path::{Path, PathBuf},
 };
 use tempfile::NamedTempFile;
-
-use crate::error::{Error, Result};
 
 pub fn path() -> Result<PathBuf> {
     #[cfg(windows)]
@@ -24,63 +29,98 @@ pub fn path() -> Result<PathBuf> {
         .ok_or_else(|| Error::Config("cannot locate the Coolify config directory".into()))
 }
 
-pub struct Config(Value);
+/// One saved Coolify instance. There is no `Debug`, so the token cannot be
+/// printed by accident.
+#[derive(Deserialize, Serialize)]
+pub struct Instance {
+    pub name: String,
+    pub fqdn: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub default: bool,
+    #[serde(flatten)]
+    extra: Map<String, Value>,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde passes a reference.
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Config {
+    instances: Vec<Instance>,
+    #[serde(flatten)]
+    extra: Map<String, Value>,
+}
+
+/// The public part of a context, without the token.
+#[derive(Serialize)]
+pub struct Summary<'a> {
+    name: &'a str,
+    fqdn: &'a str,
+    default: bool,
+}
+
+impl<'a> From<&'a Instance> for Summary<'a> {
+    fn from(row: &'a Instance) -> Self {
+        Self {
+            name: &row.name,
+            fqdn: &row.fqdn,
+            default: row.default,
+        }
+    }
+}
 
 impl Config {
     pub fn load(path: &Path) -> Result<Self> {
-        let file = File::open(path)
-            .map_err(|e| Error::Config(format!("cannot open Coolify config: {e}")))?;
-        let doc: Value = serde_json::from_reader(file)
-            .map_err(|_| Error::Config("invalid config JSON".into()))?;
-        let rows = doc["instances"]
-            .as_array()
-            .ok_or_else(|| Error::Config("expected an instances array".into()))?;
+        let file = File::open(path).map_err(|e| {
+            Error::Config(if e.kind() == io::ErrorKind::NotFound {
+                format!(
+                    "no Coolify config at {}; this CLI cannot add contexts yet, so add one with the legacy Go CLI (coolify context add)",
+                    path.display()
+                )
+            } else {
+                format!("cannot open Coolify config: {e}")
+            })
+        })?;
+        // serde_json messages can quote values, such as a misplaced token.
+        // Report only the position of the problem.
+        let cfg: Self = serde_json::from_reader(io::BufReader::new(file)).map_err(|e| {
+            Error::Config(format!(
+                "invalid Coolify config ({:?} error at line {}, column {})",
+                e.classify(),
+                e.line(),
+                e.column()
+            ))
+        })?;
         let mut names = HashSet::new();
-        for row in rows {
-            let name = row["name"]
-                .as_str()
-                .ok_or_else(|| Error::Config("missing context name".into()))?;
+        for row in &cfg.instances {
+            let name = &row.name;
             if name.trim().is_empty() || name.chars().any(char::is_control) || !names.insert(name) {
                 return Err(Error::Config(
                     "empty, invalid, or duplicate context name".into(),
                 ));
             }
-            let host = row["fqdn"]
-                .as_str()
-                .ok_or_else(|| Error::Config("missing context URL".into()))?;
-            let uri: ureq::http::Uri = host
-                .parse()
-                .map_err(|_| Error::Config("invalid context URL".into()))?;
-            if !matches!(uri.scheme_str(), Some("https" | "http"))
-                || uri.host().is_none()
-                || host.contains(['@', '?', '#', '\\'])
-                || host.chars().any(char::is_control)
-            {
-                return Err(Error::Config(
-                    "expected an HTTP(S) context URL without credentials, query, or fragment"
-                        .into(),
-                ));
-            }
-            if row.get("default").is_some_and(|v| !v.is_boolean()) {
-                return Err(Error::Config("invalid context default flag".into()));
-            }
+            check_url(&row.fqdn)?;
         }
-        Ok(Self(doc))
+        Ok(cfg)
     }
 
-    pub fn rows(&self) -> &[Value] {
-        self.0["instances"].as_array().expect("validated on load")
+    pub fn instances(&self) -> &[Instance] {
+        &self.instances
     }
 
-    pub fn select(&self, name: Option<&str>) -> Result<&Value> {
+    pub fn select(&self, name: Option<&str>) -> Result<&Instance> {
         if let Some(name) = name {
             return self
-                .rows()
+                .instances
                 .iter()
-                .find(|r| r["name"] == name)
+                .find(|r| r.name == name)
                 .ok_or_else(|| Error::Config(format!("context '{name}' not found")));
         }
-        let mut defaults = self.rows().iter().filter(|r| r["default"] == true);
+        let mut defaults = self.instances.iter().filter(|r| r.default);
         let row = defaults
             .next()
             .ok_or_else(|| Error::Config("no default context configured".into()))?;
@@ -92,7 +132,8 @@ impl Config {
         Ok(row)
     }
 
-    pub fn switch(path: &Path, name: &str) -> Result<Value> {
+    /// Makes `name` the only default context and saves the file atomically.
+    pub fn switch(path: &Path, name: &str) -> Result<Self> {
         // Resolve a linked config once so atomic replacement preserves the link.
         let path = path
             .canonicalize()
@@ -100,7 +141,9 @@ impl Config {
         let dir = path
             .parent()
             .ok_or_else(|| Error::Config("missing config directory".into()))?;
-        // Lock a stable sibling: replacing the config changes its file identity.
+        // Lock a stable sibling: replacing the config changes its file
+        // identity. The lock file stays, because deleting it would let two
+        // writers lock different files.
         let lock = File::options()
             .create(true)
             .truncate(false)
@@ -111,23 +154,17 @@ impl Config {
         lock.lock()
             .map_err(|e| Error::Config(format!("cannot lock config: {e}")))?;
         let mut cfg = Self::load(&path)?;
-        let mut selected = summary(cfg.select(Some(name))?);
-        selected["default"] = Value::Bool(true);
+        cfg.select(Some(name))?;
         let mut changed = false;
-        for row in cfg.0["instances"]
-            .as_array_mut()
-            .expect("validated on load")
-        {
-            let wanted = row["name"] == name;
-            if wanted != (row["default"] == true) {
-                row["default"] = Value::Bool(wanted);
-                changed = true;
-            }
+        for row in &mut cfg.instances {
+            let wanted = row.name == name;
+            changed |= row.default != wanted;
+            row.default = wanted;
         }
         if changed {
             let mut tmp = NamedTempFile::new_in(dir)
                 .map_err(|e| Error::Config(format!("cannot create private config file: {e}")))?;
-            serde_json::to_writer_pretty(&mut tmp, &cfg.0)
+            serde_json::to_writer_pretty(&mut tmp, &cfg)
                 .map_err(|_| Error::Config("cannot write config JSON".into()))?;
             tmp.write_all(b"\n")
                 .and_then(|()| tmp.as_file().sync_all())
@@ -135,26 +172,38 @@ impl Config {
             tmp.persist(&path)
                 .map_err(|e| Error::Config(format!("cannot replace config: {}", e.error)))?;
         }
-        Ok(selected)
+        Ok(cfg)
     }
 }
 
-pub fn summary(row: &Value) -> Value {
-    json!({"name": row["name"], "fqdn": row["fqdn"], "default": row["default"] == true})
+/// Accepts only an HTTP(S) base URL with a host and no credentials, query, or
+/// fragment, so the token goes only to the host that the user sees.
+fn check_url(url: &str) -> Result<()> {
+    let uri: ureq::http::Uri = url
+        .parse()
+        .map_err(|_| Error::Config("invalid context URL".into()))?;
+    if !matches!(uri.scheme_str(), Some("https" | "http"))
+        || uri.host().is_none()
+        || url.contains(['@', '?', '#', '\\'])
+        || url.chars().any(char::is_control)
+    {
+        return Err(Error::Config(
+            "expected an HTTP(S) context URL without credentials, query, or fragment".into(),
+        ));
+    }
+    Ok(())
 }
 
-pub fn print_rows(rows: &[Value], json: bool) {
+pub fn print(rows: &[Summary], json: bool) {
     if json {
-        println!("{}", Value::Array(rows.to_vec()));
+        println!(
+            "{}",
+            serde_json::to_string(rows).expect("contexts serialize to JSON")
+        );
     } else {
         println!("NAME\tURL\tDEFAULT");
         for row in rows {
-            println!(
-                "{}\t{}\t{}",
-                row["name"].as_str().unwrap(),
-                row["fqdn"].as_str().unwrap(),
-                row["default"]
-            );
+            println!("{}\t{}\t{}", row.name, row.fqdn, row.default);
         }
     }
 }

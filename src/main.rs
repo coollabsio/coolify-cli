@@ -92,22 +92,7 @@ fn main() -> ExitCode {
             clap_complete::generate(shell, &mut Cli::command(), "coolify", &mut io::stdout());
             Ok(())
         }
-        Command::Context(ContextCommand::List) => config::path()
-            .and_then(|p| config::Config::load(&p))
-            .map(|cfg| {
-                let rows: Vec<_> = cfg.rows().iter().map(config::summary).collect();
-                config::print_rows(&rows, json);
-            }),
-        Command::Context(ContextCommand::Get { name }) => config::path()
-            .and_then(|p| config::Config::load(&p))
-            .and_then(|cfg| {
-                let row = config::summary(cfg.select(Some(&name))?);
-                config::print_rows(&[row], json);
-                Ok(())
-            }),
-        Command::Context(ContextCommand::Use { name }) => config::path()
-            .and_then(|p| config::Config::switch(&p, &name))
-            .map(|row| config::print_rows(&[row], json)),
+        Command::Context(command) => context(command, json),
         Command::Project(ProjectCommand::List(api)) => {
             client(&api).and_then(|client| project::list(&client, json))
         }
@@ -127,8 +112,27 @@ fn main() -> ExitCode {
 fn client(args: &ApiArgs) -> error::Result<api::Client> {
     let cfg = config::Config::load(&config::path()?)?;
     let row = cfg.select(args.context.as_deref())?;
-    let url = row["fqdn"].as_str().expect("validated on load");
-    api::Client::new(url, row["token"].as_str())
+    api::Client::new(&row.fqdn, row.token.as_deref())
+}
+
+fn context(command: ContextCommand, json: bool) -> error::Result<()> {
+    let path = config::path()?;
+    match command {
+        ContextCommand::List => {
+            let cfg = config::Config::load(&path)?;
+            let rows: Vec<_> = cfg.instances().iter().map(Into::into).collect();
+            config::print(&rows, json);
+        }
+        ContextCommand::Get { name } => {
+            let cfg = config::Config::load(&path)?;
+            config::print(&[cfg.select(Some(&name))?.into()], json);
+        }
+        ContextCommand::Use { name } => {
+            let cfg = config::Config::switch(&path, &name)?;
+            config::print(&[cfg.select(Some(&name))?.into()], json);
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

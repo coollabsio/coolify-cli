@@ -27,7 +27,11 @@ fn context_round_trip() {
             assert_eq!(rows.last().unwrap()["name"], "second");
         }
     }
-    expected["instances"][0]["default"] = false.into();
+    // Like the Go CLI, a write omits `"default": false`.
+    expected["instances"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("default");
     expected["instances"][1]["default"] = true.into();
     assert_eq!(f.read(), expected);
     #[cfg(unix)]
@@ -74,6 +78,28 @@ fn ambiguous_or_missing_default_is_a_config_error() {
     let out = f.run(&["project", "list", "--format", "json"]);
     assert_eq!(out.status.code(), Some(3));
     assert!(common::json_error(&out).1.contains("no default"));
+}
+
+#[test]
+fn missing_config_names_the_path() {
+    let f = Fixture::new("https://two.invalid");
+    std::fs::remove_file(&f.path).unwrap();
+    let out = f.run(&["context", "list", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(3));
+    assert!(common::json_error(&out).1.contains("config.json"));
+}
+
+#[test]
+fn config_errors_do_not_quote_values() {
+    let f = Fixture::new("https://two.invalid");
+    let mut doc = f.read();
+    doc["instances"][1]["default"] = "second-secret".into();
+    f.write(&doc);
+    let out = f.run(&["context", "list", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(3));
+    let message = common::json_error(&out).1;
+    assert!(message.contains("line 1"), "{message}");
+    assert!(!message.contains("secret"), "{message}");
 }
 
 #[cfg(unix)]
