@@ -61,6 +61,25 @@ fn private_keys() {
     );
     ok(&out);
     assert_eq!(body(&sent)["private_key"], "PEM FROM STDIN");
+    // Key text longer than a path can be is sent as it is.
+    let key = format!(
+        "-----BEGIN OPENSSH PRIVATE KEY-----\n{}\n-----END OPENSSH PRIVATE KEY-----\n",
+        "A".repeat(2000)
+    );
+    let (url, server) = serve_body(response("201 Created", br#"{"uuid":"k3"}"#));
+    let args = [
+        "private-key",
+        "add",
+        "deploy",
+        "--context",
+        "second",
+        "--",
+        &key,
+    ];
+    let out = Fixture::new(&url).run(&args);
+    let (_, sent) = server.join().unwrap();
+    ok(&out);
+    assert_eq!(body(&sent)["private_key"], key.as_str());
     let (out, _, _) = call(
         &["private-key", "list", "--format", "json"],
         "",

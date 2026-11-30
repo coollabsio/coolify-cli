@@ -458,11 +458,15 @@ pub fn file_or_text(input: &str) -> Result<String> {
     if input == "-" {
         return value_or_stdin(input);
     }
-    match std::fs::read_to_string(input) {
-        Ok(text) => Ok(text),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(input.to_owned()),
-        Err(e) => Err(Error::config(format!("Couldn't read {input}.")).cause(e.to_string())),
+    // Key text is never a path: opening it could fail with an error that
+    // quotes it.
+    if input.contains('\n') || input.trim_start().starts_with("-----BEGIN") {
+        return Ok(input.to_owned());
     }
+    if std::fs::metadata(input).is_ok_and(|m| m.is_file()) {
+        return read_text(input, 1 << 20);
+    }
+    Ok(input.to_owned())
 }
 
 /// A secret such as a password: from stdin when `stdin` is set, else asked
