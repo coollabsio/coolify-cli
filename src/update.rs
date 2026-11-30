@@ -306,8 +306,18 @@ fn replace(new: &Path, exe: &Path) -> Result<()> {
         let _ = fs::remove_file(&old);
         fs::rename(exe, &old).map_err(denied)?;
         staged.persist(exe).map(drop).map_err(|e| {
-            let _ = fs::rename(&old, exe);
-            denied(e.error)
+            if fs::rename(&old, exe).is_ok() {
+                denied(e.error)
+            } else {
+                // Neither binary is in place: say where the old one is.
+                Error::config(format!("Couldn't put the new binary at {}.", exe.display()))
+                    .hint(format!(
+                        "Rename {} back to {}.",
+                        old.display(),
+                        exe.display()
+                    ))
+                    .cause(e.error.to_string())
+            }
         })
     }
     #[cfg(not(windows))]
