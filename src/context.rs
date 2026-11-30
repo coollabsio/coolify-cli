@@ -138,7 +138,7 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
         ui.lines(&ui::next(ui, NEXT));
         ui.celebrate(&format!("You're all set. {name} is live."));
     } else {
-        println!("{}", added_line(&name, version, team.as_deref()));
+        outln!("{}", added_line(&name, version, team.as_deref()));
     }
     Ok(())
 }

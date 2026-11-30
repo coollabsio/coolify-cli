@@ -1,3 +1,21 @@
+/// `print!` for output: a closed pipe (`coolify … | head`) ends the program
+/// quietly instead of panicking.
+macro_rules! out {
+    ($($arg:tt)*) => {
+        $crate::ui::write_out(format_args!($($arg)*))
+    };
+}
+
+/// `outln!` for output, with the same closed-pipe handling as `out!`.
+macro_rules! outln {
+    () => {
+        $crate::ui::write_out(format_args!("\n"))
+    };
+    ($($arg:tt)*) => {
+        $crate::ui::write_out(format_args!("{}\n", format_args!($($arg)*)))
+    };
+}
+
 mod api;
 mod config;
 mod context;
@@ -8,7 +26,7 @@ mod styles;
 mod ui;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
-use std::{env, io, process::ExitCode};
+use std::{env, process::ExitCode};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -147,15 +165,18 @@ fn main() -> ExitCode {
     };
     let result = match command {
         Command::Version if json => {
-            println!(r#"{{"version":"{VERSION}"}}"#);
+            outln!(r#"{{"version":"{VERSION}"}}"#);
             Ok(())
         }
         Command::Version => {
-            println!("{VERSION}");
+            outln!("{VERSION}");
             Ok(())
         }
         Command::Completion { shell } => {
-            clap_complete::generate(shell, &mut Cli::command(), "coolify", &mut io::stdout());
+            // clap_complete panics on a write error, so render into memory first.
+            let mut script = Vec::new();
+            clap_complete::generate(shell, &mut Cli::command(), "coolify", &mut script);
+            out!("{}", String::from_utf8_lossy(&script));
             Ok(())
         }
         Command::Context(command) => context(command, ui, json),

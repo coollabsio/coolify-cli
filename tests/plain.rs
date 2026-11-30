@@ -61,3 +61,40 @@ fn quiet_and_forced_colors_keep_plain_output_clean() {
         assert!(text(&out.stdout).starts_with("NAME\tURL\tDEFAULT\n"));
     }
 }
+
+#[test]
+fn a_closed_pipe_ends_quietly() {
+    use std::{
+        io::Read,
+        process::{Command, Stdio},
+    };
+    // Far more than a pipe buffer, so the CLI is still writing when the
+    // reader goes away, like `coolify project list | head -1`.
+    let projects: Vec<String> = (0..5000)
+        .map(|i| {
+            format!(
+                r#"{{"uuid":"u{i}","name":"project-{i}","description":"{}"}}"#,
+                "x".repeat(40)
+            )
+        })
+        .collect();
+    let body = format!("[{}]", projects.join(","));
+    let (url, server) = serve(response("200 OK", body.as_bytes()));
+    let f = Fixture::new(&url);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_coolify"))
+        .args(["project", "list", "--context", "second"])
+        .env("HOME", f.home.path())
+        .env("APPDATA", f.home.path())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut first = [0; 16];
+    child.stdout.take().unwrap().read_exact(&mut first).unwrap();
+    // The read end is dropped here.
+    let out = child.wait_with_output().unwrap();
+    server.join().unwrap();
+    let stderr = text(&out.stderr);
+    assert!(!stderr.contains("panicked"), "{stderr}");
+    assert_eq!(out.status.code(), Some(0), "{stderr}");
+}

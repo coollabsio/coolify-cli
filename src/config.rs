@@ -287,7 +287,7 @@ pub fn check_url(url: &str) -> Result<()> {
 
 pub fn print(ui: Ui, rows: &[Summary], json: bool) {
     if json {
-        println!(
+        outln!(
             "{}",
             serde_json::to_string(rows).expect("contexts serialize to JSON")
         );

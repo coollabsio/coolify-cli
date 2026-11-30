@@ -77,7 +77,7 @@ pub fn run(
     };
     prefs::save_style(chosen)?;
     if json {
-        println!("{}", json!({ "style": chosen.name() }));
+        outln!("{}", json!({ "style": chosen.name() }));
     } else if ui.rich() {
         // Answer in the new style, so the user sees it at once.
         let ui = ui.with_style(chosen);
@@ -85,9 +85,9 @@ pub fn run(
         if current.1 == Source::Env {
             ui.note("COOLIFY_STYLE is set in this shell, so it still wins here.");
         }
-        println!();
+        outln!();
     } else {
-        println!("Style set to {}.", chosen.name());
+        outln!("Style set to {}.", chosen.name());
     }
     Ok(())
 }
@@ -112,7 +112,7 @@ fn pick(ui: Ui, current: Style) -> Result<Style> {
 
 fn print_current(ui: Ui, json: bool, (style, source): (Style, Source)) {
     if json {
-        println!(
+        outln!(
             "{}",
             json!({ "style": style.name(), "source": source.name() })
         );
@@ -123,7 +123,7 @@ fn print_current(ui: Ui, json: bool, (style, source): (Style, Source)) {
         );
         ui.note("Change it with coolify style <name>, or see them all with coolify style --list.");
     } else {
-        println!("{}", style.name());
+        outln!("{}", style.name());
     }
 }
 
@@ -135,7 +135,7 @@ fn print_list(ui: Ui, json: bool, current: Style) {
                 |s| json!({ "name": s.name(), "description": s.about(), "current": *s == current }),
             )
             .collect();
-        println!("{}", serde_json::Value::Array(rows));
+        outln!("{}", serde_json::Value::Array(rows));
         return;
     }
     let rows: Vec<Vec<String>> = Style::ALL
@@ -152,7 +152,7 @@ fn print_list(ui: Ui, json: bool, current: Style) {
     if ui.rich() {
         ui.say(Face::Idle, "Pick one with coolify style <name>.");
         ui.table(&["NAME", "DESCRIPTION", ""], &rows);
-        println!();
+        outln!();
     } else {
         ui.table(&["NAME", "DESCRIPTION", "CURRENT"], &rows);
     }

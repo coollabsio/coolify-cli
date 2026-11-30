@@ -128,14 +128,14 @@ impl Ui {
     /// The mascot with a message. Rich only.
     pub fn say(self, face: Face, message: &str) {
         if self.rich() {
-            println!("{}", style::say(self.style, self, face, message));
+            outln!("{}", style::say(self.style, self, face, message));
         }
     }
 
     /// A dim line under the mascot's message. Rich only.
     pub fn note(self, text: &str) {
         if self.rich() {
-            println!(
+            outln!(
                 "{}{}",
                 " ".repeat(self.style.column()),
                 paint(text, Tone::Dim)
@@ -147,7 +147,7 @@ impl Ui {
     /// else the stable tab-separated format with a header line.
     pub fn table(self, header: &[&str], rows: &[Vec<String>]) {
         let indent = self.rich().then_some(self.style.column());
-        print!("{}", render_table(header, rows, indent));
+        out!("{}", render_table(header, rows, indent));
     }
 
     /// Runs `work` on a thread while the mascot glances around with
@@ -199,7 +199,7 @@ impl Ui {
         }
         if self.style != Style::Coolify {
             let lines = opening_or_closing(self, frames, tone, message, closing);
-            println!("{}", lines.join("\n"));
+            outln!("{}", lines.join("\n"));
             return;
         }
         let mut region = Region::default();
@@ -208,14 +208,14 @@ impl Ui {
             drop(raw);
         } else {
             let last = frames[frames.len() - 1];
-            println!("{}\n", banner_lines(self, last, tone, message).join("\n"));
+            outln!("{}\n", banner_lines(self, last, tone, message).join("\n"));
         }
     }
 
     /// Lines that stay on the screen, such as a checklist. Rich only.
     pub fn lines(self, lines: &[String]) {
         if self.rich() {
-            println!("{}", lines.join("\n"));
+            outln!("{}", lines.join("\n"));
         }
     }
 
@@ -238,6 +238,21 @@ impl Ui {
             lines
         };
         eprintln!("{}", lines.join("\n"));
+    }
+}
+
+/// Writes to stdout for the `out!` and `outln!` macros. When the reader of
+/// a pipe is gone (`coolify … | head`), the CLI stops quietly with exit
+/// code 0, like ripgrep and fd. Other write errors end it with code 1.
+pub fn write_out(args: std::fmt::Arguments) {
+    let mut stdout = io::stdout().lock();
+    if let Err(error) = stdout.write_fmt(args).and_then(|()| stdout.flush()) {
+        restore();
+        if error.kind() != io::ErrorKind::BrokenPipe {
+            eprintln!("Couldn't write the output: {error}");
+            std::process::exit(1);
+        }
+        std::process::exit(0);
     }
 }
 

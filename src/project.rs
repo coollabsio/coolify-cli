@@ -28,7 +28,7 @@ pub fn list(client: Client, label: &str, ui: Ui, json: bool) -> Result<()> {
             client.get("/projects")
         })?;
     if json {
-        println!(
+        outln!(
             "{}",
             serde_json::to_string(&projects).expect("projects serialize to JSON")
         );
