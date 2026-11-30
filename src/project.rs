@@ -2,7 +2,7 @@ use crate::{api::Client, error::Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-/// A project from `GET /projects` (OpenAPI schema `Project`).
+/// A project from `GET /projects` (API schema `Project`).
 #[derive(Deserialize, Serialize)]
 pub struct Project {
     pub uuid: String,

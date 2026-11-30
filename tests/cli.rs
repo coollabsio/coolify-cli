@@ -17,7 +17,7 @@ fn version_output() {
     let output = run(&["version"]);
     assert!(output.status.success());
     assert_eq!(stdout(&output), format!("{version}\n"));
-    assert!(output.stderr.is_empty());
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
     for args in [["--version"], ["-V"]] {
         let output = run(&args);
         assert!(output.status.success());
@@ -31,7 +31,7 @@ fn version_output() {
         let output = run(args);
         assert!(output.status.success());
         assert_eq!(stdout(&output), format!("{{\"version\":\"{version}\"}}\n"));
-        assert!(output.stderr.is_empty());
+        assert_eq!(String::from_utf8_lossy(&output.stderr), "");
     }
 }
 
@@ -50,7 +50,7 @@ fn help_and_usage_errors() {
         let output = run(args);
         assert!(output.status.success(), "{args:?}");
         assert!(stdout(&output).contains("Usage: coolify"), "{args:?}");
-        assert!(output.stderr.is_empty());
+        assert_eq!(String::from_utf8_lossy(&output.stderr), "");
     }
     for args in [
         &["unknown"][..],
@@ -61,7 +61,7 @@ fn help_and_usage_errors() {
     ] {
         let output = run(args);
         assert_eq!(output.status.code(), Some(2), "{args:?}");
-        assert!(output.stdout.is_empty());
+        assert_eq!(String::from_utf8_lossy(&output.stdout), "");
         assert!(output.stderr.starts_with(b"error:"));
     }
 }

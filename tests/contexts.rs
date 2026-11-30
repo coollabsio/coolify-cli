@@ -16,14 +16,13 @@ fn context_round_trip() {
     ] {
         let out = f.run(&args);
         assert!(out.status.success(), "{:?}", out.stderr);
-        assert!(out.stderr.is_empty());
+        assert_eq!(String::from_utf8_lossy(&out.stderr), "");
         let stdout = String::from_utf8(out.stdout).unwrap();
         assert!(
             !stdout.contains("secret") && !stdout.contains("extra") && !stdout.contains("token")
         );
         if args.contains(&"json") {
             let rows: Vec<Value> = serde_json::from_str(&stdout).unwrap();
-            assert!(!rows.is_empty());
             assert_eq!(rows.last().unwrap()["name"], "second");
         }
     }
@@ -57,7 +56,7 @@ fn invalid_configs_are_unchanged() {
         fs::write(&f.path, &data).unwrap();
         let out = f.run(&["context", "use", "first"]);
         assert_eq!(out.status.code(), Some(3));
-        assert!(out.stdout.is_empty());
+        assert_eq!(String::from_utf8_lossy(&out.stdout), "");
         assert!(!String::from_utf8(out.stderr).unwrap().contains("secret"));
         assert_eq!(fs::read_to_string(&f.path).unwrap(), data);
     }

@@ -35,7 +35,7 @@ fn project_list_contract() {
             continue;
         }
         assert_eq!(out.status.code(), Some(code), "{status} {body}");
-        assert!(out.stdout.is_empty());
+        assert_eq!(String::from_utf8_lossy(&out.stdout), "");
         let (error_kind, message) = json_error(&out);
         assert_eq!(error_kind, kind);
         assert!(!message.contains("secret"), "{message}");
