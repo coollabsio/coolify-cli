@@ -1,3 +1,4 @@
+mod api;
 mod config;
 mod error;
 mod project;
@@ -107,9 +108,9 @@ fn main() -> ExitCode {
         Command::Context(ContextCommand::Use { name }) => config::path()
             .and_then(|p| config::Config::switch(&p, &name))
             .map(|row| config::print_rows(&[row], json)),
-        Command::Project(ProjectCommand::List(api)) => config::path()
-            .and_then(|p| config::Config::load(&p))
-            .and_then(|cfg| project::list(&cfg, api.context.as_deref(), json)),
+        Command::Project(ProjectCommand::List(api)) => {
+            client(&api).and_then(|client| project::list(&client, json))
+        }
     };
     if let Err(error) = result {
         if json {
@@ -120,6 +121,14 @@ fn main() -> ExitCode {
         return ExitCode::from(error.exit_code());
     }
     ExitCode::SUCCESS
+}
+
+/// Builds an API client for the selected or default context.
+fn client(args: &ApiArgs) -> error::Result<api::Client> {
+    let cfg = config::Config::load(&config::path()?)?;
+    let row = cfg.select(args.context.as_deref())?;
+    let url = row["fqdn"].as_str().expect("validated on load");
+    api::Client::new(url, row["token"].as_str())
 }
 
 #[cfg(test)]

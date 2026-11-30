@@ -1,0 +1,109 @@
+#![allow(dead_code)] // Each test crate uses a different part of this module.
+
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{self, BufRead, BufReader, Write},
+    net::TcpListener,
+    path::PathBuf,
+    process::{Command, Output},
+    thread,
+    time::{Duration, Instant},
+};
+use tempfile::{TempDir, tempdir};
+
+/// A temporary home folder with a Coolify config that has two contexts.
+pub struct Fixture {
+    pub home: TempDir,
+    pub path: PathBuf,
+}
+
+impl Fixture {
+    pub fn new(url: &str) -> Self {
+        let home = tempdir().unwrap();
+        let base = if cfg!(windows) {
+            home.path().to_owned()
+        } else {
+            home.path().join(".config")
+        };
+        let dir = base.join("coolify");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let doc = json!({"lastUpdateCheckTime":"unchanged","future":[1,2],
+            "instances":[{"name":"first","fqdn":"https://one.invalid","token":"first-secret","default":true},
+            {"name":"second","fqdn":url,"token":"second-secret","extra":{"enabled":true}}]});
+        fs::write(&path, doc.to_string()).unwrap();
+        Self { home, path }
+    }
+
+    pub fn run(&self, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_coolify"))
+            .args(args)
+            .env("HOME", self.home.path())
+            .env("APPDATA", self.home.path())
+            .output()
+            .unwrap()
+    }
+
+    pub fn read(&self) -> Value {
+        serde_json::from_slice(&fs::read(&self.path).unwrap()).unwrap()
+    }
+
+    pub fn write(&self, doc: &Value) {
+        fs::write(&self.path, doc.to_string()).unwrap();
+    }
+}
+
+/// Builds a raw HTTP/1.1 response.
+pub fn response(status: &str, body: &[u8]) -> Vec<u8> {
+    let mut out = format!(
+        "HTTP/1.1 {status}\r\nLocation: http://127.0.0.1:1/\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    out.extend_from_slice(body);
+    out
+}
+
+/// Serves one response on a loopback port and returns the URL and the
+/// request head. The server gives up after 10 seconds, so a CLI that never
+/// connects fails the test instead of hanging it.
+pub fn serve(response: Vec<u8>) -> (String, thread::JoinHandle<Vec<String>>) {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/", server.local_addr().unwrap());
+    server.set_nonblocking(true).unwrap();
+    let handle = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let stream = loop {
+            match server.accept() {
+                Ok((stream, _)) => break stream,
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(e) => panic!("the CLI sent no request: {e}"),
+            }
+        };
+        stream.set_nonblocking(false).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let head = BufReader::new(&stream)
+            .lines()
+            .map(Result::unwrap)
+            .take_while(|line| !line.is_empty())
+            .collect();
+        // The CLI can close the connection early, for example on a large body.
+        (&stream).write_all(&response).ok();
+        head
+    });
+    (url, handle)
+}
+
+/// Parses the JSON error that a failed `--format json` command prints.
+pub fn json_error(output: &Output) -> (String, String) {
+    let error: Value = serde_json::from_slice(&output.stderr).unwrap();
+    (
+        error["error"]["kind"].as_str().unwrap().to_owned(),
+        error["error"]["message"].as_str().unwrap().to_owned(),
+    )
+}

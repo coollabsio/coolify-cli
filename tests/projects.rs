@@ -1,0 +1,109 @@
+mod common;
+
+use common::{Fixture, json_error, response, serve};
+use serde_json::Value;
+
+#[test]
+fn project_list_contract() {
+    let ok = r#"[{"id":1,"uuid":"u","name":"test","description":null}]"#;
+    for (status, body, code, kind) in [
+        ("200 OK", ok, 0, ""),
+        ("401 Unauthorized", "second-secret", 4, "auth"),
+        ("404 Not Found", "second-secret", 5, "not_found"),
+        ("302 Found", "second-secret", 1, "api"),
+        ("500 Internal Server Error", "second-secret", 1, "api"),
+        ("200 OK", "{}", 1, "api"),
+        ("200 OK", r#"[{"uuid":"second-secret"}]"#, 1, "api"),
+    ] {
+        let (url, server) = serve(response(status, body.as_bytes()));
+        let f = Fixture::new(&url);
+        let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
+        let head = server.join().unwrap();
+        assert_eq!(head[0], "GET /api/v1/projects HTTP/1.1");
+        assert!(
+            head.iter()
+                .any(|h| h.eq_ignore_ascii_case("authorization: Bearer second-secret"))
+        );
+        let agent = format!("user-agent: coolify-cli/{}", env!("CARGO_PKG_VERSION"));
+        assert!(head.iter().any(|h| h.eq_ignore_ascii_case(&agent)));
+        if code == 0 {
+            assert!(out.status.success(), "{:?}", out.stderr);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&out.stdout).unwrap(),
+                serde_json::from_str::<Value>(body).unwrap()
+            );
+            continue;
+        }
+        assert_eq!(out.status.code(), Some(code), "{status} {body}");
+        assert!(out.stdout.is_empty());
+        let (error_kind, message) = json_error(&out);
+        assert_eq!(error_kind, kind);
+        assert!(!message.contains("secret"), "{message}");
+        if status != "200 OK" {
+            assert!(message.contains(&status[..3]));
+        }
+    }
+}
+
+#[test]
+fn project_table_escapes_control_characters() {
+    let body = r#"[{"uuid":"u","name":"a\tb","description":"line\nnext"}]"#;
+    let (url, server) = serve(response("200 OK", body.as_bytes()));
+    let f = Fixture::new(&url);
+    let out = f.run(&["project", "list", "--context", "second"]);
+    server.join().unwrap();
+    assert!(out.status.success(), "{:?}", out.stderr);
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "UUID\tNAME\tDESCRIPTION\nu\ta\\tb\tline\\nnext\n"
+    );
+}
+
+#[test]
+fn oversized_response_is_rejected() {
+    let body = vec![b' '; 16 * 1024 * 1024 + 1];
+    let (url, server) = serve(response("200 OK", &body));
+    let f = Fixture::new(&url);
+    let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(json_error(&out).1.contains("larger than"));
+}
+
+#[test]
+fn unreachable_instance_is_a_network_error() {
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let f = Fixture::new(&format!("http://127.0.0.1:{port}"));
+    let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(6));
+    let (kind, message) = json_error(&out);
+    assert_eq!(kind, "network");
+    assert!(
+        message.starts_with("could not reach Coolify: "),
+        "{message}"
+    );
+}
+
+#[test]
+fn remote_http_is_rejected_before_sending_credentials() {
+    let f = Fixture::new("http://example.invalid");
+    assert!(f.run(&["context", "use", "second"]).status.success());
+    let out = f.run(&["project", "list"]);
+    assert_eq!(out.status.code(), Some(3));
+    assert!(String::from_utf8(out.stderr).unwrap().contains("HTTPS"));
+}
+
+#[test]
+fn missing_token_is_rejected() {
+    let f = Fixture::new("https://two.invalid");
+    let mut doc = f.read();
+    doc["instances"][1].as_object_mut().unwrap().remove("token");
+    f.write(&doc);
+    let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(3));
+    assert!(json_error(&out).1.contains("token"));
+}

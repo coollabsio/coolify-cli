@@ -1,47 +1,8 @@
-use serde_json::{Value, json};
-use std::{
-    fs,
-    io::{BufRead, BufReader, Write},
-    net::TcpListener,
-    path::PathBuf,
-    process::{Command, Output},
-    thread,
-};
-use tempfile::{TempDir, tempdir};
+mod common;
 
-struct Fixture {
-    home: TempDir,
-    path: PathBuf,
-}
-impl Fixture {
-    fn new(url: &str) -> Self {
-        let home = tempdir().unwrap();
-        let base = if cfg!(windows) {
-            home.path().to_owned()
-        } else {
-            home.path().join(".config")
-        };
-        let dir = base.join("coolify");
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("config.json");
-        let doc = json!({"lastUpdateCheckTime":"unchanged","future":[1,2],
-            "instances":[{"name":"first","fqdn":"https://one.invalid","token":"first-secret","default":true},
-            {"name":"second","fqdn":url,"token":"second-secret","extra":{"enabled":true}}]});
-        fs::write(&path, doc.to_string()).unwrap();
-        Self { home, path }
-    }
-    fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_coolify"))
-            .args(args)
-            .env("HOME", self.home.path())
-            .env("APPDATA", self.home.path())
-            .output()
-            .unwrap()
-    }
-    fn read(&self) -> Value {
-        serde_json::from_slice(&fs::read(&self.path).unwrap()).unwrap()
-    }
-}
+use common::Fixture;
+use serde_json::Value;
+use std::fs;
 
 #[test]
 fn context_round_trip() {
@@ -99,64 +60,31 @@ fn invalid_configs_are_unchanged() {
 }
 
 #[test]
-fn project_list_contract() {
-    for (status, body, code, kind) in [
-        (
-            "200 OK",
-            r#"[{"uuid":"u","name":"test","description":null}]"#,
-            0,
-            "",
-        ),
-        ("401 Unauthorized", "second-secret", 4, "auth"),
-        ("404 Not Found", "second-secret", 5, "not_found"),
-        ("302 Found", "second-secret", 1, "api"),
-        ("200 OK", "{}", 1, "api"),
-    ] {
-        let server = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = server.local_addr().unwrap();
-        let f = Fixture::new(&format!("http://{address}/"));
-        let handle = thread::spawn(move || {
-            let (mut stream, _) = server.accept().unwrap();
-            let headers: Vec<_> = BufReader::new(&stream)
-                .lines()
-                .map(Result::unwrap)
-                .take_while(|s| !s.is_empty())
-                .collect();
-            assert_eq!(headers[0], "GET /api/v1/projects HTTP/1.1");
-            assert!(
-                headers
-                    .iter()
-                    .any(|h| h.eq_ignore_ascii_case("authorization: Bearer second-secret"))
-            );
-            write!(stream,"HTTP/1.1 {status}\r\nLocation: http://127.0.0.1:1/\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
-        });
-        let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
-        if body.starts_with('[') {
-            assert!(out.status.success(), "{:?}", out.stderr);
-            assert_eq!(
-                serde_json::from_slice::<Value>(&out.stdout).unwrap(),
-                serde_json::from_str::<Value>(body).unwrap()
-            );
-        } else {
-            assert_eq!(out.status.code(), Some(code));
-            assert!(out.stdout.is_empty());
-            let error: Value = serde_json::from_slice(&out.stderr).unwrap();
-            assert_eq!(error["error"]["kind"], kind);
-            let message = error["error"]["message"].as_str().unwrap();
-            assert!(!message.contains("secret"));
-            if status != "200 OK" {
-                assert!(message.contains(&status[..3]));
-            }
-        }
-        handle.join().unwrap();
-    }
+fn ambiguous_or_missing_default_is_a_config_error() {
+    let f = Fixture::new("https://two.invalid");
+    let mut doc = f.read();
+    doc["instances"][1]["default"] = true.into();
+    f.write(&doc);
+    let out = f.run(&["project", "list", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(3));
+    assert!(common::json_error(&out).1.contains("multiple default"));
+    doc["instances"][0]["default"] = false.into();
+    doc["instances"][1]["default"] = false.into();
+    f.write(&doc);
+    let out = f.run(&["project", "list", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(3));
+    assert!(common::json_error(&out).1.contains("no default"));
 }
 
+#[cfg(unix)]
 #[test]
-fn remote_http_is_rejected_before_sending_credentials() {
-    let f = Fixture::new("http://example.invalid");
+fn switching_keeps_a_linked_config() {
+    let f = Fixture::new("https://two.invalid");
+    let target = f.home.path().join("dotfiles-config.json");
+    fs::rename(&f.path, &target).unwrap();
+    std::os::unix::fs::symlink(&target, &f.path).unwrap();
     assert!(f.run(&["context", "use", "second"]).status.success());
-    let out = f.run(&["project", "list"]);
-    assert_eq!(out.status.code(), Some(3));
-    assert!(String::from_utf8(out.stderr).unwrap().contains("HTTPS"));
+    assert!(fs::symlink_metadata(&f.path).unwrap().is_symlink());
+    let doc: Value = serde_json::from_slice(&fs::read(&target).unwrap()).unwrap();
+    assert_eq!(doc["instances"][1]["default"], true);
 }

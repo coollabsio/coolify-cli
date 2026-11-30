@@ -29,7 +29,11 @@ coolify project list --context production --format json
 
 Context output includes the name, URL, and default flag. Switching contexts updates the config atomically. The project command requires HTTPS for remote instances and accepts HTTP for loopback addresses. Use `--context` for a single request or `context use` to change the default.
 
-The project list follows the [pinned Coolify API schema](https://github.com/coollabsio/coolify/blob/7b3511c73ff9f62863675c1f0ffd0c0f9a388e23/openapi.json) for `GET /api/v1/projects`.
+The project list follows `GET /api/v1/projects` in the pinned API schema. See [API schema](#api-schema).
+
+## API schema
+
+[`openapi/coolify.json`](openapi/coolify.json) is a copy of [`openapi.json` from Coolify commit `7b3511c73`](https://github.com/coollabsio/coolify/blob/7b3511c73ff9f62863675c1f0ffd0c0f9a388e23/openapi.json). Tests check the CLI's API models against it. To update it, copy the file from a newer Coolify commit, change the commit link here, and run `cargo test --locked`.
 
 ## Exit codes and errors
 
