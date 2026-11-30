@@ -11,8 +11,11 @@ use clap::ValueEnum;
 use std::time::Duration;
 
 mod boxed;
+mod chat;
 mod cloud;
 mod emoji;
+mod receipt;
+mod tree;
 
 /// How rich output looks. Plain output for scripts is the same in every
 /// style.
@@ -34,13 +37,20 @@ pub enum Style {
     Boxed,
     /// An emoji on every line, like the Vue CLI.
     Emoji,
+    /// Speech bubbles, like a messaging app: the mascot asks on the left,
+    /// your answers appear on the right.
+    Chat,
+    /// A printed shop receipt with dotted leaders and a status total.
+    Receipt,
+    /// A file tree: each step is a branch, its answer hangs off it.
+    Tree,
 }
 
 /// What the user sees under the "Fix it" problem state.
 const FIX: &str = "Fix it and press Enter";
 
 impl Style {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 10] = [
         Self::Coolify,
         Self::Minimal,
         Self::Clack,
@@ -48,6 +58,9 @@ impl Style {
         Self::Cloud,
         Self::Boxed,
         Self::Emoji,
+        Self::Chat,
+        Self::Receipt,
+        Self::Tree,
     ];
 
     pub fn name(self) -> &'static str {
@@ -59,6 +72,9 @@ impl Style {
             Self::Cloud => "cloud",
             Self::Boxed => "boxed",
             Self::Emoji => "emoji",
+            Self::Chat => "chat",
+            Self::Receipt => "receipt",
+            Self::Tree => "tree",
         }
     }
 
@@ -71,6 +87,9 @@ impl Style {
             Self::Cloud => "Version header, prompts, and emoji lines",
             Self::Boxed => "Rounded boxes around the key moments",
             Self::Emoji => "An emoji on every line",
+            Self::Chat => "Speech bubbles, like a messaging app",
+            Self::Receipt => "A printed receipt with dotted leaders",
+            Self::Tree => "A file tree of branches and answers",
         }
     }
 
@@ -80,16 +99,18 @@ impl Style {
             .find(|style| style.name().eq_ignore_ascii_case(name.trim()))
     }
 
-    /// Retro is ASCII on every terminal; the others follow the terminal.
+    /// Retro and receipt are ASCII on every terminal; the others follow the
+    /// terminal.
     pub fn unicode(self, ui: Ui) -> bool {
-        self != Self::Retro && ui.unicode()
+        !matches!(self, Self::Retro | Self::Receipt) && ui.unicode()
     }
 
     /// Where messages, notes, and tables start.
     pub fn column(self) -> usize {
         match self {
-            Self::Coolify => mascot::COLUMN,
-            Self::Minimal | Self::Cloud | Self::Boxed => 2,
+            Self::Coolify | Self::Chat => mascot::COLUMN,
+            Self::Minimal | Self::Cloud | Self::Boxed | Self::Tree => 2,
+            Self::Receipt => 5,
             Self::Clack | Self::Emoji => 3,
             Self::Retro => 7,
         }
@@ -98,20 +119,27 @@ impl Style {
     /// The time between two frames of the checking animation.
     pub fn frame_time(self) -> Duration {
         Duration::from_millis(match self {
-            Self::Coolify => return mascot::CHECK_FRAME,
+            Self::Coolify | Self::Chat => return mascot::CHECK_FRAME,
             Self::Minimal | Self::Cloud | Self::Boxed => 80,
             Self::Clack => 120,
             Self::Retro => 150,
-            Self::Emoji => 100,
+            Self::Emoji | Self::Tree => 100,
+            Self::Receipt => 250,
         })
     }
 
     /// The line under a finished step, if the style has one.
     pub fn gap(self, ui: Ui) -> Option<String> {
         match self {
-            Self::Coolify => Some(String::new()),
+            Self::Coolify | Self::Chat => Some(String::new()),
             Self::Clack => Some(paint(self.g(ui, "│", "|"), Tone::Purple)),
-            Self::Minimal | Self::Retro | Self::Cloud | Self::Boxed | Self::Emoji => None,
+            Self::Tree => Some(tree::gap(ui)),
+            Self::Minimal
+            | Self::Retro
+            | Self::Cloud
+            | Self::Boxed
+            | Self::Emoji
+            | Self::Receipt => None,
         }
     }
 
@@ -174,7 +202,7 @@ fn cause_line(style: Style, ui: Ui, cause: Option<&str>) -> Option<String> {
 pub fn spinner(style: Style, ui: Ui, frame: usize) -> String {
     let pick = |frames: &[&str]| frames[frame % frames.len()].to_owned();
     let text = match style {
-        Style::Coolify => {
+        Style::Coolify | Style::Chat => {
             let face = mascot::CHECKING[frame % mascot::CHECKING.len()];
             face.text(ui.unicode()).to_owned()
         }
@@ -186,9 +214,14 @@ pub fn spinner(style: Style, ui: Ui, frame: usize) -> String {
         Style::Emoji if style.unicode(ui) => {
             pick(&["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"])
         }
-        Style::Minimal | Style::Clack | Style::Cloud | Style::Boxed | Style::Emoji => {
-            pick(&["|", "/", "-", "\\"])
-        }
+        Style::Tree if style.unicode(ui) => pick(&["⠁", "⠂", "⠄", "⡀", "⢀", "⠠", "⠐", "⠈"]),
+        Style::Minimal
+        | Style::Clack
+        | Style::Cloud
+        | Style::Boxed
+        | Style::Emoji
+        | Style::Tree => pick(&["|", "/", "-", "\\"]),
+        Style::Receipt => pick(&["   ", ".  ", ".. ", "..."]),
         Style::Retro => pick(&["[.   ]", "[..  ]", "[... ]", "[ ...]", "[  ..]", "[   .]"]),
     };
     paint(&text, Tone::Purple)
@@ -199,7 +232,9 @@ pub fn spinner(style: Style, ui: Ui, frame: usize) -> String {
 pub fn say(style: Style, ui: Ui, face: Face, text: &str) -> String {
     let message = paint(text, Tone::Bright);
     let (symbol, tone) = match (style, face) {
-        (Style::Coolify, _) => return format!("{}{message}", face.render(ui.unicode())),
+        (Style::Coolify | Style::Chat, _) => {
+            return format!("{}{message}", face.render(ui.unicode()));
+        }
         (Style::Minimal, Face::Problem) => (style.g(ui, "✗", "x"), Tone::Rose),
         (Style::Minimal, Face::Cancelled) => (style.g(ui, "–", "-"), Tone::Dim),
         (Style::Minimal, Face::Found | Face::Happy) => (style.g(ui, "✓", "v"), Tone::Green),
@@ -215,6 +250,8 @@ pub fn say(style: Style, ui: Ui, face: Face, text: &str) -> String {
         (Style::Cloud, _) => cloud::symbol(ui, face),
         (Style::Boxed, _) => boxed::symbol(ui, face),
         (Style::Emoji, _) => emoji::symbol(ui, face),
+        (Style::Receipt, _) => receipt::symbol(face),
+        (Style::Tree, _) => tree::symbol(ui, face),
     };
     let space = " ".repeat(style.column() - theme::width(symbol));
     format!("{}{space}{message}", paint(symbol, tone))
@@ -252,6 +289,9 @@ pub fn step(style: Style, ui: Ui, question: &Question, view: &View) -> Vec<Strin
         Style::Cloud => cloud::step(ui, question, view),
         Style::Boxed => boxed::step(ui, question, view),
         Style::Emoji => emoji::step(ui, question, view),
+        Style::Chat => chat::step(ui, question, view),
+        Style::Receipt => receipt::step(ui, question, view),
+        Style::Tree => tree::step(ui, question, view),
     }
 }
 
@@ -488,6 +528,11 @@ pub fn select(
     items: &[(String, String)],
     selected: usize,
 ) -> Vec<String> {
+    match style {
+        Style::Receipt => return receipt::select(ui, question, items, selected),
+        Style::Tree => return tree::select(ui, question, items, selected),
+        _ => {}
+    }
     let width = items
         .iter()
         .map(|(l, _)| l.chars().count())
@@ -539,6 +584,9 @@ pub fn select(
         Style::Cloud => vec![cloud::select_head(ui, question)],
         Style::Boxed => vec![boxed::select_head(ui, question)],
         Style::Emoji => vec![emoji::select_head(ui, question)],
+        Style::Chat => return chat::select(ui, question, &rows("", ui.arrow(), " ")),
+        // These styles have their own list, returned above.
+        Style::Receipt | Style::Tree => Vec::new(),
     };
     match style {
         Style::Minimal => lines.extend(rows("  ", ui.arrow(), " ")),
@@ -552,6 +600,7 @@ pub fn select(
         Style::Coolify | Style::Boxed | Style::Emoji => {
             lines.extend(rows(&style.pad(), ui.arrow(), " "));
         }
+        Style::Chat | Style::Receipt | Style::Tree => {}
     }
     lines
 }
@@ -576,6 +625,9 @@ pub fn banner(style: Style, ui: Ui, frame: &str, tone: Tone, message: &str) -> V
         Style::Cloud => cloud::banner(ui, message),
         Style::Boxed => boxed::banner(ui, message),
         Style::Emoji => emoji::banner(ui, message),
+        Style::Chat => chat::banner(ui, frame, tone, message),
+        Style::Receipt => receipt::banner(message),
+        Style::Tree => tree::banner(message),
     }
 }
 
@@ -598,6 +650,9 @@ pub fn closing(style: Style, ui: Ui, message: &str) -> Vec<String> {
         Style::Cloud => cloud::closing(ui, plain),
         Style::Boxed => boxed::closing(ui, plain),
         Style::Emoji => emoji::closing(ui, plain),
+        Style::Chat => chat::closing(ui, plain),
+        Style::Receipt => receipt::closing(plain),
+        Style::Tree => tree::closing(ui, plain),
     }
 }
 
@@ -607,6 +662,9 @@ pub fn checklist(style: Style, ui: Ui, title: &str, items: &[String]) -> Vec<Str
         Style::Cloud => return cloud::checklist(ui, title, items),
         Style::Boxed => return boxed::checklist(ui, title, items),
         Style::Emoji => return emoji::checklist(ui, title, items),
+        Style::Chat => return chat::checklist(ui, title, items),
+        Style::Receipt => return receipt::checklist(title, items),
+        Style::Tree => return tree::checklist(ui, title, items),
         _ => {}
     }
     let pad = style.pad();
@@ -643,7 +701,9 @@ pub fn checklist(style: Style, ui: Ui, title: &str, items: &[String]) -> Vec<Str
             strong(title, Tone::Bright)
         )],
         // These styles have their own checklist, returned above.
-        Style::Cloud | Style::Boxed | Style::Emoji => Vec::new(),
+        Style::Cloud | Style::Boxed | Style::Emoji | Style::Chat | Style::Receipt | Style::Tree => {
+            Vec::new()
+        }
     };
     match style {
         Style::Clack => {
@@ -684,6 +744,9 @@ pub fn next(style: Style, ui: Ui, commands: &[(&str, &str)]) -> Vec<String> {
         Style::Cloud => return cloud::next(ui, command, commands),
         Style::Boxed => return boxed::next(command, commands),
         Style::Emoji => return emoji::next(ui, command, commands),
+        Style::Chat => return chat::next(ui, command, commands),
+        Style::Receipt => return receipt::next(commands),
+        Style::Tree => return tree::next(ui, command, commands),
         _ => {}
     }
     let mut lines: Vec<String> = match style {
@@ -731,7 +794,9 @@ pub fn next(style: Style, ui: Ui, commands: &[(&str, &str)]) -> Vec<String> {
             })
             .collect(),
         // These styles have their own next block, returned above.
-        Style::Cloud | Style::Boxed | Style::Emoji => Vec::new(),
+        Style::Cloud | Style::Boxed | Style::Emoji | Style::Chat | Style::Receipt | Style::Tree => {
+            Vec::new()
+        }
     };
     if matches!(style, Style::Coolify | Style::Minimal) {
         lines.push(String::new());
@@ -974,6 +1039,90 @@ mod tests {
                     .collect();
                 assert!(widths.windows(2).all(|w| w[0] == w[1]), "{lines:?}");
             }
+        }
+    }
+
+    #[test]
+    fn unique_styles_answered_steps() {
+        assert_eq!(
+            done(Style::Tree),
+            [
+                "├─ url    Where does it live?",
+                "│  └─ coolify.example.com ✓",
+            ]
+        );
+        assert_eq!(
+            done(Style::Receipt),
+            ["URL ............. coolify.example.com"]
+        );
+        let chat = done(Style::Chat);
+        assert_eq!(chat[1], "( •_•)   │ Where does it live? │");
+        assert!(
+            chat[4]
+                .trim_start()
+                .starts_with("│ coolify.example.com │  you")
+        );
+        assert!(
+            chat.iter()
+                .any(|l| l.contains("( •o•)") && l.contains("Found it."))
+        );
+    }
+
+    #[test]
+    fn receipt_is_ascii_and_values_line_up() {
+        let ui = Ui::for_tests(true);
+        let mut lines = Vec::new();
+        for label in ["url", "token", "name", "next"] {
+            let question = Question {
+                label,
+                text: "Q",
+                link: None,
+            };
+            let row = step(
+                Style::Receipt,
+                ui,
+                &question,
+                &View::Done {
+                    answer: "VALUE",
+                    reaction: None,
+                },
+            );
+            assert_eq!(row[0].find("VALUE"), Some(18), "{row:?}");
+            lines.extend(row);
+        }
+        lines.extend(super::sample(Style::Receipt, ui));
+        lines.extend(closing(Style::Receipt, ui, "Done."));
+        assert!(lines.iter().all(|l| l.is_ascii()), "{lines:?}");
+    }
+
+    #[test]
+    fn chat_answers_share_a_right_edge() {
+        let ui = Ui::for_tests(true);
+        let question = Question {
+            label: "url",
+            text: "Where does it live?",
+            link: None,
+        };
+        for answer in [
+            "a",
+            "coolify.example.com",
+            "a-much-longer-answer.example.com",
+        ] {
+            let lines = step(
+                Style::Chat,
+                ui,
+                &question,
+                &View::Done {
+                    answer,
+                    reaction: None,
+                },
+            );
+            let you = lines.iter().find(|l| l.ends_with("you")).unwrap();
+            assert_eq!(
+                crate::ui::theme::width(you),
+                super::chat::CANVAS,
+                "{lines:?}"
+            );
         }
     }
 }

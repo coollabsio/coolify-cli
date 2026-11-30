@@ -108,6 +108,9 @@ coolify style --list     # see all styles
 | `cloud` | A version header, `?` prompts, and emoji status lines, like Cloudflare's Wrangler |
 | `boxed` | Rounded boxes around the key moments, like the Netlify CLI |
 | `emoji` | An emoji on every line, like the Vue CLI |
+| `chat` | Speech bubbles: the mascot asks on the left, your answers appear on the right |
+| `receipt` | A printed receipt with dotted leaders, a status total, and a thank-you line |
+| `tree` | A file tree: each step is a branch, and its answer hangs off it |
 
 The choice is saved in `cli.json` next to the contexts (`~/.config/coolify/cli.json`). It is a separate file because the Go CLI drops unknown fields when it saves `config.json`. For one run, use `--style <name>`; for a shell, set `COOLIFY_STYLE`. Precedence: `--style`, then `COOLIFY_STYLE`, then the saved style. Styles change only the look at a terminal: plain and JSON output stay the same.
 

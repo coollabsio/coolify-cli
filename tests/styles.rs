@@ -76,13 +76,13 @@ fn unknown_styles_are_rejected() {
     assert_eq!(out.status.code(), Some(3));
     assert_eq!(
         text(&out.stderr),
-        "COOLIFY_STYLE is set to an unknown style: fancy.\nhint: Use one of: coolify, minimal, clack, retro, cloud, boxed, emoji.\n"
+        "COOLIFY_STYLE is set to an unknown style: fancy.\nhint: Use one of: coolify, minimal, clack, retro, cloud, boxed, emoji, chat, receipt, tree.\n"
     );
     let out = f.run(&["style", "fancy"]);
     assert_eq!(out.status.code(), Some(2));
     assert!(
         text(&out.stderr)
-            .contains("[possible values: coolify, minimal, clack, retro, cloud, boxed, emoji]")
+            .contains("[possible values: coolify, minimal, clack, retro, cloud, boxed, emoji, chat, receipt, tree]")
     );
 }
 
@@ -99,6 +99,9 @@ fn list_is_plain_without_a_terminal() {
          retro\tASCII boot log with [ OK ] and [FAIL]\tfalse\n\
          cloud\tVersion header, prompts, and emoji lines\tfalse\n\
          boxed\tRounded boxes around the key moments\tfalse\n\
-         emoji\tAn emoji on every line\tfalse\n"
+         emoji\tAn emoji on every line\tfalse\n\
+         chat\tSpeech bubbles, like a messaging app\tfalse\n\
+         receipt\tA printed receipt with dotted leaders\tfalse\n\
+         tree\tA file tree of branches and answers\tfalse\n"
     );
 }

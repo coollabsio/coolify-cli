@@ -50,7 +50,8 @@ enum Command {
     /// Choose how the CLI looks at a terminal. Without a name, pick one
     /// from a list with a preview.
     #[command(after_help = "\
-Styles: coolify (default), minimal, clack, retro, cloud, boxed, emoji.
+Styles: coolify (default), minimal, clack, retro, cloud, boxed, emoji,
+chat, receipt, tree.
 COOLIFY_STYLE and
 --style override the saved style. Scripts, pipes, and CI always get plain
 output.
