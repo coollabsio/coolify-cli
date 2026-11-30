@@ -4,7 +4,7 @@ mod error;
 mod project;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
-use std::{io, process::ExitCode};
+use std::{env, io, process::ExitCode};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -66,7 +66,8 @@ enum ProjectCommand {
 
 #[derive(Args)]
 struct ApiArgs {
-    /// Use this context instead of the default context.
+    /// Use this saved context instead of `COOLIFY_URL` and `COOLIFY_TOKEN` or
+    /// the default context.
     #[arg(long)]
     context: Option<String>,
 }
@@ -108,8 +109,24 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Builds an API client for the selected or default context.
+/// Builds an API client. Precedence: `--context`, then `COOLIFY_URL` with
+/// `COOLIFY_TOKEN`, then the default context in the config file.
 fn client(args: &ApiArgs) -> error::Result<api::Client> {
+    if args.context.is_none() {
+        let var = |name| env::var(name).ok().filter(|v: &String| !v.is_empty());
+        match (var("COOLIFY_URL"), var("COOLIFY_TOKEN")) {
+            (Some(url), Some(token)) => {
+                config::check_url(&url)?;
+                return api::Client::new(&url, Some(&token));
+            }
+            (None, None) => {}
+            _ => {
+                return Err(error::Error::Config(
+                    "set both COOLIFY_URL and COOLIFY_TOKEN, or neither".into(),
+                ));
+            }
+        }
+    }
     let cfg = config::Config::load(&config::path()?)?;
     let row = cfg.select(args.context.as_deref())?;
     api::Client::new(&row.fqdn, row.token.as_deref())

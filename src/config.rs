@@ -178,7 +178,7 @@ impl Config {
 
 /// Accepts only an HTTP(S) base URL with a host and no credentials, query, or
 /// fragment, so the token goes only to the host that the user sees.
-fn check_url(url: &str) -> Result<()> {
+pub fn check_url(url: &str) -> Result<()> {
     let uri: ureq::http::Uri = url
         .parse()
         .map_err(|_| Error::Config("invalid context URL".into()))?;

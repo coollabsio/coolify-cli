@@ -37,10 +37,19 @@ impl Fixture {
     }
 
     pub fn run(&self, args: &[&str]) -> Output {
+        self.run_with_env(args, &[])
+    }
+
+    /// Runs the CLI with only the given Coolify variables set, so the
+    /// developer's own `COOLIFY_*` variables cannot change a test.
+    pub fn run_with_env(&self, args: &[&str], vars: &[(&str, &str)]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_coolify"))
             .args(args)
             .env("HOME", self.home.path())
             .env("APPDATA", self.home.path())
+            .env_remove("COOLIFY_URL")
+            .env_remove("COOLIFY_TOKEN")
+            .envs(vars.iter().copied())
             .output()
             .unwrap()
     }

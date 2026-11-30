@@ -29,6 +29,12 @@ coolify project list --context production --format json
 
 Context output includes the name, URL, and default flag. Switching contexts updates the config atomically. The project command requires HTTPS for remote instances and accepts HTTP for loopback addresses. Use `--context` for a single request or `context use` to change the default.
 
+In CI and containers, set `COOLIFY_URL` and `COOLIFY_TOKEN` instead of a config file. API commands then use these values and do not read the config file. `--context` still selects a saved context. If only one of the two variables is set, the command fails.
+
+```sh
+COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=... coolify project list
+```
+
 The project list follows `GET /api/v1/projects` in the pinned API schema. See [API schema](#api-schema).
 
 ## API schema

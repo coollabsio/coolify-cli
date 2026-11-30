@@ -107,3 +107,63 @@ fn missing_token_is_rejected() {
     assert_eq!(out.status.code(), Some(3));
     assert!(json_error(&out).1.contains("token"));
 }
+
+#[test]
+fn environment_selects_the_instance() {
+    let body = r#"[{"uuid":"u","name":"from-env","description":null}]"#;
+    let (url, server) = serve(response("200 OK", body.as_bytes()));
+    let f = Fixture::new("https://two.invalid");
+    // Without a config file, the environment alone is enough.
+    std::fs::remove_file(&f.path).unwrap();
+    let out = f.run_with_env(
+        &["project", "list", "--format", "json"],
+        &[("COOLIFY_URL", &url), ("COOLIFY_TOKEN", "env-secret")],
+    );
+    let head = server.join().unwrap();
+    assert!(out.status.success(), "{:?}", out.stderr);
+    assert!(
+        head.iter()
+            .any(|h| h.eq_ignore_ascii_case("authorization: Bearer env-secret"))
+    );
+    assert!(String::from_utf8(out.stdout).unwrap().contains("from-env"));
+}
+
+#[test]
+fn context_flag_wins_over_environment() {
+    let (url, server) = serve(response("200 OK", b"[]"));
+    let f = Fixture::new(&url);
+    let out = f.run_with_env(
+        &["project", "list", "--context", "second", "--format", "json"],
+        &[
+            ("COOLIFY_URL", "https://env.invalid"),
+            ("COOLIFY_TOKEN", "env-secret"),
+        ],
+    );
+    let head = server.join().unwrap();
+    assert!(out.status.success(), "{:?}", out.stderr);
+    assert!(
+        head.iter()
+            .any(|h| h.eq_ignore_ascii_case("authorization: Bearer second-secret"))
+    );
+}
+
+#[test]
+fn partial_or_unsafe_environment_is_rejected() {
+    let f = Fixture::new("https://two.invalid");
+    for vars in [
+        &[("COOLIFY_URL", "https://env.invalid")][..],
+        &[("COOLIFY_TOKEN", "env-secret")],
+        &[
+            ("COOLIFY_URL", "http://env.invalid"),
+            ("COOLIFY_TOKEN", "env-secret"),
+        ],
+        &[
+            ("COOLIFY_URL", "https://user@env.invalid"),
+            ("COOLIFY_TOKEN", "env-secret"),
+        ],
+    ] {
+        let out = f.run_with_env(&["project", "list", "--format", "json"], vars);
+        assert_eq!(out.status.code(), Some(3), "{vars:?}");
+        assert!(!json_error(&out).1.contains("secret"));
+    }
+}
