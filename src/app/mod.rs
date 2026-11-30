@@ -17,7 +17,7 @@ use ureq::http::Method;
 
 const NOUN: Noun = Noun("application", "applications");
 
-const ENV_OWNER: crate::envs::Owner = crate::envs::Owner {
+const OWNER: resource::Owner = resource::Owner {
     path: "applications",
     command: "app",
 };
@@ -119,6 +119,23 @@ Examples:
     /// The environment variables of an application.
     #[command(subcommand, aliases = ["envs", "environment"])]
     Env(crate::envs::Env),
+    /// The storages (volumes and files) of an application, and their
+    /// backups.
+    #[command(subcommand, alias = "storages")]
+    Storage(crate::storage::Storage),
+    /// The tags of an application.
+    #[command(subcommand, alias = "tags")]
+    Tag(crate::tags::Tag),
+    /// The scheduled tasks of an application.
+    #[command(subcommand, aliases = ["tasks", "scheduled-task", "scheduled-tasks"])]
+    Task(crate::tasks::Task),
+    /// Back a volume up now (the same as `storage run-backup`).
+    RunStorageBackup {
+        #[command(flatten)]
+        target: resource::Target,
+        #[arg(value_parser = resource::uuid)]
+        storage: String,
+    },
     /// Go back to an earlier image.
     #[command(subcommand)]
     Rollback(Rollback),
@@ -374,7 +391,13 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
         Command::Create(command) => create::run(command, ui, json),
         Command::Lifecycle(command) => lifecycle(command, ui, json),
         Command::Relocate(command) => relocate(command, ui, json),
-        Command::Env(command) => crate::envs::run(&ENV_OWNER, command, ui, json),
+        Command::Env(command) => crate::envs::run(&OWNER, command, ui, json),
+        Command::Storage(command) => crate::storage::run(&OWNER, command, ui, json),
+        Command::Tag(command) => crate::tags::run(&OWNER, command, ui, json),
+        Command::Task(command) => crate::tasks::run(&OWNER, command, ui, json),
+        Command::RunStorageBackup { target, storage } => {
+            crate::storage::run_backup(&OWNER, &target, &storage, ui, json)
+        }
         Command::Rollback(command) => rollback(command, ui, json),
         Command::Destinations(command) => destinations(command, ui, json),
     }

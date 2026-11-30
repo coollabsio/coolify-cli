@@ -105,6 +105,11 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app env update` drops `--key`. **Breaking:** the API finds the variable by its key, so v1's rename didn't change the variable you named. To rename, delete the variable and create it again.
 - `app env delete` takes the key or the UUID, and asks first; `-f` and `--force` skip the question.
 - `app env sync` keeps `-f FILE` and its flags; `-f -` reads the file from stdin, and `export KEY=value` lines work. It prints one summary line.
+- `app storage` (also `storages`) keeps `list`, `create`, `update`, `delete`, `set-backup`, `delete-backup`, and `run-backup`, with the same flags; `app run-storage-backup` stays too. `storage update` drops the old `--id`; use `--uuid`. `--content -` reads the file content from stdin. `set-backup` adds `--s3-storage-uuids` and `--missing-backup-notification-days`.
+- `app storage delete` and `delete-backup` ask first. **Breaking:** v1 didn't ask, so scripts must add `--yes`.
+- `app tag` (also `tags`) keeps `list`, `add`, and `remove`. `add` takes more than one name.
+- `app task` (also `tasks`, `scheduled-task`, `scheduled-tasks`) keeps `list`, `create`, `update`, `delete`, `executions`, and `execute` (also `execute-task`). `create` and `update` add `--use-shell`.
+- `app task delete` asks first. **Breaking:** v1 didn't ask, so scripts must add `--yes`.
 - `app create dockerfile` and `dockerimage` drop `--dockerfile-target-build` and the build-command flags: the API doesn't take them for these kinds.
 
 ## Cloud providers
@@ -135,6 +140,6 @@ v2 follows the API of the latest Coolify release. Some v1 commands use API endpo
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
 - `server metrics` (see [Coolify versions](#coolify-versions))
-- `app storage`, `app previews`, `app tag`, `app task`, `app deployments`, `app secret-manager`, and `app run-storage-backup`
+- `app previews`, `app deployments`, and `app secret-manager`
 - `database`, `service`, `deployment`, `project` (except `list`), `resources`, `teams`, `privatekeys`, `github`, `gitlab`, `s3`, `sharedenv`, `notification`, `tag`, `settings`, `firewall`, `cloud-token`, `cloud-init`, `integration-token`, `audit`, `config` (coolify.json), and `mcp`
 - `update` (self-update), `docs`, and `init`

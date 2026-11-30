@@ -30,6 +30,31 @@ pub const fn col(header: &'static str, key: &'static str) -> Column {
     Column { header, key }
 }
 
+/// The kind of resource that a shared sub-command (env, storage, tag,
+/// task) works on.
+pub struct Owner {
+    /// The API path of the resource kind: `applications`.
+    pub path: &'static str,
+    /// The command prefix, for messages: `app`.
+    pub command: &'static str,
+}
+
+impl Owner {
+    /// `/applications/{uuid}`
+    pub fn base(&self, uuid: &str) -> String {
+        format!("/{}/{uuid}", self.path)
+    }
+}
+
+/// A resource by UUID, and where to find it.
+#[derive(clap::Args)]
+pub struct Target {
+    #[arg(value_parser = uuid)]
+    pub uuid: String,
+    #[command(flatten)]
+    pub api: crate::ApiArgs,
+}
+
 /// The singular and plural name of a resource, for messages.
 pub struct Noun(pub &'static str, pub &'static str);
 

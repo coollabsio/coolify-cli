@@ -104,6 +104,8 @@ coolify app env sync UUID -f .env.production
 coolify app env list UUID --all
 ```
 
+`app storage`, `app tag`, and `app task` manage volumes and files (with backup schedules), tags, and scheduled tasks.
+
 `app update` has flags for the common fields and settings. `--set key=value` and `--json` change any other field that the API accepts.
 
 ## Servers

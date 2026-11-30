@@ -28,7 +28,10 @@ mod prefs;
 mod project;
 mod resource;
 mod server;
+mod storage;
 mod styles;
+mod tags;
+mod tasks;
 mod ui;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};

@@ -1,0 +1,239 @@
+//! `app storage`, `app tag`, and `app task`.
+mod common;
+
+use common::{Fixture, response, serve_body};
+use serde_json::{Value, json};
+use std::process::Output;
+
+fn call(args: &[&str], stdin: &str, status: &str, body: &str) -> (Output, String, String) {
+    let (url, server) = serve_body(response(status, body.as_bytes()));
+    let f = Fixture::new(&url);
+    let mut args = args.to_vec();
+    args.extend(["--context", "second"]);
+    let out = f.run_with_stdin(&args, &[], stdin);
+    let (head, sent) = server.join().unwrap();
+    assert!(
+        out.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (out, head[0].trim_end_matches(" HTTP/1.1").to_owned(), sent)
+}
+
+fn stdout(out: &Output) -> String {
+    String::from_utf8(out.stdout.clone()).unwrap()
+}
+
+fn json_body(sent: &str) -> Value {
+    serde_json::from_str(sent).unwrap()
+}
+
+fn needs_yes(args: &[&str]) {
+    let f = Fixture::new("http://127.0.0.1:1");
+    let mut args = args.to_vec();
+    args.extend(["--context", "second"]);
+    assert_eq!(f.run(&args).status.code(), Some(2), "{args:?}");
+}
+
+#[test]
+fn storage() {
+    let list = r#"{"persistent_storages":[{"uuid":"v1","name":"data","mount_path":"/data","host_path":null}],
+        "file_storages":[{"uuid":"f1","mount_path":"/etc/app.conf","fs_path":"/srv/app.conf"}]}"#;
+    let (out, line, _) = call(&["app", "storage", "list", "a1"], "", "200 OK", list);
+    assert_eq!(line, "GET /api/v1/applications/a1/storages");
+    assert_eq!(
+        stdout(&out),
+        "UUID\tTYPE\tNAME\tMOUNT PATH\tHOST PATH\nv1\tpersistent\tdata\t/data\t\nf1\tfile\t\t/etc/app.conf\t/srv/app.conf\n"
+    );
+    let (_, line, sent) = call(
+        &[
+            "app",
+            "storage",
+            "create",
+            "a1",
+            "--type",
+            "file",
+            "--mount-path",
+            "/etc/app.conf",
+            "--content",
+            "-",
+        ],
+        "debug=true\n",
+        "201 Created",
+        "{}",
+    );
+    assert_eq!(line, "POST /api/v1/applications/a1/storages");
+    assert_eq!(
+        json_body(&sent),
+        json!({"type": "file", "mount_path": "/etc/app.conf", "content": "debug=true\n"})
+    );
+    let (_, line, sent) = call(
+        &[
+            "app",
+            "storages",
+            "update",
+            "a1",
+            "--uuid",
+            "v1",
+            "--type",
+            "persistent",
+            "--is-preview-suffix-enabled=false",
+        ],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "PATCH /api/v1/applications/a1/storages");
+    assert_eq!(
+        json_body(&sent),
+        json!({"uuid": "v1", "type": "persistent", "is_preview_suffix_enabled": false})
+    );
+    needs_yes(&["app", "storage", "delete", "a1", "v1"]);
+    let (_, line, _) = call(
+        &["app", "storage", "delete", "a1", "v1", "-f"],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "DELETE /api/v1/applications/a1/storages/v1");
+
+    let (_, line, sent) = call(
+        &[
+            "app",
+            "storage",
+            "set-backup",
+            "a1",
+            "v1",
+            "--frequency",
+            "daily",
+            "--save-s3",
+            "--s3-storage-uuid",
+            "s3a",
+            "--retention-max-storage-locally",
+            "2.5",
+        ],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "PUT /api/v1/applications/a1/storages/v1/backups");
+    assert_eq!(
+        json_body(&sent),
+        json!({"frequency": "daily", "save_s3": true, "s3_storage_uuid": "s3a", "retention_max_storage_locally": 2.5})
+    );
+    needs_yes(&["app", "storage", "delete-backup", "a1", "v1"]);
+    let (_, line, _) = call(
+        &["app", "storage", "delete-backup", "a1", "v1", "--yes"],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "DELETE /api/v1/applications/a1/storages/v1/backups");
+    for args in [
+        &["app", "storage", "run-backup", "a1", "v1"][..],
+        &["app", "run-storage-backup", "a1", "v1"],
+    ] {
+        let (out, line, _) = call(args, "", "200 OK", "{}");
+        assert_eq!(line, "POST /api/v1/applications/a1/storages/v1/backups/run");
+        assert_eq!(stdout(&out), "Started a backup of storage v1.\n");
+    }
+}
+
+#[test]
+fn tags() {
+    let (out, line, _) = call(
+        &["app", "tag", "list", "a1"],
+        "",
+        "200 OK",
+        r#"[{"uuid":"t1","name":"web"}]"#,
+    );
+    assert_eq!(line, "GET /api/v1/applications/a1/tags");
+    assert_eq!(stdout(&out), "UUID\tNAME\nt1\tweb\n");
+    let (_, _, sent) = call(
+        &["app", "tags", "add", "a1", "web"],
+        "",
+        "201 Created",
+        "[]",
+    );
+    assert_eq!(json_body(&sent), json!({"tag_name": "web"}));
+    let (out, line, sent) = call(
+        &["app", "tag", "add", "a1", "web", "eu"],
+        "",
+        "201 Created",
+        "[]",
+    );
+    assert_eq!(line, "POST /api/v1/applications/a1/tags");
+    assert_eq!(json_body(&sent), json!({"tag_names": ["web", "eu"]}));
+    assert_eq!(stdout(&out), "Added web, eu.\n");
+    let (_, line, _) = call(&["app", "tag", "remove", "a1", "t1"], "", "200 OK", "");
+    assert_eq!(line, "DELETE /api/v1/applications/a1/tags/t1");
+}
+
+#[test]
+fn tasks() {
+    let list = r#"[{"uuid":"k1","name":"cleanup","frequency":"daily","enabled":true,"container":"web","command":"php artisan x"}]"#;
+    let (out, line, _) = call(&["app", "task", "list", "a1"], "", "200 OK", list);
+    assert_eq!(line, "GET /api/v1/applications/a1/scheduled-tasks");
+    assert_eq!(
+        stdout(&out),
+        "UUID\tNAME\tFREQUENCY\tENABLED\tCONTAINER\tCOMMAND\nk1\tcleanup\tdaily\ttrue\tweb\tphp artisan x\n"
+    );
+    let (_, line, sent) = call(
+        &[
+            "app",
+            "tasks",
+            "create",
+            "a1",
+            "--name",
+            "cleanup",
+            "--command",
+            "php artisan x",
+            "--frequency",
+            "0 * * * *",
+            "--timeout",
+            "60",
+        ],
+        "",
+        "201 Created",
+        "{}",
+    );
+    assert_eq!(line, "POST /api/v1/applications/a1/scheduled-tasks");
+    assert_eq!(
+        json_body(&sent),
+        json!({"name": "cleanup", "command": "php artisan x", "frequency": "0 * * * *", "timeout": 60})
+    );
+    let (_, line, sent) = call(
+        &["app", "task", "update", "a1", "k1", "--enabled=false"],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "PATCH /api/v1/applications/a1/scheduled-tasks/k1");
+    assert_eq!(json_body(&sent), json!({"enabled": false}));
+    needs_yes(&["app", "task", "update", "a1", "k1"]);
+    needs_yes(&["app", "task", "delete", "a1", "k1"]);
+    let (_, line, _) = call(
+        &["app", "task", "delete", "a1", "k1", "--yes"],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(line, "DELETE /api/v1/applications/a1/scheduled-tasks/k1");
+    let (_, line, _) = call(
+        &["app", "task", "executions", "a1", "k1"],
+        "",
+        "200 OK",
+        "[]",
+    );
+    assert_eq!(
+        line,
+        "GET /api/v1/applications/a1/scheduled-tasks/k1/executions"
+    );
+    for verb in ["execute", "execute-task"] {
+        let (_, line, _) = call(&["app", "task", verb, "a1", "k1"], "", "200 OK", "{}");
+        assert_eq!(
+            line,
+            "POST /api/v1/applications/a1/scheduled-tasks/k1/execute"
+        );
+    }
+}

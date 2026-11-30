@@ -3,23 +3,14 @@
 //! commands are the same; only the base path changes.
 
 use crate::{
-    ApiArgs,
     api::Client,
     error::{Error, Result},
-    resource::{self, Column, Noun, col, put},
+    resource::{self, Column, Noun, Owner, Target, col, put},
     ui::Ui,
 };
 use clap::{Args, Subcommand};
 use serde_json::{Map, Value, json};
 use ureq::http::Method;
-
-/// Which resource the variables belong to.
-pub struct Owner {
-    /// The API path of the resource kind: `applications`.
-    pub path: &'static str,
-    /// The command prefix, for messages: `app`.
-    pub command: &'static str,
-}
 
 const NOUN: Noun = Noun("variable", "variables");
 
@@ -45,15 +36,6 @@ const FIELDS: &[Column] = &[
     col("Shown once", "is_shown_once"),
     col("Comment", "comment"),
 ];
-
-/// The resource that owns the variables.
-#[derive(Args)]
-pub struct Target {
-    #[arg(value_parser = resource::uuid)]
-    uuid: String,
-    #[command(flatten)]
-    api: ApiArgs,
-}
 
 #[derive(Subcommand)]
 pub enum Env {
