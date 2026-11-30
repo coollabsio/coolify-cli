@@ -12,12 +12,13 @@ concurrency:
 
 jobs:
   ci:
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/
 
   security:
-    uses: ./.github/workflows/security.yml
+    uses: ./.github/workflows/security.yml # zizmor: ignore[self-repository] actionlint 1.7.12 rejects $/
 
   package:
+    name: Package (${{ matrix.asset }})
     needs: [ci, security]
     strategy:
       matrix:
@@ -80,6 +81,7 @@ jobs:
           if-no-files-found: error
 
   sbom:
+    name: SBOM
     needs: [ci, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -114,6 +116,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    name: Publish
     needs: [package, sbom]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -121,9 +124,9 @@ jobs:
     # to make each release wait for approval.
     environment: release
     permissions:
-      contents: write
-      attestations: write
-      id-token: write
+      contents: write # create the GitHub release and upload its assets
+      attestations: write # store the build provenance attestations
+      id-token: write # get the OIDC token that signs the attestations
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
