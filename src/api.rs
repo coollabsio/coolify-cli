@@ -9,6 +9,9 @@ use ureq::{
 
 const USER_AGENT: &str = concat!("coolify-cli/", env!("CARGO_PKG_VERSION"));
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// The time to connect, TLS included. It is shorter than `TIMEOUT`, so a
+/// host that is down shows as that, and not as a slow answer.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// The timeout of one upload request (a 10 MB chunk on a slow connection).
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 /// Upper bound for one response body, so a broken server cannot exhaust memory.
@@ -97,6 +100,7 @@ fn agent(local: bool) -> Agent {
         .max_redirects(0)
         .http_status_as_error(false)
         .timeout_global(Some(TIMEOUT))
+        .timeout_connect(Some(CONNECT_TIMEOUT))
         .user_agent(USER_AGENT);
     if local {
         builder = builder.proxy(None);
@@ -142,6 +146,8 @@ enum Net {
     Dns,
     /// The host exists but nothing answers: refused, reset, or timed out.
     Down,
+    /// The connection works, but the answer did not come in time.
+    Slow,
     /// TLS failed, mostly an untrusted or expired certificate.
     Tls,
     Other,
@@ -150,7 +156,9 @@ enum Net {
 fn classify(error: &ureq::Error) -> Net {
     match error {
         ureq::Error::HostNotFound => Net::Dns,
-        ureq::Error::ConnectionFailed | ureq::Error::Timeout(_) => Net::Down,
+        ureq::Error::ConnectionFailed
+        | ureq::Error::Timeout(ureq::Timeout::Connect | ureq::Timeout::Resolve) => Net::Down,
+        ureq::Error::Timeout(_) => Net::Slow,
         ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::Pem(_) => Net::Tls,
         ureq::Error::Io(io) => classify_io(io),
         _ => Net::Other,
@@ -210,6 +218,12 @@ pub fn network_error(host: &str, error: &ureq::Error) -> Error {
         Net::Down => (
             format!("{host} is there but not answering. Is Coolify running?"),
             "Check that Coolify is up and the port is right.",
+        ),
+        // Coolify does some work before it answers (commands on a server
+        // over SSH), so the request can still take effect.
+        Net::Slow => (
+            format!("{host} didn't answer in time."),
+            "Coolify may still do the work. Check the result before you run the command again.",
         ),
         Net::Tls => (
             format!("Couldn't verify {host}'s certificate."),
@@ -582,6 +596,9 @@ mod tests {
                 Net::Down,
             ),
             (ureq::Error::ConnectionFailed, Net::Down),
+            (ureq::Error::Timeout(ureq::Timeout::Connect), Net::Down),
+            (ureq::Error::Timeout(ureq::Timeout::Global), Net::Slow),
+            (ureq::Error::Timeout(ureq::Timeout::RecvResponse), Net::Slow),
             (
                 io(
                     io::ErrorKind::InvalidData,
@@ -609,7 +626,9 @@ mod tests {
             down.raw_cause(),
             Some("io: Connection refused (os error 61)")
         );
-        let tls = network_error("coolify.example.com", &cases[6].0);
+        let slow = network_error("coolify.example.com", &cases[7].0);
+        assert_eq!(slow.message(), "coolify.example.com didn't answer in time.");
+        let tls = network_error("coolify.example.com", &cases[9].0);
         assert_eq!(
             tls.message(),
             "Couldn't verify coolify.example.com's certificate."
