@@ -95,7 +95,6 @@ pub fn resolve(flag: Option<Style>) -> (Current, Option<Error>) {
 /// a picker with a live preview.
 pub fn run(
     ui: Ui,
-    json: bool,
     name: Option<Style>,
     list: bool,
     current: Current,
@@ -109,19 +108,19 @@ pub fn run(
         ui.warn(warning);
     }
     if list {
-        print_list(ui, json, current.style);
+        print_list(ui, current.style);
         return Ok(());
     }
     let chosen = match name {
         Some(style) => style,
         None if ui.can_prompt() => pick(ui, current.style)?,
         None => {
-            print_current(ui, json, current);
+            print_current(ui, current);
             return Ok(());
         }
     };
     prefs::save_style(chosen)?;
-    if json {
+    if ui.json() {
         outln!("{}", json!({ "style": chosen.name() }));
     } else if ui.rich() {
         // Answer in the new style, so the user sees it at once.
@@ -155,8 +154,8 @@ fn pick(ui: Ui, current: Style) -> Result<Style> {
     Ok(Style::ALL[index])
 }
 
-fn print_current(ui: Ui, json: bool, Current { style, source }: Current) {
-    if json {
+fn print_current(ui: Ui, Current { style, source }: Current) {
+    if ui.json() {
         outln!(
             "{}",
             json!({ "style": style.name(), "source": source.name() })
@@ -172,8 +171,8 @@ fn print_current(ui: Ui, json: bool, Current { style, source }: Current) {
     }
 }
 
-fn print_list(ui: Ui, json: bool, current: Style) {
-    if json {
+fn print_list(ui: Ui, current: Style) {
+    if ui.json() {
         let rows: Vec<_> = Style::ALL
             .iter()
             .map(

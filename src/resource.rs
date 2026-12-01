@@ -216,7 +216,6 @@ pub fn list(
     client: Client,
     label: &str,
     ui: Ui,
-    json: bool,
     noun: &Noun,
     path: &str,
     columns: &[Column],
@@ -224,7 +223,7 @@ pub fn list(
     let message = format!("Looking up {} on {label}…", noun.1);
     let value = fetch(client, ui, &message, path.to_owned())?;
     let items = value.as_array().ok_or_else(|| unreadable(label))?;
-    if json {
+    if ui.json() {
         outln!("{value}");
         return Ok(());
     }
@@ -268,7 +267,6 @@ pub fn show(
     client: Client,
     label: &str,
     ui: Ui,
-    json: bool,
     noun: &Noun,
     path: &str,
     fields: &[Column],
@@ -278,7 +276,7 @@ pub fn show(
     if !value.is_object() {
         return Err(unreadable(label));
     }
-    if json {
+    if ui.json() {
         outln!("{value}");
         return Ok(());
     }
@@ -460,18 +458,11 @@ pub fn auto_table(ui: Ui, label: &str, noun: &Noun, items: &[Value]) {
 
 /// Shows every field of a settings object, for endpoints whose fields are
 /// the settings themselves.
-pub fn show_all(
-    client: Client,
-    label: &str,
-    ui: Ui,
-    json: bool,
-    title: &str,
-    path: &str,
-) -> Result<()> {
+pub fn show_all(client: Client, label: &str, ui: Ui, title: &str, path: &str) -> Result<()> {
     let message = format!("Looking up the {title} on {label}…");
     let value = fetch(client, ui, &message, path.to_owned())?;
     let object = value.as_object().ok_or_else(|| unreadable(label))?;
-    if json {
+    if ui.json() {
         outln!("{value}");
         return Ok(());
     }
@@ -608,12 +599,11 @@ pub fn change(
     client: Client,
     label: &str,
     ui: Ui,
-    json: bool,
     request: (ureq::http::Method, String, Option<Value>),
     message: &str,
 ) -> Result<Value> {
     let value = send(client, label, ui, request)?;
-    report(ui, json, &value, message);
+    report(ui, &value, message);
     Ok(value)
 }
 
@@ -622,14 +612,13 @@ pub fn change(
 pub fn change_at(
     api: &crate::ApiArgs,
     ui: Ui,
-    json: bool,
     request: (ureq::http::Method, String, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, path, body) = request;
     let (client, label) = crate::client(api)?;
     let request = (method, path, body.map(Value::Object));
-    change(client, &label, ui, json, request, message)
+    change(client, &label, ui, request, message)
 }
 
 /// Sends a change and returns the API's answer (`{}` when it is empty),
@@ -666,8 +655,8 @@ pub fn send(
 }
 
 /// Reports a change: the API's answer for `--format json`, else `message`.
-pub fn report(ui: Ui, json: bool, value: &Value, message: &str) {
-    if json {
+pub fn report(ui: Ui, value: &Value, message: &str) {
+    if ui.json() {
         outln!("{value}");
     } else if ui.rich() {
         ui.say(Face::Happy, message);
@@ -690,8 +679,8 @@ pub fn migrate_error(error: Error) -> Error {
 
 /// Prints the UUID of something new: a note for people, the bare UUID on
 /// its own line for scripts. JSON output has it in the answer already.
-pub fn print_uuid(ui: Ui, json: bool, uuid: &Value, what: &str) {
-    if json {
+pub fn print_uuid(ui: Ui, uuid: &Value, what: &str) {
+    if ui.json() {
         return;
     }
     if let Some(uuid) = uuid.as_str() {

@@ -41,7 +41,7 @@ pub struct Update {
     require_signature: bool,
 }
 
-pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
+pub fn run(args: Update, ui: Ui) -> Result<()> {
     // COOLIFY_DOWNLOAD_URL is a mirror with the release files, as for the
     // install scripts.
     let mirror = std::env::var("COOLIFY_DOWNLOAD_URL")
@@ -85,12 +85,12 @@ pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
             format!("You have the latest version, {CURRENT}.")
         };
         let value = json!({ "current": CURRENT, "latest": target, "update_available": newer });
-        resource::report(ui, json, &value, &message);
+        resource::report(ui, &value, &message);
         return Ok(());
     }
     if target == CURRENT || (!pinned && !newer) {
         let value = json!({ "version": CURRENT, "updated": false });
-        resource::report(ui, json, &value, &format!("You already have {CURRENT}."));
+        resource::report(ui, &value, &format!("You already have {CURRENT}."));
         return Ok(());
     }
 
@@ -133,8 +133,8 @@ pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
     let value = json!({ "version": target, "previous": CURRENT, "path": exe.display().to_string(),
         "updated": true, "signature": signature });
     let message = format!("Updated Coolify CLI from {CURRENT} to {target}.");
-    resource::report(ui, json, &value, &message);
-    if !json {
+    resource::report(ui, &value, &message);
+    if !ui.json() {
         ui.note(if signed {
             "The release signature is valid."
         } else {

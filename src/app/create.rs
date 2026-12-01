@@ -192,7 +192,7 @@ pub struct ImageApp {
     extra: flags::Extra,
 }
 
-pub fn run(command: Create, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Create, ui: Ui) -> Result<()> {
     let (kind, api, body) = match command {
         Create::Public(app) => ("public", app.place.api.clone(), app.body()?),
         Create::Github(app) => {
@@ -262,7 +262,6 @@ pub fn run(command: Create, ui: Ui, json: bool) -> Result<()> {
         client.clone(),
         &label,
         ui,
-        json,
         request,
         "Created the application.",
     )?;
@@ -272,7 +271,7 @@ pub fn run(command: Create, ui: Ui, json: bool) -> Result<()> {
         let request = (Method::PATCH, format!("/applications/{uuid}"), Some(body));
         resource::send(client, &label, ui, request)?;
     }
-    print_uuid(ui, json, &answer["uuid"], "Its UUID");
+    print_uuid(ui, &answer["uuid"], "Its UUID");
     Ok(())
 }
 

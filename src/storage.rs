@@ -229,13 +229,12 @@ fn send(
     owner: &Owner,
     target: &Target,
     ui: Ui,
-    json: bool,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
     let path = format!("{}/storages{suffix}", owner.base(&target.uuid));
-    resource::change_at(&target.api, ui, json, (method, path, body), message)
+    resource::change_at(&target.api, ui, (method, path, body), message)
 }
 
 /// File content from a flag, or from stdin for `-`.
@@ -265,14 +264,14 @@ fn rows(value: &Value) -> Option<Vec<Value>> {
     Some(rows)
 }
 
-pub fn run(owner: &Owner, command: Storage, ui: Ui, json: bool) -> Result<()> {
+pub fn run(owner: &Owner, command: Storage, ui: Ui) -> Result<()> {
     match command {
         Storage::List(target) => {
             let (client, label) = crate::client(&target.api)?;
             let message = format!("Looking up storages on {label}…");
             let path = format!("{}/storages", owner.base(&target.uuid));
             let value = resource::fetch(client, ui, &message, path)?;
-            if json {
+            if ui.json() {
                 outln!("{value}");
                 return Ok(());
             }
@@ -280,8 +279,8 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui, json: bool) -> Result<()> {
             resource::table(ui, &label, &NOUN, &rows, COLUMNS);
             Ok(())
         }
-        Storage::Create(args) => create(owner, *args, ui, json),
-        Storage::Update(args) => update(owner, *args, ui, json),
+        Storage::Create(args) => create(owner, *args, ui),
+        Storage::Update(args) => update(owner, *args, ui),
         Storage::Delete {
             target,
             storage,
@@ -299,7 +298,6 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui, json: bool) -> Result<()> {
                 owner,
                 &target,
                 ui,
-                json,
                 (Method::DELETE, &format!("/{storage}"), None),
                 &message,
             )?;
@@ -312,7 +310,6 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui, json: bool) -> Result<()> {
                 owner,
                 &args.target,
                 ui,
-                json,
                 (Method::PUT, &suffix, Some(args.body())),
                 &message,
             )?;
@@ -335,17 +332,16 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui, json: bool) -> Result<()> {
                 owner,
                 &target,
                 ui,
-                json,
                 (Method::DELETE, &format!("/{storage}/backups"), None),
                 &message,
             )?;
             Ok(())
         }
-        Storage::RunBackup { target, storage } => run_backup(owner, &target, &storage, ui, json),
+        Storage::RunBackup { target, storage } => run_backup(owner, &target, &storage, ui),
     }
 }
 
-fn create(owner: &Owner, args: CreateArgs, ui: Ui, json: bool) -> Result<()> {
+fn create(owner: &Owner, args: CreateArgs, ui: Ui) -> Result<()> {
     let mut body = Map::new();
     put(&mut body, "type", Some(args.kind));
     put(&mut body, "mount_path", Some(&args.mount_path));
@@ -359,14 +355,13 @@ fn create(owner: &Owner, args: CreateArgs, ui: Ui, json: bool) -> Result<()> {
         owner,
         &args.target,
         ui,
-        json,
         (Method::POST, "", Some(body)),
         &message,
     )?;
     Ok(())
 }
 
-fn update(owner: &Owner, args: UpdateArgs, ui: Ui, json: bool) -> Result<()> {
+fn update(owner: &Owner, args: UpdateArgs, ui: Ui) -> Result<()> {
     // clap makes sure that one of the two forms is given.
     let storage = args.storage.or(args.storage_flag).unwrap_or_default();
     let mut body = Map::new();
@@ -385,7 +380,6 @@ fn update(owner: &Owner, args: UpdateArgs, ui: Ui, json: bool) -> Result<()> {
         owner,
         &args.target,
         ui,
-        json,
         (Method::PATCH, "", Some(body)),
         &message,
     )?;
@@ -393,13 +387,12 @@ fn update(owner: &Owner, args: UpdateArgs, ui: Ui, json: bool) -> Result<()> {
 }
 
 /// Backs a volume up now.
-pub fn run_backup(owner: &Owner, target: &Target, storage: &str, ui: Ui, json: bool) -> Result<()> {
+pub fn run_backup(owner: &Owner, target: &Target, storage: &str, ui: Ui) -> Result<()> {
     let message = format!("Started a backup of storage {storage}.");
     send(
         owner,
         target,
         ui,
-        json,
         (Method::POST, &format!("/{storage}/backups/run"), None),
         &message,
     )?;

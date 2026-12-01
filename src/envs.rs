@@ -197,7 +197,7 @@ fn find(items: Vec<Value>, key: &str, owner: &Owner, uuid: &str) -> Result<Value
         })
 }
 
-pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
+pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
     if let Env::Create { options, .. } | Env::Update { options, .. } | Env::Sync { options, .. } =
         &command
     {
@@ -208,14 +208,14 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
             target,
             preview,
             all,
-        } => list(owner, &target, preview, all, ui, json),
-        Env::Get { target, key } => get(owner, &target, &key, ui, json),
+        } => list(owner, &target, preview, all, ui),
+        Env::Get { target, key } => get(owner, &target, &key, ui),
         Env::Create {
             target,
             key,
             value: text,
             options,
-        } => create(owner, &target, &key, &text, &options, ui, json),
+        } => create(owner, &target, &key, &text, &options, ui),
         Env::Update {
             target,
             key,
@@ -247,7 +247,6 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
                 (client, label),
                 &base,
                 ui,
-                json,
                 (Method::PATCH, "", Some(body)),
                 &message,
             )
@@ -273,7 +272,6 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
                 (client, label),
                 &base,
                 ui,
-                json,
                 (Method::DELETE, &suffix, None),
                 &message,
             )
@@ -283,18 +281,11 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
             target,
             file,
             options,
-        } => sync(owner, &target, &file, &options, ui, json),
+        } => sync(owner, &target, &file, &options, ui),
     }
 }
 
-fn list(
-    owner: &Owner,
-    target: &Target,
-    preview: bool,
-    all: bool,
-    ui: Ui,
-    json: bool,
-) -> Result<()> {
+fn list(owner: &Owner, target: &Target, preview: bool, all: bool, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;
     let base = format!("/{}/{}", owner.path, target.uuid);
     let mut items = fetch(&client, &label, ui, &base)?;
@@ -306,7 +297,7 @@ fn list(
     }
     let mut value = Value::Array(items);
     resource::hide_variables(ui, &mut value);
-    if json {
+    if ui.json() {
         outln!("{value}");
     } else {
         let items = value.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -315,12 +306,12 @@ fn list(
     Ok(())
 }
 
-fn get(owner: &Owner, target: &Target, key: &str, ui: Ui, json: bool) -> Result<()> {
+fn get(owner: &Owner, target: &Target, key: &str, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;
     let base = format!("/{}/{}", owner.path, target.uuid);
     let mut item = find(fetch(&client, &label, ui, &base)?, key, owner, &target.uuid)?;
     resource::hide_variables(ui, &mut item);
-    if json {
+    if ui.json() {
         outln!("{item}");
     } else {
         let rows: Vec<Vec<String>> = FIELDS
@@ -348,7 +339,6 @@ fn create(
     text: &str,
     options: &Options,
     ui: Ui,
-    json: bool,
 ) -> Result<()> {
     let mut body = Map::new();
     put(&mut body, "key", Some(key));
@@ -359,7 +349,6 @@ fn create(
         crate::client(&target.api)?,
         &format!("/{}/{}", owner.path, target.uuid),
         ui,
-        json,
         (Method::POST, "", Some(body)),
         &message,
     )
@@ -376,7 +365,7 @@ fn create(
             e
         }
     })?;
-    resource::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+    resource::print_uuid(ui, &answer["uuid"], "Its UUID");
     Ok(())
 }
 
@@ -386,7 +375,6 @@ fn send(
     (client, label): (Client, String),
     base: &str,
     ui: Ui,
-    json: bool,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
@@ -395,20 +383,13 @@ fn send(
     let request = (method, path, body.map(Value::Object));
     let mut value = resource::send(client, &label, ui, request)?;
     resource::hide_variables(ui, &mut value);
-    resource::report(ui, json, &value, message);
+    resource::report(ui, &value, message);
     Ok(value)
 }
 
 /// Changes the existing keys of a .env file in one request, and adds the
 /// new ones one by one. Nothing is deleted.
-fn sync(
-    owner: &Owner,
-    target: &Target,
-    file: &str,
-    options: &Options,
-    ui: Ui,
-    json: bool,
-) -> Result<()> {
+fn sync(owner: &Owner, target: &Target, file: &str, options: &Options, ui: Ui) -> Result<()> {
     let text = read_file(file)?;
     // A key that is in the file twice counts once; the last value wins,
     // as it would for a shell that reads the file.
@@ -467,7 +448,7 @@ fn sync(
         create
     );
     let summary = json!({ "changed": update, "added": create });
-    resource::report(ui, json, &summary, &message);
+    resource::report(ui, &summary, &message);
     Ok(())
 }
 

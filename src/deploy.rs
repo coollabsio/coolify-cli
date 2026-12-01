@@ -211,14 +211,13 @@ fn deploy(
     client: Client,
     label: &str,
     ui: Ui,
-    json: bool,
     what: &str,
     asked: &[String],
     options: &Options,
 ) -> Result<()> {
     let path = format!("/deploy?{what}{}", options.query());
     let answer = resource::send(client, label, ui, (Method::POST, path, None))?;
-    if json {
+    if ui.json() {
         outln!("{answer}");
         return Ok(());
     }
@@ -280,7 +279,7 @@ fn deploy(
     Ok(())
 }
 
-pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Deploy, ui: Ui) -> Result<()> {
     match command {
         Deploy::Uuid { uuids, options } => {
             let (client, label) = crate::client(&options.api)?;
@@ -288,7 +287,6 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &format!("uuid={}", uuids.join(",")),
                 &uuids,
                 &options,
@@ -301,7 +299,6 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &format!("uuid={}", uuids.join(",")),
                 &uuids,
                 &options,
@@ -322,7 +319,6 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &format!("uuid={}", uuids.join(",")),
                 &uuids,
                 &options,
@@ -345,7 +341,6 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &format!("tag={}", tags.join(",")),
                 &[],
                 &options,
@@ -353,12 +348,12 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
         }
         Deploy::List(api) => {
             let (client, label) = crate::client(&api)?;
-            resource::list(client, &label, ui, json, &NOUN, "/deployments", COLUMNS)
+            resource::list(client, &label, ui, &NOUN, "/deployments", COLUMNS)
         }
         Deploy::Get(target) => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("/deployments/{}", target.uuid);
-            resource::show(client, &label, ui, json, &NOUN, &path, FIELDS)
+            resource::show(client, &label, ui, &NOUN, &path, FIELDS)
         }
         Deploy::Cancel { target, yes } => {
             let (client, label) = crate::client(&target.api)?;
@@ -370,20 +365,13 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
             )?;
             let path = format!("/deployments/{}/cancel", target.uuid);
             let message = format!("Cancelled deployment {}.", target.uuid);
-            resource::change(
-                client,
-                &label,
-                ui,
-                json,
-                (Method::POST, path, None),
-                &message,
-            )?;
+            resource::change(client, &label, ui, (Method::POST, path, None), &message)?;
             Ok(())
         }
     }
 }
 
-pub fn run_app(command: AppDeployments, ui: Ui, json: bool) -> Result<()> {
+pub fn run_app(command: AppDeployments, ui: Ui) -> Result<()> {
     match command {
         AppDeployments::List { target, take, skip } => {
             let (client, label) = crate::client(&target.api)?;
@@ -400,7 +388,7 @@ pub fn run_app(command: AppDeployments, ui: Ui, json: bool) -> Result<()> {
                 path = format!("{path}?{}", query.join("&"));
             }
             let value = resource::fetch(client, ui, &message, path)?;
-            if json {
+            if ui.json() {
                 outln!("{value}");
                 return Ok(());
             }
@@ -452,7 +440,7 @@ pub fn run_app(command: AppDeployments, ui: Ui, json: bool) -> Result<()> {
                 Ok((build_log(&deployment, debuglogs), done))
             };
             let (mut last, mut done) = read(client.clone())?;
-            if json {
+            if ui.json() {
                 // The same shape as `app logs --format json`.
                 outln!("{}", serde_json::json!({ "logs": last }));
                 return Ok(());

@@ -159,21 +159,15 @@ fn seconds(input: &str) -> std::result::Result<u64, String> {
         .map_err(|_| "give seconds, for example 5 or 5s".into())
 }
 
-pub fn run(command: Import, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Import, ui: Ui) -> Result<()> {
     match command {
         Import::Upload {
             database,
             file,
             api,
-        } => upload_and_print(
-            &api,
-            &format!("/databases/{database}/imports"),
-            &file,
-            ui,
-            json,
-        ),
+        } => upload_and_print(&api, &format!("/databases/{database}/imports"), &file, ui),
         Import::Start { database, start } => {
-            begin(&format!("/databases/{database}/imports"), &start, ui, json)
+            begin(&format!("/databases/{database}/imports"), &start, ui)
         }
         Import::Status {
             database,
@@ -186,12 +180,11 @@ pub fn run(command: Import, ui: Ui, json: bool) -> Result<()> {
             activity,
             &wait,
             ui,
-            json,
         ),
     }
 }
 
-pub fn run_service(command: ServiceImport, ui: Ui, json: bool) -> Result<()> {
+pub fn run_service(command: ServiceImport, ui: Ui) -> Result<()> {
     let base =
         |service: &str, database: &str| format!("/services/{service}/databases/{database}/imports");
     match command {
@@ -200,26 +193,26 @@ pub fn run_service(command: ServiceImport, ui: Ui, json: bool) -> Result<()> {
             database,
             file,
             api,
-        } => upload_and_print(&api, &base(&service, &database), &file, ui, json),
+        } => upload_and_print(&api, &base(&service, &database), &file, ui),
         ServiceImport::Start {
             service,
             database,
             start,
-        } => begin(&base(&service, &database), &start, ui, json),
+        } => begin(&base(&service, &database), &start, ui),
         ServiceImport::Status {
             service,
             database,
             activity,
             wait,
             api,
-        } => status(&api, &base(&service, &database), activity, &wait, ui, json),
+        } => status(&api, &base(&service, &database), activity, &wait, ui),
     }
 }
 
-fn upload_and_print(api: &ApiArgs, base: &str, file: &str, ui: Ui, json: bool) -> Result<()> {
+fn upload_and_print(api: &ApiArgs, base: &str, file: &str, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(api)?;
     let uploaded = upload(&client, &label, base, file, ui)?;
-    if json {
+    if ui.json() {
         outln!("{uploaded}");
     } else if let Some(id) = uploaded["upload_id"].as_str() {
         if ui.rich() {
@@ -373,7 +366,7 @@ fn multipart(
     body
 }
 
-fn begin(base: &str, start: &StartArgs, ui: Ui, json: bool) -> Result<()> {
+fn begin(base: &str, start: &StartArgs, ui: Ui) -> Result<()> {
     if start.replace_existing {
         let question = "Drop the matching objects in the database before the restore?";
         resource::confirm(ui, start.yes, "database import start", question)?;
@@ -414,10 +407,12 @@ fn begin(base: &str, start: &StartArgs, ui: Ui, json: bool) -> Result<()> {
     if start.wait.wait
         && let Some(id) = id
     {
-        return follow(&client, &label, base, id, &start.wait, ui, json);
+        return follow(&client, &label, base, id, &start.wait, ui);
     }
-    resource::report(ui, json, &started, "Started the import.");
-    if !json && let Some(id) = id {
+    resource::report(ui, &started, "Started the import.");
+    if !ui.json()
+        && let Some(id) = id
+    {
         if ui.rich() {
             ui.note(&format!(
                 "Its ID is {id}. Follow it with import status … {id} --wait."
@@ -429,26 +424,18 @@ fn begin(base: &str, start: &StartArgs, ui: Ui, json: bool) -> Result<()> {
     Ok(())
 }
 
-fn status(api: &ApiArgs, base: &str, activity: u64, wait: &Wait, ui: Ui, json: bool) -> Result<()> {
+fn status(api: &ApiArgs, base: &str, activity: u64, wait: &Wait, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(api)?;
     if wait.wait {
-        return follow(&client, &label, base, activity, wait, ui, json);
+        return follow(&client, &label, base, activity, wait, ui);
     }
     let path = format!("{base}/{activity}");
-    resource::show_all(client, &label, ui, json, "import", &path)
+    resource::show_all(client, &label, ui, "import", &path)
 }
 
 /// Checks an import until it ends, then prints its output. A failed
 /// import is an error.
-fn follow(
-    client: &Client,
-    label: &str,
-    base: &str,
-    id: u64,
-    wait: &Wait,
-    ui: Ui,
-    json: bool,
-) -> Result<()> {
+fn follow(client: &Client, label: &str, base: &str, id: u64, wait: &Wait, ui: Ui) -> Result<()> {
     let path = format!("{base}/{id}");
     loop {
         let client = client.clone();
@@ -462,13 +449,13 @@ fn follow(
             std::thread::sleep(Duration::from_secs(wait.poll_interval.max(1)));
             continue;
         }
-        if json {
+        if ui.json() {
             outln!("{state}");
         } else if let Some(output) = state["output"].as_str() {
             crate::app::print_logs(output);
         }
         return if status == "finished" {
-            if !json && ui.rich() {
+            if !ui.json() && ui.rich() {
                 ui.say(Face::Happy, &format!("Import {id} finished."));
             }
             Ok(())

@@ -141,7 +141,7 @@ pub enum SharedEnv {
     Server(Server),
 }
 
-pub fn run(command: SharedEnv, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: SharedEnv, ui: Ui) -> Result<()> {
     let check =
         |owners: &[String], index: usize| resource::uuid(&owners[index]).map_err(Error::config);
     let (base, scope, (_, action, api)) = match command {
@@ -173,10 +173,10 @@ pub fn run(command: SharedEnv, ui: Ui, json: bool) -> Result<()> {
     } else {
         format!("{base}/envs")
     };
-    act(&path, scope, action, &api, ui, json)
+    act(&path, scope, action, &api, ui)
 }
 
-fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: bool) -> Result<()> {
+fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(api)?;
     match action {
         Action::List => {
@@ -187,7 +187,7 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
                 path.to_owned(),
             )?;
             resource::hide_variables(ui, &mut value);
-            if json {
+            if ui.json() {
                 outln!("{value}");
                 return Ok(());
             }
@@ -210,7 +210,7 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
             }
             let key = body["key"].as_str().unwrap_or_default().to_owned();
             let request = (Method::POST, path.to_owned(), Some(Value::Object(body)));
-            changed(client, &label, ui, json, request, &format!("Added {key}."))
+            changed(client, &label, ui, request, &format!("Added {key}."))
         }
         Action::Update(id, fields) => {
             let body = fields.body()?;
@@ -226,7 +226,6 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Updated shared variable {id}."),
             )
@@ -239,7 +238,6 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Deleted shared variable {id}."),
             )?;
@@ -253,12 +251,11 @@ fn changed(
     client: crate::api::Client,
     label: &str,
     ui: Ui,
-    json: bool,
     request: (Method, String, Option<Value>),
     message: &str,
 ) -> Result<()> {
     let mut value = resource::send(client, label, ui, request)?;
     resource::hide_variables(ui, &mut value);
-    resource::report(ui, json, &value, message);
+    resource::report(ui, &value, message);
     Ok(())
 }

@@ -283,20 +283,19 @@ fn compose(input: &str) -> Result<String> {
 fn send(
     target: &Target,
     ui: Ui,
-    json: bool,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
     let path = format!("/services/{}{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, json, (method, path, body), message)
+    resource::change_at(&target.api, ui, (method, path, body), message)
 }
 
-pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Command, ui: Ui) -> Result<()> {
     match command {
         Command::List(api) => {
             let (client, label) = crate::client(&api)?;
-            resource::list(client, &label, ui, json, &NOUN, "/services", COLUMNS)
+            resource::list(client, &label, ui, &NOUN, "/services", COLUMNS)
         }
         Command::Get(t) => {
             let (client, label) = crate::client(&t.api)?;
@@ -304,30 +303,29 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &NOUN,
                 &format!("/services/{}", t.uuid),
                 FIELDS,
             )
         }
-        Command::Create(args) => create(&args, ui, json),
-        Command::Update(args) => update(&args, ui, json),
-        Command::Lifecycle(command) => lifecycle(command, ui, json),
-        Command::Relocate(command) => crate::relocate::run(&OWNER, command, ui, json),
-        Command::Application(command) => parts::application(command, ui, json),
-        Command::Database(command) => parts::database(command, ui, json),
-        Command::Env(command) => crate::envs::run(&OWNER, command, ui, json),
-        Command::Storage(command) => crate::storage::run(&OWNER, command, ui, json),
+        Command::Create(args) => create(&args, ui),
+        Command::Update(args) => update(&args, ui),
+        Command::Lifecycle(command) => lifecycle(command, ui),
+        Command::Relocate(command) => crate::relocate::run(&OWNER, command, ui),
+        Command::Application(command) => parts::application(command, ui),
+        Command::Database(command) => parts::database(command, ui),
+        Command::Env(command) => crate::envs::run(&OWNER, command, ui),
+        Command::Storage(command) => crate::storage::run(&OWNER, command, ui),
         Command::RunStorageBackup { target, storage } => {
-            crate::storage::run_backup(&OWNER, &target, &storage, ui, json)
+            crate::storage::run_backup(&OWNER, &target, &storage, ui)
         }
-        Command::Tag(command) => crate::tags::run(&OWNER, command, ui, json),
-        Command::Task(command) => crate::tasks::run(&OWNER, command, ui, json),
-        Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui, json),
+        Command::Tag(command) => crate::tags::run(&OWNER, command, ui),
+        Command::Task(command) => crate::tasks::run(&OWNER, command, ui),
+        Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui),
     }
 }
 
-fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
+fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
     match command {
         Lifecycle::Delete {
             target,
@@ -352,12 +350,12 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
             }
             resource::confirm(ui, yes, "service delete", &question)?;
             let message = format!("Deleted service {}.", target.uuid);
-            send(&target, ui, json, (Method::DELETE, &suffix, None), &message)?;
+            send(&target, ui, (Method::DELETE, &suffix, None), &message)?;
             Ok(())
         }
         Lifecycle::Start(target) => {
             let message = format!("Starting service {}.", target.uuid);
-            send(&target, ui, json, (Method::POST, "/start", None), &message)?;
+            send(&target, ui, (Method::POST, "/start", None), &message)?;
             Ok(())
         }
         Lifecycle::Stop {
@@ -372,7 +370,6 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::POST, suffix, None),
                 &format!("Stopping service {}.", target.uuid),
             )?;
@@ -387,7 +384,6 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::POST, suffix, None),
                 &format!("Restarting service {}.", target.uuid),
             )?;
@@ -409,12 +405,12 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
             if show_timestamps {
                 path.push_str("&show_timestamps=true");
             }
-            logs(&client, &label, ui, json, &path, follow)
+            logs(&client, &label, ui, &path, follow)
         }
     }
 }
 
-fn create(args: &CreateArgs, ui: Ui, json: bool) -> Result<()> {
+fn create(args: &CreateArgs, ui: Ui) -> Result<()> {
     let mut body = Map::new();
     args.extra.put(&mut body)?;
     put(&mut body, "type", args.service_type.as_ref());
@@ -454,12 +450,12 @@ fn create(args: &CreateArgs, ui: Ui, json: bool) -> Result<()> {
         "/services".to_owned(),
         Some(Value::Object(body)),
     );
-    let answer = resource::change(client, &label, ui, json, request, "Created the service.")?;
-    print_uuid(ui, json, &answer["uuid"], "Its UUID");
+    let answer = resource::change(client, &label, ui, request, "Created the service.")?;
+    print_uuid(ui, &answer["uuid"], "Its UUID");
     Ok(())
 }
 
-fn update(args: &UpdateArgs, ui: Ui, json: bool) -> Result<()> {
+fn update(args: &UpdateArgs, ui: Ui) -> Result<()> {
     let mut body = Map::new();
     args.extra.put(&mut body)?;
     put(&mut body, "name", args.name.as_ref());
@@ -482,13 +478,7 @@ fn update(args: &UpdateArgs, ui: Ui, json: bool) -> Result<()> {
         crate::needs("service update", "a value to change");
     }
     let message = format!("Updated service {}.", args.target.uuid);
-    send(
-        &args.target,
-        ui,
-        json,
-        (Method::PATCH, "", Some(body)),
-        &message,
-    )?;
+    send(&args.target, ui, (Method::PATCH, "", Some(body)), &message)?;
     Ok(())
 }
 

@@ -225,9 +225,9 @@ pub struct DatabaseUpdate {
     extra: Extra,
 }
 
-pub fn application(command: Application, ui: Ui, json: bool) -> Result<()> {
+pub fn application(command: Application, ui: Ui) -> Result<()> {
     match command {
-        Application::Common(part) => run(APPLICATIONS, part, ui, json),
+        Application::Common(part) => run(APPLICATIONS, part, ui),
         Application::Update(args) => {
             let mut body = Map::new();
             args.extra.put(&mut body)?;
@@ -255,23 +255,15 @@ pub fn application(command: Application, ui: Ui, json: bool) -> Result<()> {
             } else {
                 ""
             };
-            update(
-                APPLICATIONS,
-                &args.target,
-                &args.part,
-                body,
-                query,
-                ui,
-                json,
-            )
+            update(APPLICATIONS, &args.target, &args.part, body, query, ui)
         }
     }
 }
 
-pub fn database(command: Database, ui: Ui, json: bool) -> Result<()> {
+pub fn database(command: Database, ui: Ui) -> Result<()> {
     match command {
-        Database::Common(part) => run(DATABASES, part, ui, json),
-        Database::Import(command) => crate::database::imports::run_service(command, ui, json),
+        Database::Common(part) => run(DATABASES, part, ui),
+        Database::Import(command) => crate::database::imports::run_service(command, ui),
         Database::Update(args) => {
             let mut body = Map::new();
             args.extra.put(&mut body)?;
@@ -283,7 +275,7 @@ pub fn database(command: Database, ui: Ui, json: bool) -> Result<()> {
             put(&mut body, "is_public", args.public);
             put(&mut body, "public_port", args.public_port);
             put(&mut body, "public_port_timeout", args.public_port_timeout);
-            update(DATABASES, &args.target, &args.part, body, "", ui, json)
+            update(DATABASES, &args.target, &args.part, body, "", ui)
         }
     }
 }
@@ -295,7 +287,6 @@ fn update(
     body: Map<String, Value>,
     query: &str,
     ui: Ui,
-    json: bool,
 ) -> Result<()> {
     if body.is_empty() {
         crate::needs(&format!("{} update", kind.command), "a value to change");
@@ -304,36 +295,29 @@ fn update(
     let path = format!("/services/{}/{}/{part}{query}", target.uuid, kind.path);
     let message = format!("Updated {} {part}.", kind.noun.0);
     let request = (Method::PATCH, path, Some(Value::Object(body)));
-    resource::change(client, &label, ui, json, request, &message)?;
+    resource::change(client, &label, ui, request, &message)?;
     Ok(())
 }
 
-fn run(kind: &Kind, command: Part, ui: Ui, json: bool) -> Result<()> {
+fn run(kind: &Kind, command: Part, ui: Ui) -> Result<()> {
     let base = |target: &Target| format!("/services/{}/{}", target.uuid, kind.path);
     let action = |target: &Target, part: &str, suffix: &str, verb: &str| -> Result<()> {
         let (client, label) = crate::client(&target.api)?;
         let path = format!("{}/{part}/{suffix}", base(target));
         let message = format!("{verb} {} {part}.", kind.noun.0);
-        resource::change(
-            client,
-            &label,
-            ui,
-            json,
-            (Method::POST, path, None),
-            &message,
-        )?;
+        resource::change(client, &label, ui, (Method::POST, path, None), &message)?;
         Ok(())
     };
     match command {
         Part::List(target) => {
             let (client, label) = crate::client(&target.api)?;
             let path = base(&target);
-            resource::list(client, &label, ui, json, &kind.noun, &path, kind.columns)
+            resource::list(client, &label, ui, &kind.noun, &path, kind.columns)
         }
         Part::Get { target, part } => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("{}/{part}", base(&target));
-            resource::show(client, &label, ui, json, &kind.noun, &path, kind.fields)
+            resource::show(client, &label, ui, &kind.noun, &path, kind.fields)
         }
         Part::Logs {
             target,
@@ -343,7 +327,7 @@ fn run(kind: &Kind, command: Part, ui: Ui, json: bool) -> Result<()> {
         } => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("{}/{part}/logs?lines={lines}", base(&target));
-            logs(&client, &label, ui, json, &path, follow)
+            logs(&client, &label, ui, &path, follow)
         }
         Part::Start {
             target,

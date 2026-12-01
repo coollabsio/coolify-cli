@@ -83,26 +83,25 @@ pub enum Members {
     },
 }
 
-pub fn resources(command: Resource, ui: Ui, json: bool) -> Result<()> {
+pub fn resources(command: Resource, ui: Ui) -> Result<()> {
     let Resource::List(api) = command;
     let (client, label) = crate::client(&api)?;
     resource::list(
         client,
         &label,
         ui,
-        json,
         &Noun("resource", "resources"),
         "/resources",
         RESOURCES,
     )
 }
 
-pub fn teams(command: Teams, ui: Ui, json: bool) -> Result<()> {
+pub fn teams(command: Teams, ui: Ui) -> Result<()> {
     let team = Noun("team", "teams");
     match command {
         Teams::List(api) => {
             let (client, label) = crate::client(&api)?;
-            resource::list(client, &label, ui, json, &team, "/teams", TEAMS)
+            resource::list(client, &label, ui, &team, "/teams", TEAMS)
         }
         Teams::Get { id, api } => {
             let (client, label) = crate::client(&api)?;
@@ -110,7 +109,6 @@ pub fn teams(command: Teams, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &team,
                 &format!("/teams/{id}"),
                 TEAM_FIELDS,
@@ -118,7 +116,7 @@ pub fn teams(command: Teams, ui: Ui, json: bool) -> Result<()> {
         }
         Teams::Current(api) => {
             let (client, label) = crate::client(&api)?;
-            resource::show(client, &label, ui, json, &team, "/team", TEAM_FIELDS)
+            resource::show(client, &label, ui, &team, "/team", TEAM_FIELDS)
         }
         Teams::Members(Members::List { id, api }) => {
             let (client, label) = crate::client(&api)?;
@@ -130,7 +128,6 @@ pub fn teams(command: Teams, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &Noun("member", "members"),
                 &path,
                 MEMBERS,
@@ -154,7 +151,7 @@ pub fn teams(command: Teams, ui: Ui, json: bool) -> Result<()> {
             );
             let (client, label) = crate::client(&api)?;
             let request = (Method::PATCH, "/team".to_owned(), Some(Value::Object(body)));
-            resource::change(client, &label, ui, json, request, "Updated the team.")?;
+            resource::change(client, &label, ui, request, "Updated the team.")?;
             Ok(())
         }
     }

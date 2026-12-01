@@ -55,18 +55,18 @@ Create the token first with: coolify integration-token create")]
     Import(Target),
 }
 
-pub fn run(owner: &Owner, command: SecretManager, ui: Ui, json: bool) -> Result<()> {
+pub fn run(owner: &Owner, command: SecretManager, ui: Ui) -> Result<()> {
     let send =
         |target: &Target, request: (Method, &str, Option<Map<String, Value>>), message: &str| {
             let (method, suffix, body) = request;
             let path = format!("{}/secret-manager{suffix}", owner.base(&target.uuid));
-            resource::change_at(&target.api, ui, json, (method, path, body), message)
+            resource::change_at(&target.api, ui, (method, path, body), message)
         };
     match command {
         SecretManager::Get(target) => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("{}/secret-manager", owner.base(&target.uuid));
-            resource::show_all(client, &label, ui, json, "secret manager", &path)
+            resource::show_all(client, &label, ui, "secret manager", &path)
         }
         SecretManager::Set {
             target,
@@ -105,7 +105,7 @@ pub fn run(owner: &Owner, command: SecretManager, ui: Ui, json: bool) -> Result<
             )?;
             Ok(())
         }
-        SecretManager::Keys(target) => keys(owner, &target, ui, json),
+        SecretManager::Keys(target) => keys(owner, &target, ui),
         SecretManager::Reference { target, key } => {
             let mut body = Map::new();
             put(&mut body, "key", Some(&key));
@@ -122,7 +122,7 @@ pub fn run(owner: &Owner, command: SecretManager, ui: Ui, json: bool) -> Result<
                 (Method::POST, "/import", None),
                 "Imported the keys.",
             )?;
-            if !json && ui.rich() {
+            if !ui.json() && ui.rich() {
                 let count = |key: &str| answer[key].as_array().map_or(0, Vec::len);
                 ui.note(&format!(
                     "{} added, {} skipped.",
@@ -136,12 +136,12 @@ pub fn run(owner: &Owner, command: SecretManager, ui: Ui, json: bool) -> Result<
 }
 
 /// Prints the key names of the linked source, one per line.
-fn keys(owner: &Owner, target: &Target, ui: Ui, json: bool) -> Result<()> {
+fn keys(owner: &Owner, target: &Target, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;
     let message = format!("Looking up the keys on {label}…");
     let path = format!("{}/secret-manager/keys", owner.base(&target.uuid));
     let value = resource::fetch(client, ui, &message, path)?;
-    if json {
+    if ui.json() {
         outln!("{value}");
         return Ok(());
     }

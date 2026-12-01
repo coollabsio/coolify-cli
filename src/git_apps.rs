@@ -198,7 +198,7 @@ impl GithubFields {
     }
 }
 
-fn github_create(fields: &GithubFields, api: &ApiArgs, ui: Ui, json: bool) -> Result<()> {
+fn github_create(fields: &GithubFields, api: &ApiArgs, ui: Ui) -> Result<()> {
     let base = "/github-apps";
     let mut body = Map::new();
     fields.put(&mut body)?;
@@ -224,12 +224,12 @@ fn github_create(fields: &GithubFields, api: &ApiArgs, ui: Ui, json: bool) -> Re
     }
     let (client, label) = crate::client(api)?;
     let request = (Method::POST, base.to_owned(), Some(Value::Object(body)));
-    let answer = resource::change(client, &label, ui, json, request, "Added the GitHub App.")?;
-    crate::app::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+    let answer = resource::change(client, &label, ui, request, "Added the GitHub App.")?;
+    crate::app::print_uuid(ui, &answer["uuid"], "Its UUID");
     Ok(())
 }
 
-fn github_repos(app: &App, ui: Ui, json: bool) -> Result<()> {
+fn github_repos(app: &App, ui: Ui) -> Result<()> {
     let base = "/github-apps";
     let (client, label) = crate::client(&app.api)?;
     let id = id_of(&find(&client, &label, ui, base, &app.app)?)?;
@@ -245,7 +245,7 @@ fn github_repos(app: &App, ui: Ui, json: bool) -> Result<()> {
         col("PRIVATE", "private"),
         col("DEFAULT BRANCH", "default_branch"),
     ];
-    if json {
+    if ui.json() {
         outln!("{value}");
         return Ok(());
     }
@@ -262,7 +262,7 @@ fn github_repos(app: &App, ui: Ui, json: bool) -> Result<()> {
     Ok(())
 }
 
-fn github_branches(app: &App, repository: &str, ui: Ui, json: bool) -> Result<()> {
+fn github_branches(app: &App, repository: &str, ui: Ui) -> Result<()> {
     let base = "/github-apps";
     let Some((owner, repo)) = repository.split_once('/') else {
         return Err(Error::config("Give the repository as owner/name."));
@@ -280,17 +280,10 @@ fn github_branches(app: &App, repository: &str, ui: Ui, json: bool) -> Result<()
         &format!("Looking up branches on {label}…"),
         path,
     )?;
-    print_list(
-        &value,
-        "branches",
-        ui,
-        &label,
-        json,
-        &Noun("branch", "branches"),
-    )
+    print_list(&value, "branches", ui, &label, &Noun("branch", "branches"))
 }
 
-pub fn github(command: Github, ui: Ui, json: bool) -> Result<()> {
+pub fn github(command: Github, ui: Ui) -> Result<()> {
     let base = "/github-apps";
     match command {
         Github::List(api) => {
@@ -299,14 +292,13 @@ pub fn github(command: Github, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &Noun("GitHub App", "GitHub Apps"),
                 base,
                 GITHUB,
             )
         }
-        Github::Get(app) => show(&app, base, GITHUB, ui, json),
-        Github::Create { fields, api } => github_create(&fields, &api, ui, json),
+        Github::Get(app) => show(&app, base, GITHUB, ui),
+        Github::Create { fields, api } => github_create(&fields, &api, ui),
         Github::Update { app, fields } => {
             let mut body = Map::new();
             fields.put(&mut body)?;
@@ -317,7 +309,6 @@ pub fn github(command: Github, ui: Ui, json: bool) -> Result<()> {
                 Some(body),
                 "Updated GitHub App",
                 ui,
-                json,
             )
         }
         Github::Delete { app, yes } => {
@@ -327,32 +318,17 @@ pub fn github(command: Github, ui: Ui, json: bool) -> Result<()> {
                 "github delete",
                 &format!("Delete GitHub App {}?", app.app),
             )?;
-            change(
-                &app,
-                base,
-                Method::DELETE,
-                None,
-                "Deleted GitHub App",
-                ui,
-                json,
-            )
+            change(&app, base, Method::DELETE, None, "Deleted GitHub App", ui)
         }
-        Github::Repos(app) => github_repos(&app, ui, json),
-        Github::Branches { app, repository } => github_branches(&app, &repository, ui, json),
+        Github::Repos(app) => github_repos(&app, ui),
+        Github::Branches { app, repository } => github_branches(&app, &repository, ui),
     }
 }
 
 /// Prints `value[key]`, a list from GitHub, as a table with columns from
 /// the data.
-fn print_list(
-    value: &Value,
-    key: &str,
-    ui: Ui,
-    label: &str,
-    json: bool,
-    noun: &Noun,
-) -> Result<()> {
-    if json {
+fn print_list(value: &Value, key: &str, ui: Ui, label: &str, noun: &Noun) -> Result<()> {
+    if ui.json() {
         outln!("{value}");
         return Ok(());
     }
@@ -363,10 +339,10 @@ fn print_list(
     Ok(())
 }
 
-fn show(app: &App, base: &str, fields: &[Column], ui: Ui, json: bool) -> Result<()> {
+fn show(app: &App, base: &str, fields: &[Column], ui: Ui) -> Result<()> {
     let (client, label) = crate::client(&app.api)?;
     let found = find(&client, &label, ui, base, &app.app)?;
-    if json {
+    if ui.json() {
         outln!("{found}");
         return Ok(());
     }
@@ -386,7 +362,6 @@ fn change(
     body: Option<Map<String, Value>>,
     verb: &str,
     ui: Ui,
-    json: bool,
 ) -> Result<()> {
     if body.as_ref().is_some_and(Map::is_empty) {
         // `/github-apps` is `coolify github`.
@@ -396,14 +371,7 @@ fn change(
     let (client, label) = crate::client(&app.api)?;
     let id = id_of(&find(&client, &label, ui, base, &app.app)?)?;
     let request = (method, format!("{base}/{id}"), body.map(Value::Object));
-    resource::change(
-        client,
-        &label,
-        ui,
-        json,
-        request,
-        &format!("{verb} {}.", app.app),
-    )?;
+    resource::change(client, &label, ui, request, &format!("{verb} {}.", app.app))?;
     Ok(())
 }
 
@@ -497,7 +465,7 @@ impl GitlabFields {
     }
 }
 
-pub fn gitlab(command: Gitlab, ui: Ui, json: bool) -> Result<()> {
+pub fn gitlab(command: Gitlab, ui: Ui) -> Result<()> {
     let base = "/gitlab-apps";
     match command {
         Gitlab::List(api) => {
@@ -506,13 +474,12 @@ pub fn gitlab(command: Gitlab, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &Noun("GitLab app", "GitLab apps"),
                 base,
                 GITLAB,
             )
         }
-        Gitlab::Get(app) => show(&app, base, GITLAB, ui, json),
+        Gitlab::Get(app) => show(&app, base, GITLAB, ui),
         Gitlab::Create {
             name,
             html_url,
@@ -529,11 +496,10 @@ pub fn gitlab(command: Gitlab, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Added GitLab app {name}."),
             )?;
-            crate::app::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+            crate::app::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
         Gitlab::Update {
@@ -553,7 +519,6 @@ pub fn gitlab(command: Gitlab, ui: Ui, json: bool) -> Result<()> {
                 Some(body),
                 "Updated GitLab app",
                 ui,
-                json,
             )
         }
         Gitlab::Delete { app, yes } => {
@@ -563,15 +528,7 @@ pub fn gitlab(command: Gitlab, ui: Ui, json: bool) -> Result<()> {
                 "gitlab delete",
                 &format!("Delete GitLab app {}?", app.app),
             )?;
-            change(
-                &app,
-                base,
-                Method::DELETE,
-                None,
-                "Deleted GitLab app",
-                ui,
-                json,
-            )
+            change(&app, base, Method::DELETE, None, "Deleted GitLab app", ui)
         }
     }
 }
@@ -582,14 +539,13 @@ pub enum Gitea {
     List(ApiArgs),
 }
 
-pub fn gitea(command: Gitea, ui: Ui, json: bool) -> Result<()> {
+pub fn gitea(command: Gitea, ui: Ui) -> Result<()> {
     let Gitea::List(api) = command;
     let (client, label) = crate::client(&api)?;
     resource::list(
         client,
         &label,
         ui,
-        json,
         &Noun("Gitea app", "Gitea apps"),
         "/gitea-apps",
         GITEA,
@@ -627,7 +583,7 @@ pub enum Tag {
     },
 }
 
-pub fn tag(command: Tag, ui: Ui, json: bool) -> Result<()> {
+pub fn tag(command: Tag, ui: Ui) -> Result<()> {
     let name_body = |name: &str| {
         let mut body = Map::new();
         put(&mut body, "name", Some(name));
@@ -636,15 +592,7 @@ pub fn tag(command: Tag, ui: Ui, json: bool) -> Result<()> {
     match command {
         Tag::List(api) => {
             let (client, label) = crate::client(&api)?;
-            resource::list(
-                client,
-                &label,
-                ui,
-                json,
-                &Noun("tag", "tags"),
-                "/tags",
-                TAGS,
-            )
+            resource::list(client, &label, ui, &Noun("tag", "tags"), "/tags", TAGS)
         }
         Tag::Create { name, api } => {
             let (client, label) = crate::client(&api)?;
@@ -652,11 +600,10 @@ pub fn tag(command: Tag, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 (Method::POST, "/tags".into(), name_body(&name)),
                 &format!("Created tag {name}."),
             )?;
-            crate::app::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+            crate::app::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
         Tag::Update { target, name } => {
@@ -670,7 +617,6 @@ pub fn tag(command: Tag, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Renamed tag {} to {name}.", target.uuid),
             )?;
@@ -689,7 +635,6 @@ pub fn tag(command: Tag, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Deleted tag {}.", target.uuid),
             )?;

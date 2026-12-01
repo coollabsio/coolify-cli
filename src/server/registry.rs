@@ -78,14 +78,14 @@ fn registry(input: &str) -> std::result::Result<String, String> {
     Ok(input.to_owned())
 }
 
-pub fn run(command: Registry, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Registry, ui: Ui) -> Result<()> {
     match command {
         Registry::List(target) => {
             let (client, label) = crate::client(&target.api)?;
             let message = format!("Looking up the registry logins on {label}…");
             let path = format!("/servers/{}/registries", target.uuid);
             let value = resource::fetch(client, ui, &message, path)?;
-            if json {
+            if ui.json() {
                 outln!("{value}");
                 return Ok(());
             }
@@ -124,7 +124,7 @@ pub fn run(command: Registry, ui: Ui, json: bool) -> Result<()> {
                 let message = format!("Logged in to {registry} on server {server}.");
                 let path = format!("/servers/{server}/registries");
                 let request = (Method::POST, path, Some(Value::Object(body.clone())));
-                resource::change(client.clone(), &label, ui, json, request, &message)?;
+                resource::change(client.clone(), &label, ui, request, &message)?;
             }
             Ok(())
         }
@@ -132,14 +132,7 @@ pub fn run(command: Registry, ui: Ui, json: bool) -> Result<()> {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("/servers/{}/registries/{registry}/check", target.uuid);
             let message = format!("The login to {registry} on server {} works.", target.uuid);
-            resource::change(
-                client,
-                &label,
-                ui,
-                json,
-                (Method::POST, path, None),
-                &message,
-            )?;
+            resource::change(client, &label, ui, (Method::POST, path, None), &message)?;
             Ok(())
         }
         Registry::Logout {
@@ -152,14 +145,7 @@ pub fn run(command: Registry, ui: Ui, json: bool) -> Result<()> {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("/servers/{}/registries/{registry}", target.uuid);
             let message = format!("Logged out from {registry} on server {}.", target.uuid);
-            resource::change(
-                client,
-                &label,
-                ui,
-                json,
-                (Method::DELETE, path, None),
-                &message,
-            )?;
+            resource::change(client, &label, ui, (Method::DELETE, path, None), &message)?;
             Ok(())
         }
     }

@@ -273,17 +273,16 @@ impl Target {
     fn send(
         &self,
         ui: Ui,
-        json: bool,
         request: (Method, &str, Option<Map<String, Value>>),
         message: &str,
     ) -> Result<Value> {
         let (method, suffix, body) = request;
         let path = format!("/applications/{}{suffix}", self.uuid);
-        resource::change_at(&self.api, ui, json, (method, path, body), message)
+        resource::change_at(&self.api, ui, (method, path, body), message)
     }
 }
 
-pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Command, ui: Ui) -> Result<()> {
     match command {
         Command::List { tag, api } => {
             let (client, label) = crate::client(&api)?;
@@ -291,12 +290,12 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 || "/applications".to_owned(),
                 |tag| format!("/applications?tag={}", resource::encode(&tag)),
             );
-            resource::list(client, &label, ui, json, &NOUN, &path, COLUMNS)
+            resource::list(client, &label, ui, &NOUN, &path, COLUMNS)
         }
         Command::Get(t) => {
             let (client, label) = crate::client(&t.api)?;
             let path = format!("/applications/{}", t.uuid);
-            resource::show(client, &label, ui, json, &NOUN, &path, FIELDS)
+            resource::show(client, &label, ui, &NOUN, &path, FIELDS)
         }
         Command::Update(update) => {
             let Update {
@@ -315,7 +314,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 crate::needs("app update", "a value to change");
             }
             let message = format!("Updated application {}.", target.uuid);
-            target.send(ui, json, (Method::PATCH, "", Some(map)), &message)?;
+            target.send(ui, (Method::PATCH, "", Some(map)), &message)?;
             Ok(())
         }
         Command::Delete {
@@ -340,28 +339,28 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 ("delete_backups=true", delete_backups),
             ]);
             let message = format!("Deleted application {}.", target.uuid);
-            target.send(ui, json, (Method::DELETE, &suffix, None), &message)?;
+            target.send(ui, (Method::DELETE, &suffix, None), &message)?;
             Ok(())
         }
-        Command::Create(command) => create::run(command, ui, json),
-        Command::Lifecycle(command) => lifecycle(command, ui, json),
-        Command::Relocate(command) => crate::relocate::run(&OWNER, command, ui, json),
-        Command::Env(command) => crate::envs::run(&OWNER, command, ui, json),
-        Command::Storage(command) => crate::storage::run(&OWNER, command, ui, json),
-        Command::Tag(command) => crate::tags::run(&OWNER, command, ui, json),
-        Command::Task(command) => crate::tasks::run(&OWNER, command, ui, json),
+        Command::Create(command) => create::run(command, ui),
+        Command::Lifecycle(command) => lifecycle(command, ui),
+        Command::Relocate(command) => crate::relocate::run(&OWNER, command, ui),
+        Command::Env(command) => crate::envs::run(&OWNER, command, ui),
+        Command::Storage(command) => crate::storage::run(&OWNER, command, ui),
+        Command::Tag(command) => crate::tags::run(&OWNER, command, ui),
+        Command::Task(command) => crate::tasks::run(&OWNER, command, ui),
         Command::RunStorageBackup { target, storage } => {
-            crate::storage::run_backup(&OWNER, &target, &storage, ui, json)
+            crate::storage::run_backup(&OWNER, &target, &storage, ui)
         }
-        Command::Previews(command) => previews::run(command, ui, json),
-        Command::Deployments(command) => crate::deploy::run_app(command, ui, json),
-        Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui, json),
-        Command::Rollback(command) => rollback(command, ui, json),
-        Command::Destinations(command) => destinations(command, ui, json),
+        Command::Previews(command) => previews::run(command, ui),
+        Command::Deployments(command) => crate::deploy::run_app(command, ui),
+        Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui),
+        Command::Rollback(command) => rollback(command, ui),
+        Command::Destinations(command) => destinations(command, ui),
     }
 }
 
-fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
+fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
     match command {
         Lifecycle::Start {
             target,
@@ -376,8 +375,8 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
                 ])
             );
             let message = format!("Deploying application {}.", target.uuid);
-            let answer = target.send(ui, json, (Method::POST, &suffix, None), &message)?;
-            print_uuid(ui, json, &answer["deployment_uuid"], "The deployment");
+            let answer = target.send(ui, (Method::POST, &suffix, None), &message)?;
+            print_uuid(ui, &answer["deployment_uuid"], "The deployment");
             Ok(())
         }
         Lifecycle::Stop {
@@ -389,13 +388,13 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
                 query(&[("docker_cleanup=false", no_docker_cleanup)])
             );
             let message = format!("Stopping application {}.", target.uuid);
-            target.send(ui, json, (Method::POST, &suffix, None), &message)?;
+            target.send(ui, (Method::POST, &suffix, None), &message)?;
             Ok(())
         }
         Lifecycle::Restart(target) => {
             let message = format!("Restarting application {}.", target.uuid);
-            let answer = target.send(ui, json, (Method::POST, "/restart", None), &message)?;
-            print_uuid(ui, json, &answer["deployment_uuid"], "The deployment");
+            let answer = target.send(ui, (Method::POST, "/restart", None), &message)?;
+            print_uuid(ui, &answer["deployment_uuid"], "The deployment");
             Ok(())
         }
         Lifecycle::Logs {
@@ -413,19 +412,19 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
             if let Some(service) = service {
                 path = format!("{path}&service_name={}", resource::encode(&service));
             }
-            logs(&client, &label, ui, json, &path, follow)
+            logs(&client, &label, ui, &path, follow)
         }
     }
 }
 
-fn rollback(command: Rollback, ui: Ui, json: bool) -> Result<()> {
+fn rollback(command: Rollback, ui: Ui) -> Result<()> {
     match command {
         Rollback::Images(t) => {
             let (client, label) = crate::client(&t.api)?;
             let message = format!("Looking up images on {label}…");
             let path = format!("/applications/{}/rollback-images", t.uuid);
             let value = resource::fetch(client, ui, &message, path)?;
-            if json {
+            if ui.json() {
                 outln!("{value}");
                 return Ok(());
             }
@@ -445,21 +444,21 @@ fn rollback(command: Rollback, ui: Ui, json: bool) -> Result<()> {
             let mut map = Map::new();
             put(&mut map, "commit", Some(&commit));
             let message = format!("Rolling application {} back to {commit}.", target.uuid);
-            let answer = target.send(ui, json, (Method::POST, "/rollback", Some(map)), &message)?;
-            print_uuid(ui, json, &answer["deployment_uuid"], "The deployment");
+            let answer = target.send(ui, (Method::POST, "/rollback", Some(map)), &message)?;
+            print_uuid(ui, &answer["deployment_uuid"], "The deployment");
             Ok(())
         }
     }
 }
 
-fn destinations(command: Destinations, ui: Ui, json: bool) -> Result<()> {
+fn destinations(command: Destinations, ui: Ui) -> Result<()> {
     match command {
         Destinations::List(t) => {
             let (client, label) = crate::client(&t.api)?;
             let message = format!("Looking up destinations on {label}…");
             let path = format!("/applications/{}/destinations", t.uuid);
             let value = resource::fetch(client, ui, &message, path)?;
-            if json {
+            if ui.json() {
                 outln!("{value}");
                 return Ok(());
             }
@@ -479,12 +478,7 @@ fn destinations(command: Destinations, ui: Ui, json: bool) -> Result<()> {
                 "Application {} also deploys to destination {destination} now.",
                 target.uuid
             );
-            target.send(
-                ui,
-                json,
-                (Method::POST, "/destinations", Some(map)),
-                &message,
-            )?;
+            target.send(ui, (Method::POST, "/destinations", Some(map)), &message)?;
             Ok(())
         }
         Destinations::Remove {
@@ -502,7 +496,7 @@ fn destinations(command: Destinations, ui: Ui, json: bool) -> Result<()> {
                 "Removed application {} from destination {destination}.",
                 target.uuid
             );
-            target.send(ui, json, (Method::DELETE, &suffix, None), &message)?;
+            target.send(ui, (Method::DELETE, &suffix, None), &message)?;
             Ok(())
         }
     }
@@ -512,20 +506,13 @@ pub(crate) use crate::resource::print_uuid;
 
 /// Prints the logs at `path`, and with `follow`, the new lines every two
 /// seconds until Ctrl+C.
-pub(crate) fn logs(
-    client: &Client,
-    label: &str,
-    ui: Ui,
-    json: bool,
-    path: &str,
-    follow: bool,
-) -> Result<()> {
+pub(crate) fn logs(client: &Client, label: &str, ui: Ui, path: &str, follow: bool) -> Result<()> {
     let fetch = |client: Client| -> Result<String> {
         let path = path.to_owned();
         let value: Value = ui.check(&format!("Reading the logs on {label}…"), move || {
             client.get(&path)
         })?;
-        if json && !follow {
+        if ui.json() && !follow {
             outln!("{value}");
             return Ok(String::new());
         }
@@ -535,7 +522,7 @@ pub(crate) fn logs(
             .ok_or_else(|| crate::resource::unreadable(label))
     };
     let mut last = fetch(client.clone())?;
-    if json && !follow {
+    if ui.json() && !follow {
         return Ok(());
     }
     print_logs(&last);

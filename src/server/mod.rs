@@ -324,56 +324,56 @@ impl Core {
     }
 }
 
-pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Command, ui: Ui) -> Result<()> {
     match command {
-        Command::Core(core) => run_core(core, ui, json),
-        Command::DockerCleanup(c) => settings::docker_cleanup(c, ui, json),
-        Command::ImageScanning(c) => settings::image_scanning(c, ui, json),
-        Command::LogDrains(c) => settings::log_drains(c, ui, json),
-        Command::Sentinel(c) => settings::sentinel(c, ui, json),
-        Command::CloudflareTunnel(c) => settings::cloudflare_tunnel(c, ui, json),
-        Command::Proxy(c) => settings::proxy(c, ui, json),
-        Command::Registry(c) => registry::run(c, ui, json),
-        Command::HostKey(c) => transfer::host_key(c, ui, json),
+        Command::Core(core) => run_core(core, ui),
+        Command::DockerCleanup(c) => settings::docker_cleanup(c, ui),
+        Command::ImageScanning(c) => settings::image_scanning(c, ui),
+        Command::LogDrains(c) => settings::log_drains(c, ui),
+        Command::Sentinel(c) => settings::sentinel(c, ui),
+        Command::CloudflareTunnel(c) => settings::cloudflare_tunnel(c, ui),
+        Command::Proxy(c) => settings::proxy(c, ui),
+        Command::Registry(c) => registry::run(c, ui),
+        Command::HostKey(c) => transfer::host_key(c, ui),
         Command::Migrate {
             target,
             target_url,
             target_token_stdin,
             yes,
-        } => transfer::migrate(&target, &target_url, target_token_stdin, yes, ui, json),
-        Command::Transfer(c) => transfer::transfer(c, ui, json),
-        Command::Destinations(c) => crate::destination::run_server(c, ui, json),
-        Command::Hetzner(c) => provider::hetzner(c, ui, json),
-        Command::Digitalocean(c) => provider::digitalocean(c, ui, json),
-        Command::Vultr(c) => provider::vultr(c, ui, json),
-        Command::Hostinger(c) => provider::hostinger(c, ui, json),
+        } => transfer::migrate(&target, &target_url, target_token_stdin, yes, ui),
+        Command::Transfer(c) => transfer::transfer(c, ui),
+        Command::Destinations(c) => crate::destination::run_server(c, ui),
+        Command::Hetzner(c) => provider::hetzner(c, ui),
+        Command::Digitalocean(c) => provider::digitalocean(c, ui),
+        Command::Vultr(c) => provider::vultr(c, ui),
+        Command::Hostinger(c) => provider::hostinger(c, ui),
     }
 }
 
-fn run_core(command: Core, ui: Ui, json: bool) -> Result<()> {
+fn run_core(command: Core, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(command.api())?;
     let label = label.as_str();
     match command {
-        Core::List(_) => resource::list(client, label, ui, json, &NOUN, "/servers", COLUMNS),
+        Core::List(_) => resource::list(client, label, ui, &NOUN, "/servers", COLUMNS),
         Core::Get {
             uuid, resources, ..
         } => {
             if resources {
                 let noun = Noun("resource", "resources");
                 let path = format!("/servers/{uuid}/resources");
-                resource::list(client, label, ui, json, &noun, &path, RESOURCE_COLUMNS)
+                resource::list(client, label, ui, &noun, &path, RESOURCE_COLUMNS)
             } else {
                 let path = format!("/servers/{uuid}");
-                resource::show(client, label, ui, json, &NOUN, &path, FIELDS)
+                resource::show(client, label, ui, &NOUN, &path, FIELDS)
             }
         }
         Core::Domains { uuid, .. } => {
             let noun = Noun("IP with domains", "IPs with domains");
             let path = format!("/servers/{uuid}/domains");
-            resource::list(client, label, ui, json, &noun, &path, DOMAIN_COLUMNS)
+            resource::list(client, label, ui, &noun, &path, DOMAIN_COLUMNS)
         }
-        Core::Add(args) => add(client, label, ui, json, args),
-        Core::Update(args) => update(client, label, ui, json, args),
+        Core::Add(args) => add(client, label, ui, args),
+        Core::Update(args) => update(client, label, ui, args),
         Core::Remove {
             uuid,
             force,
@@ -408,14 +408,7 @@ fn run_core(command: Core, ui: Ui, json: bool) -> Result<()> {
                 path = format!("{path}?{}", query.join("&"));
             }
             let message = format!("Removed server {uuid}.");
-            resource::change(
-                client,
-                label,
-                ui,
-                json,
-                (Method::DELETE, path, None),
-                &message,
-            )?;
+            resource::change(client, label, ui, (Method::DELETE, path, None), &message)?;
             Ok(())
         }
         Core::Validate { uuid, install, .. } => {
@@ -426,13 +419,13 @@ fn run_core(command: Core, ui: Ui, json: bool) -> Result<()> {
                 "Started checking server {uuid}. See the result with coolify server get {uuid}."
             );
             let request = (Method::POST, path, Some(Value::Object(body)));
-            resource::change(client, label, ui, json, request, &message)?;
+            resource::change(client, label, ui, request, &message)?;
             Ok(())
         }
     }
 }
 
-fn add(client: Client, label: &str, ui: Ui, json: bool, args: AddArgs) -> Result<()> {
+fn add(client: Client, label: &str, ui: Ui, args: AddArgs) -> Result<()> {
     let mut body = Map::new();
     put(&mut body, "name", Some(&args.name));
     put(&mut body, "ip", Some(args.ip));
@@ -449,12 +442,12 @@ fn add(client: Client, label: &str, ui: Ui, json: bool, args: AddArgs) -> Result
         Some(Value::Object(body)),
     );
     let message = format!("Added server {}.", args.name);
-    let answer = resource::change(client, label, ui, json, request, &message)?;
-    resource::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+    let answer = resource::change(client, label, ui, request, &message)?;
+    resource::print_uuid(ui, &answer["uuid"], "Its UUID");
     Ok(())
 }
 
-fn update(client: Client, label: &str, ui: Ui, json: bool, args: UpdateArgs) -> Result<()> {
+fn update(client: Client, label: &str, ui: Ui, args: UpdateArgs) -> Result<()> {
     let mut body = Map::new();
     put(&mut body, "name", args.name);
     put(&mut body, "description", args.description);
@@ -510,7 +503,7 @@ fn update(client: Client, label: &str, ui: Ui, json: bool, args: UpdateArgs) -> 
         Some(Value::Object(body)),
     );
     let message = format!("Updated server {uuid}.");
-    resource::change(client, label, ui, json, request, &message)?;
+    resource::change(client, label, ui, request, &message)?;
     Ok(())
 }
 

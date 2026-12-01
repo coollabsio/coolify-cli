@@ -123,7 +123,7 @@ impl Options {
 fn change(
     owner: &Owner,
     target: &Target,
-    (ui, json): (Ui, bool),
+    ui: Ui,
     request: (Method, String, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
@@ -131,18 +131,17 @@ fn change(
     let (client, label) = crate::client(&target.api)?;
     let path = format!("{}/scheduled-tasks{suffix}", owner.base(&target.uuid));
     let request = (method, path, body.map(Value::Object));
-    resource::change(client, &label, ui, json, request, message)
+    resource::change(client, &label, ui, request, message)
 }
 
-pub fn run(owner: &Owner, command: Task, ui: Ui, json: bool) -> Result<()> {
-    let send = |target: &Target, request, message: &str| {
-        change(owner, target, (ui, json), request, message)
-    };
+pub fn run(owner: &Owner, command: Task, ui: Ui) -> Result<()> {
+    let send =
+        |target: &Target, request, message: &str| change(owner, target, ui, request, message);
     match command {
         Task::List(target) => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("{}/scheduled-tasks", owner.base(&target.uuid));
-            resource::list(client, &label, ui, json, &NOUN, &path, COLUMNS)
+            resource::list(client, &label, ui, &NOUN, &path, COLUMNS)
         }
         Task::Create {
             target,
@@ -158,7 +157,7 @@ pub fn run(owner: &Owner, command: Task, ui: Ui, json: bool) -> Result<()> {
             options.put(&mut body);
             let request = (Method::POST, String::new(), Some(body));
             let answer = send(&target, request, &format!("Added task {name}."))?;
-            resource::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+            resource::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
         Task::Update {
@@ -208,15 +207,7 @@ pub fn run(owner: &Owner, command: Task, ui: Ui, json: bool) -> Result<()> {
                 "{}/scheduled-tasks/{task}/executions",
                 owner.base(&target.uuid)
             );
-            resource::list(
-                client,
-                &label,
-                ui,
-                json,
-                &Noun("run", "runs"),
-                &path,
-                EXECUTIONS,
-            )
+            resource::list(client, &label, ui, &Noun("run", "runs"), &path, EXECUTIONS)
         }
         Task::Execute { target, task } => send(
             &target,

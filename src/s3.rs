@@ -130,7 +130,7 @@ impl Changes {
     }
 }
 
-fn create(fields: &Fields, ui: Ui, json: bool) -> Result<()> {
+fn create(fields: &Fields, ui: Ui) -> Result<()> {
     let mut body = Map::new();
     put(&mut body, "name", Some(&fields.name));
     put(&mut body, "endpoint", Some(&fields.endpoint));
@@ -147,20 +147,19 @@ fn create(fields: &Fields, ui: Ui, json: bool) -> Result<()> {
         client,
         &label,
         ui,
-        json,
         request,
         &format!("Added storage {}.", fields.name),
     )?;
-    crate::app::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+    crate::app::print_uuid(ui, &answer["uuid"], "Its UUID");
     Ok(())
 }
 
-pub fn run(command: S3, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: S3, ui: Ui) -> Result<()> {
     let noun = Noun("storage", "storages");
     match command {
         S3::List(api) => {
             let (client, label) = crate::client(&api)?;
-            resource::list(client, &label, ui, json, &noun, "/s3-storages", STORAGES)
+            resource::list(client, &label, ui, &noun, "/s3-storages", STORAGES)
         }
         S3::Get(t) => {
             let (client, label) = crate::client(&t.api)?;
@@ -168,13 +167,12 @@ pub fn run(command: S3, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &noun,
                 &format!("/s3-storages/{}", t.uuid),
                 STORAGES,
             )
         }
-        S3::Create(fields) => create(&fields, ui, json),
+        S3::Create(fields) => create(&fields, ui),
         S3::Update {
             target,
             name,
@@ -196,7 +194,6 @@ pub fn run(command: S3, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Updated storage {}.", target.uuid),
             )?;
@@ -219,7 +216,6 @@ pub fn run(command: S3, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Deleted storage {}.", target.uuid),
             )?;
@@ -242,7 +238,7 @@ pub fn run(command: S3, ui: Ui, json: bool) -> Result<()> {
                 )));
             }
             let message = format!("Coolify can reach storage {}.", target.uuid);
-            resource::report(ui, json, &answer, &message);
+            resource::report(ui, &answer, &message);
             Ok(())
         }
     }
@@ -310,23 +306,22 @@ const SCRIPT_COLUMNS: &[Column] = &[
     col("UPDATED", "updated_at"),
 ];
 
-fn cloud_init_list(api: &ApiArgs, ui: Ui, json: bool) -> Result<()> {
+fn cloud_init_list(api: &ApiArgs, ui: Ui) -> Result<()> {
     let noun = Noun("script", "scripts");
     let (client, label) = crate::client(api)?;
     let path = "/cloud-init-scripts";
-    resource::list(client, &label, ui, json, &noun, path, SCRIPT_COLUMNS)
+    resource::list(client, &label, ui, &noun, path, SCRIPT_COLUMNS)
 }
 
-pub fn cloud_init(command: CloudInit, ui: Ui, json: bool) -> Result<()> {
+pub fn cloud_init(command: CloudInit, ui: Ui) -> Result<()> {
     match command {
-        CloudInit::List(api) => cloud_init_list(&api, ui, json),
+        CloudInit::List(api) => cloud_init_list(&api, ui),
         CloudInit::Get(t) => {
             let (client, label) = crate::client(&t.api)?;
             resource::show_all(
                 client,
                 &label,
                 ui,
-                json,
                 "script",
                 &format!("/cloud-init-scripts/{}", t.uuid),
             )
@@ -350,11 +345,10 @@ pub fn cloud_init(command: CloudInit, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Saved script {name}."),
             )?;
-            crate::app::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+            crate::app::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
         CloudInit::Update {
@@ -376,7 +370,6 @@ pub fn cloud_init(command: CloudInit, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Updated script {}.", target.uuid),
             )?;
@@ -399,7 +392,6 @@ pub fn cloud_init(command: CloudInit, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Deleted script {}.", target.uuid),
             )?;

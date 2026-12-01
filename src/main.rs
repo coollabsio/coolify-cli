@@ -433,37 +433,37 @@ fn main() -> ExitCode {
             root.build();
             docs::run(command, &root)
         }
-        Command::Update(args) => update::run(args, ui, json),
-        Command::Context(command) => context(command, ui, json),
+        Command::Update(args) => update::run(args, ui),
+        Command::Context(command) => context(command, ui),
         Command::Style { name, list } => {
-            styles::run(ui, json, name, list, current, style_warning.as_ref())
+            styles::run(ui, name, list, current, style_warning.as_ref())
         }
         Command::Api(request) => api_request(request, ui),
-        Command::App(command) => app::run(command, ui, json),
-        Command::Deploy(command) => deploy::run(command, ui, json),
-        Command::Database(command) => database::run(command, ui, json),
-        Command::Resource(command) => teams::resources(command, ui, json),
-        Command::Teams(command) => teams::teams(command, ui, json),
-        Command::PrivateKey(command) => keys::private_key(command, ui, json),
-        Command::CloudToken(command) => keys::cloud_token(command, ui, json),
-        Command::IntegrationToken(command) => keys::integration_token(command, ui, json),
-        Command::S3(command) => s3::run(command, ui, json),
-        Command::CloudInit(command) => s3::cloud_init(command, ui, json),
-        Command::Github(command) => git_apps::github(command, ui, json),
-        Command::Gitlab(command) => git_apps::gitlab(command, ui, json),
-        Command::Gitea(command) => git_apps::gitea(command, ui, json),
-        Command::Tag(command) => git_apps::tag(command, ui, json),
-        Command::SharedEnv(command) => shared_env::run(command, ui, json),
-        Command::Notification(command) => misc::notification(command, ui, json),
-        Command::Settings(command) => misc::settings(command, ui, json),
-        Command::Audit(command) => misc::audit(command, ui, json),
-        Command::Mcp(command) => misc::mcp(command, ui, json),
-        Command::Vulnerabilities(command) => misc::vulnerabilities(command, ui, json),
-        Command::Dns(command) => misc::dns(command, ui, json),
-        Command::Server(command) => server::run(command, ui, json),
-        Command::Service(command) => service::run(command, ui, json),
-        Command::Destination(command) => destination::run(command, ui, json),
-        Command::Project(command) => project::run(command, ui, json),
+        Command::App(command) => app::run(command, ui),
+        Command::Deploy(command) => deploy::run(command, ui),
+        Command::Database(command) => database::run(command, ui),
+        Command::Resource(command) => teams::resources(command, ui),
+        Command::Teams(command) => teams::teams(command, ui),
+        Command::PrivateKey(command) => keys::private_key(command, ui),
+        Command::CloudToken(command) => keys::cloud_token(command, ui),
+        Command::IntegrationToken(command) => keys::integration_token(command, ui),
+        Command::S3(command) => s3::run(command, ui),
+        Command::CloudInit(command) => s3::cloud_init(command, ui),
+        Command::Github(command) => git_apps::github(command, ui),
+        Command::Gitlab(command) => git_apps::gitlab(command, ui),
+        Command::Gitea(command) => git_apps::gitea(command, ui),
+        Command::Tag(command) => git_apps::tag(command, ui),
+        Command::SharedEnv(command) => shared_env::run(command, ui),
+        Command::Notification(command) => misc::notification(command, ui),
+        Command::Settings(command) => misc::settings(command, ui),
+        Command::Audit(command) => misc::audit(command, ui),
+        Command::Mcp(command) => misc::mcp(command, ui),
+        Command::Vulnerabilities(command) => misc::vulnerabilities(command, ui),
+        Command::Dns(command) => misc::dns(command, ui),
+        Command::Server(command) => server::run(command, ui),
+        Command::Service(command) => service::run(command, ui),
+        Command::Destination(command) => destination::run(command, ui),
+        Command::Project(command) => project::run(command, ui),
     };
     if let Err(error) = result {
         ui.error(&error);
@@ -533,15 +533,15 @@ fn api_request(request: ApiRequest, ui: ui::Ui) -> error::Result<()> {
     call::run(client, &label, ui, method, request.path, body)
 }
 
-fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()> {
+fn context(command: ContextCommand, ui: ui::Ui) -> error::Result<()> {
     match command {
-        ContextCommand::List => context::list(ui, json),
-        ContextCommand::Get { name } => context::get(ui, json, &name),
+        ContextCommand::List => context::list(ui),
+        ContextCommand::Get { name } => context::get(ui, &name),
         ContextCommand::Use { name } => {
             if name.is_none() && !ui.can_prompt() {
                 missing("context use", "a context name");
             }
-            context::switch(ui, json, name)
+            context::switch(ui, name)
         }
         ContextCommand::Add {
             url,
@@ -558,7 +558,6 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
             }
             context::add(
                 ui,
-                json,
                 context::AddArgs {
                     url,
                     token,
@@ -575,7 +574,6 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
             insecure,
         } => context::update(
             ui,
-            json,
             context::UpdateArgs {
                 name,
                 new_name,
@@ -588,16 +586,16 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
             if token.is_none() && !ui.can_prompt() {
                 missing("context set-token", "--token");
             }
-            context::set_token(ui, json, &name, token)
+            context::set_token(ui, &name, token)
         }
-        ContextCommand::Delete { name, yes } => context::delete(ui, json, &name, yes),
+        ContextCommand::Delete { name, yes } => context::delete(ui, &name, yes),
         ContextCommand::Verify(api) => {
             let (client, label) = client(&api)?;
-            context::verify(client, &label, ui, json)
+            context::verify(client, &label, ui)
         }
         ContextCommand::Version(api) => {
             let (client, label) = client(&api)?;
-            context::version(client, &label, ui, json)
+            context::version(client, &label, ui)
         }
     }
 }

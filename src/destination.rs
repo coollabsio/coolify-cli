@@ -126,7 +126,7 @@ pub enum ServerCommand {
     },
 }
 
-pub fn run_server(command: ServerCommand, ui: Ui, json: bool) -> Result<()> {
+pub fn run_server(command: ServerCommand, ui: Ui) -> Result<()> {
     match command {
         ServerCommand::List { server, api } => run(
             Command::List {
@@ -134,13 +134,12 @@ pub fn run_server(command: ServerCommand, ui: Ui, json: bool) -> Result<()> {
                 api,
             },
             ui,
-            json,
         ),
-        ServerCommand::Create { server, new } => run(Command::Create { server, new }, ui, json),
+        ServerCommand::Create { server, new } => run(Command::Create { server, new }, ui),
     }
 }
 
-pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Command, ui: Ui) -> Result<()> {
     match command {
         Command::List { server, api } => {
             let (client, label) = crate::client(&api)?;
@@ -148,7 +147,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 || "/destinations".to_owned(),
                 |server| format!("/servers/{server}/destinations"),
             );
-            resource::list(client, &label, ui, json, &NOUN, &path, COLUMNS)
+            resource::list(client, &label, ui, &NOUN, &path, COLUMNS)
         }
         Command::Get { uuid, api } => {
             let (client, label) = crate::client(&api)?;
@@ -156,7 +155,6 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &NOUN,
                 &format!("/destinations/{uuid}"),
                 FIELDS,
@@ -174,11 +172,10 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 (Method::POST, path, Some(Value::Object(body))),
                 &message,
             )?;
-            resource::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+            resource::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
         Command::Update { uuid, name, api } => {
@@ -194,7 +191,6 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Renamed destination {uuid}."),
             )?;
@@ -213,7 +209,6 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Deleted destination {uuid}."),
             )?;

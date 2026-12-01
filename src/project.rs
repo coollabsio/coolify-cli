@@ -120,13 +120,12 @@ pub enum Environments {
 fn send(
     target: &Target,
     ui: Ui,
-    json: bool,
     request: (Method, String, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
     let path = format!("/projects/{}{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, json, (method, path, body), message)
+    resource::change_at(&target.api, ui, (method, path, body), message)
 }
 
 fn name_and_description(name: Option<String>, description: Option<String>) -> Map<String, Value> {
@@ -136,16 +135,16 @@ fn name_and_description(name: Option<String>, description: Option<String>) -> Ma
     body
 }
 
-pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Command, ui: Ui) -> Result<()> {
     match command {
         Command::List(api) => {
             let (client, label) = crate::client(&api)?;
-            resource::list(client, &label, ui, json, &NOUN, "/projects", COLUMNS)
+            resource::list(client, &label, ui, &NOUN, "/projects", COLUMNS)
         }
         Command::Get(target) => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("/projects/{}", target.uuid);
-            resource::show(client, &label, ui, json, &NOUN, &path, FIELDS)
+            resource::show(client, &label, ui, &NOUN, &path, FIELDS)
         }
         Command::Create {
             name,
@@ -163,11 +162,10 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 request,
                 &format!("Created project {name}."),
             )?;
-            crate::app::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+            crate::app::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
         Command::Update {
@@ -180,7 +178,6 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::PATCH, String::new(), Some(body)),
                 &message,
             )?;
@@ -192,13 +189,12 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::DELETE, String::new(), None),
                 &format!("Deleted project {}.", target.uuid),
             )?;
             Ok(())
         }
-        Command::Environments(command) => environments(command, ui, json),
+        Command::Environments(command) => environments(command, ui),
         Command::UpdateEnvironment {
             target,
             environment,
@@ -212,12 +208,11 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
                 description,
             },
             ui,
-            json,
         ),
     }
 }
 
-fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
+fn environments(command: Environments, ui: Ui) -> Result<()> {
     let env = |name: &str| resource::segment(name);
     match command {
         Environments::List(target) => {
@@ -227,7 +222,6 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &Noun("environment", "environments"),
                 &path,
                 ENVIRONMENTS,
@@ -243,7 +237,6 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &Noun("environment", "environments"),
                 &path,
                 ENVIRONMENT_FIELDS,
@@ -255,13 +248,12 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
             let answer = send(
                 &target,
                 ui,
-                json,
                 (Method::POST, "/environments".to_owned(), Some(body)),
                 &message,
             )?;
             // Coolify can change the name (`a/b` becomes `a-b`), so the
             // UUID is the sure way to name the new environment.
-            resource::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+            resource::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
         Environments::Update {
@@ -275,7 +267,6 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::PATCH, suffix, Some(body)),
                 &format!("Updated environment {environment}."),
             )?;
@@ -292,7 +283,6 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::DELETE, suffix, None),
                 &format!("Deleted environment {environment}."),
             )?;

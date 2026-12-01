@@ -24,17 +24,10 @@ pub struct Token {
 }
 
 /// Lists `/{area}?cloud_provider_token_uuid=…` as a table with `columns`.
-fn options(
-    token: &Token,
-    ui: Ui,
-    json: bool,
-    area: &str,
-    noun: &Noun,
-    columns: &[Column],
-) -> Result<()> {
+fn options(token: &Token, ui: Ui, area: &str, noun: &Noun, columns: &[Column]) -> Result<()> {
     let (client, label) = crate::client(&token.api)?;
     let path = format!("/{area}?cloud_provider_token_uuid={}", token.cloud_token);
-    resource::list(client, &label, ui, json, noun, &path, columns)
+    resource::list(client, &label, ui, noun, &path, columns)
 }
 
 /// Creates a server at a provider and prints its UUID (and IP). An answer
@@ -44,7 +37,6 @@ fn create(
     client: Client,
     label: &str,
     ui: Ui,
-    json: bool,
     provider: &str,
     body: Map<String, Value>,
 ) -> Result<Value> {
@@ -68,13 +60,10 @@ fn create(
             "{provider} didn't create a server yet: {message}"
         )));
     }
-    resource::report(
-        ui,
-        json,
-        &answer,
-        &format!("Created a server at {provider}."),
-    );
-    if !json && let Some(uuid) = answer["uuid"].as_str() {
+    resource::report(ui, &answer, &format!("Created a server at {provider}."));
+    if !ui.json()
+        && let Some(uuid) = answer["uuid"].as_str()
+    {
         if ui.rich() {
             // While the provider still makes the machine, the IP is a
             // placeholder.
@@ -234,9 +223,9 @@ fn slug(input: &str) -> std::result::Result<String, String> {
     }
 }
 
-pub fn hetzner(command: Hetzner, ui: Ui, json: bool) -> Result<()> {
+pub fn hetzner(command: Hetzner, ui: Ui) -> Result<()> {
     let list = |token: &Token, area: &str, noun: Noun, columns: &[Column]| {
-        options(token, ui, json, &format!("hetzner/{area}"), &noun, columns)
+        options(token, ui, &format!("hetzner/{area}"), &noun, columns)
     };
     match command {
         Hetzner::Locations(t) => list(
@@ -255,7 +244,7 @@ pub fn hetzner(command: Hetzner, ui: Ui, json: bool) -> Result<()> {
                 token.cloud_token
             );
             let noun = Noun("server type", "server types");
-            resource::list(client, &label, ui, json, &noun, &path, HETZNER_TYPES)
+            resource::list(client, &label, ui, &noun, &path, HETZNER_TYPES)
         }
         Hetzner::Images(t) => list(&t, "images", Noun("image", "images"), HETZNER_IMAGES),
         Hetzner::SshKeys(t) => list(&t, "ssh-keys", Noun("SSH key", "SSH keys"), SSH_KEYS),
@@ -299,7 +288,7 @@ pub fn hetzner(command: Hetzner, ui: Ui, json: bool) -> Result<()> {
                 non_empty(args.network_ids),
             );
             let (client, label) = crate::client(&args.common.api)?;
-            create(client, &label, ui, json, "Hetzner", body)?;
+            create(client, &label, ui, "Hetzner", body)?;
             Ok(())
         }
     }
@@ -390,16 +379,9 @@ pub struct DigitalOceanCreate {
     common: CreateCommon,
 }
 
-pub fn digitalocean(command: DigitalOcean, ui: Ui, json: bool) -> Result<()> {
+pub fn digitalocean(command: DigitalOcean, ui: Ui) -> Result<()> {
     let list = |token: &Token, area: &str, noun: Noun, columns: &[Column]| {
-        options(
-            token,
-            ui,
-            json,
-            &format!("digitalocean/{area}"),
-            &noun,
-            columns,
-        )
+        options(token, ui, &format!("digitalocean/{area}"), &noun, columns)
     };
     match command {
         DigitalOcean::Regions(t) => list(&t, "regions", Noun("region", "regions"), DO_REGIONS),
@@ -419,7 +401,7 @@ pub fn digitalocean(command: DigitalOcean, ui: Ui, json: bool) -> Result<()> {
                 non_empty(args.ssh_key_ids),
             );
             let (client, label) = crate::client(&args.common.api)?;
-            create(client, &label, ui, json, "DigitalOcean", body)?;
+            create(client, &label, ui, "DigitalOcean", body)?;
             Ok(())
         }
     }
@@ -463,9 +445,9 @@ pub struct VultrCreate {
     common: CreateCommon,
 }
 
-pub fn vultr(command: Vultr, ui: Ui, json: bool) -> Result<()> {
+pub fn vultr(command: Vultr, ui: Ui) -> Result<()> {
     let list = |token: &Token, area: &str, noun: Noun, columns: &[Column]| {
-        options(token, ui, json, &format!("vultr/{area}"), &noun, columns)
+        options(token, ui, &format!("vultr/{area}"), &noun, columns)
     };
     match command {
         Vultr::Regions(t) => list(&t, "regions", Noun("region", "regions"), VULTR_REGIONS),
@@ -488,7 +470,7 @@ pub fn vultr(command: Vultr, ui: Ui, json: bool) -> Result<()> {
             );
             put(&mut body, "vultr_ssh_key_ids", non_empty(args.ssh_key_ids));
             let (client, label) = crate::client(&args.common.api)?;
-            create(client, &label, ui, json, "Vultr", body)?;
+            create(client, &label, ui, "Vultr", body)?;
             Ok(())
         }
     }
@@ -622,16 +604,9 @@ fn hostinger_prices(items: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-pub fn hostinger(command: Hostinger, ui: Ui, json: bool) -> Result<()> {
+pub fn hostinger(command: Hostinger, ui: Ui) -> Result<()> {
     let list = |token: &Token, area: &str, noun: Noun, columns: &[Column]| {
-        options(
-            token,
-            ui,
-            json,
-            &format!("hostinger/{area}"),
-            &noun,
-            columns,
-        )
+        options(token, ui, &format!("hostinger/{area}"), &noun, columns)
     };
     match command {
         Hostinger::DataCenters(t) => list(
@@ -664,7 +639,7 @@ pub fn hostinger(command: Hostinger, ui: Ui, json: bool) -> Result<()> {
             let items = value
                 .as_array()
                 .ok_or_else(|| crate::resource::unreadable(&label))?;
-            if json {
+            if ui.json() {
                 outln!("{value}");
             } else {
                 let rows = hostinger_prices(items);
@@ -678,11 +653,11 @@ pub fn hostinger(command: Hostinger, ui: Ui, json: bool) -> Result<()> {
             }
             Ok(())
         }
-        Hostinger::Create(args) => hostinger_create(args, ui, json),
+        Hostinger::Create(args) => hostinger_create(args, ui),
     }
 }
 
-fn hostinger_create(args: HostingerCreate, ui: Ui, json: bool) -> Result<()> {
+fn hostinger_create(args: HostingerCreate, ui: Ui) -> Result<()> {
     let question = format!(
         "Buy a Hostinger VPS ({})? It is billed to your Hostinger account and renews until you cancel it.",
         args.item_id
@@ -718,7 +693,7 @@ fn hostinger_create(args: HostingerCreate, ui: Ui, json: bool) -> Result<()> {
     let check = "Check the order in your Hostinger account before you try again, so you don't buy a second server.";
     // A 202 (payment still processing) or a failure may still have bought
     // a VPS, so both point to the Hostinger account.
-    create(client, &label, ui, json, "Hostinger", body).map_err(|e| match e.kind() {
+    create(client, &label, ui, "Hostinger", body).map_err(|e| match e.kind() {
         Kind::Api | Kind::Network => e.hint(check),
         _ => e,
     })?;

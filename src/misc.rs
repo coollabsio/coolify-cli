@@ -90,11 +90,11 @@ const AUDIT_COLUMNS: &[Column] = &[
 fn print_items(
     value: &Value,
     key: &str,
-    (ui, label, json): (Ui, &str, bool),
+    (ui, label): (Ui, &str),
     noun: &Noun,
     columns: Option<&[Column]>,
 ) -> Result<()> {
-    if json {
+    if ui.json() {
         outln!("{value}");
         return Ok(());
     }
@@ -108,21 +108,13 @@ fn print_items(
     Ok(())
 }
 
-fn patch_json(
-    api: &ApiArgs,
-    path: String,
-    fields: &str,
-    message: &str,
-    ui: Ui,
-    json: bool,
-) -> Result<()> {
+fn patch_json(api: &ApiArgs, path: String, fields: &str, message: &str, ui: Ui) -> Result<()> {
     let body = resource::json_object(fields)?;
     let (client, label) = crate::client(api)?;
     resource::change(
         client,
         &label,
         ui,
-        json,
         (Method::PATCH, path, Some(Value::Object(body))),
         message,
     )?;
@@ -157,7 +149,7 @@ Pass `--json -` and pipe the JSON in when it holds a secret.")]
     },
 }
 
-pub fn notification(command: Notification, ui: Ui, json: bool) -> Result<()> {
+pub fn notification(command: Notification, ui: Ui) -> Result<()> {
     match command {
         Notification::Get { channel, api } => {
             let (client, label) = crate::client(&api)?;
@@ -166,7 +158,6 @@ pub fn notification(command: Notification, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &title,
                 &format!("/notifications/{}", channel.name()),
             )
@@ -183,7 +174,6 @@ pub fn notification(command: Notification, ui: Ui, json: bool) -> Result<()> {
                 &fields,
                 &message,
                 ui,
-                json,
             )
         }
     }
@@ -210,19 +200,12 @@ pub enum Email {
     },
 }
 
-pub fn settings(command: Settings, ui: Ui, json: bool) -> Result<()> {
+pub fn settings(command: Settings, ui: Ui) -> Result<()> {
     let Settings::Email(command) = command;
     match command {
         Email::Get(api) => {
             let (client, label) = crate::client(&api)?;
-            resource::show_all(
-                client,
-                &label,
-                ui,
-                json,
-                "email settings",
-                "/settings/email",
-            )
+            resource::show_all(client, &label, ui, "email settings", "/settings/email")
         }
         Email::Update { json: fields, api } => {
             // Coolify drops a field it doesn't know and still answers 200,
@@ -238,14 +221,7 @@ pub fn settings(command: Settings, ui: Ui, json: bool) -> Result<()> {
                 "/settings/email".to_owned(),
                 Some(Value::Object(body)),
             );
-            resource::change(
-                client,
-                &label,
-                ui,
-                json,
-                request,
-                "Updated the email settings.",
-            )?;
+            resource::change(client, &label, ui, request, "Updated the email settings.")?;
             Ok(())
         }
     }
@@ -287,7 +263,7 @@ pub enum Audit {
     },
 }
 
-pub fn audit(command: Audit, ui: Ui, json: bool) -> Result<()> {
+pub fn audit(command: Audit, ui: Ui) -> Result<()> {
     let Audit::List {
         per_page,
         page,
@@ -322,14 +298,8 @@ pub fn audit(command: Audit, ui: Ui, json: bool) -> Result<()> {
         path,
     )?;
     let noun = Noun("event", "events");
-    print_items(
-        &value,
-        "data",
-        (ui, &label, json),
-        &noun,
-        Some(AUDIT_COLUMNS),
-    )?;
-    if !json
+    print_items(&value, "data", (ui, &label), &noun, Some(AUDIT_COLUMNS))?;
+    if !ui.json()
         && ui.rich()
         && let (Some(page), Some(last)) =
             (value["current_page"].as_u64(), value["last_page"].as_u64())
@@ -347,7 +317,7 @@ pub enum Mcp {
     Disable(ApiArgs),
 }
 
-pub fn mcp(command: Mcp, ui: Ui, json: bool) -> Result<()> {
+pub fn mcp(command: Mcp, ui: Ui) -> Result<()> {
     let (api, path, message) = match command {
         Mcp::Enable(api) => (api, "/mcp/enable", "Turned on the MCP server."),
         Mcp::Disable(api) => (api, "/mcp/disable", "Turned off the MCP server."),
@@ -357,7 +327,6 @@ pub fn mcp(command: Mcp, ui: Ui, json: bool) -> Result<()> {
         client,
         &label,
         ui,
-        json,
         (Method::POST, path.to_owned(), None),
         message,
     )?;
@@ -402,7 +371,7 @@ pub enum Vulnerabilities {
     },
 }
 
-pub fn vulnerabilities(command: Vulnerabilities, ui: Ui, json: bool) -> Result<()> {
+pub fn vulnerabilities(command: Vulnerabilities, ui: Ui) -> Result<()> {
     match command {
         Vulnerabilities::List { status, api } => {
             let path = status.map_or_else(
@@ -425,13 +394,7 @@ pub fn vulnerabilities(command: Vulnerabilities, ui: Ui, json: bool) -> Result<(
                 col("PROBLEMS", "security.problem_count"),
                 col("NEXT STEP", "security.action"),
             ];
-            print_items(
-                &value,
-                "resources",
-                (ui, &label, json),
-                &noun,
-                Some(columns),
-            )
+            print_items(&value, "resources", (ui, &label), &noun, Some(columns))
         }
         Vulnerabilities::Show {
             kind,
@@ -476,10 +439,10 @@ pub fn vulnerabilities(command: Vulnerabilities, ui: Ui, json: bool) -> Result<(
                 col("STATE", "state"),
                 col("TITLE", "title"),
             ];
-            print_items(&value, "findings", (ui, &label, json), &noun, Some(columns))?;
+            print_items(&value, "findings", (ui, &label), &noun, Some(columns))?;
             // The list is one page of all findings.
             let page = &value["pagination"];
-            if let (false, true, Some(total)) = (json, ui.rich(), page["total"].as_u64()) {
+            if let (false, true, Some(total)) = (ui.json(), ui.rich(), page["total"].as_u64()) {
                 ui.note(&format!(
                     "Page {} of {total} findings; --page shows more.",
                     page["page"].as_u64().unwrap_or(1)
@@ -592,16 +555,15 @@ fn send(
     request: (Method, String, Option<Map<String, Value>>),
     message: &str,
     ui: Ui,
-    json: bool,
 ) -> Result<()> {
     let (method, path, body) = request;
-    resource::change_at(api, ui, json, (method, path, body), message)?;
+    resource::change_at(api, ui, (method, path, body), message)?;
     Ok(())
 }
 
 /// `dns get`: the domains of a resource with their DNS providers and the
 /// records that Coolify made.
-fn dns_status(owner: &str, uuid: &str, api: &ApiArgs, ui: Ui, json: bool) -> Result<()> {
+fn dns_status(owner: &str, uuid: &str, api: &ApiArgs, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(api)?;
     let value = resource::fetch(
         client,
@@ -609,7 +571,7 @@ fn dns_status(owner: &str, uuid: &str, api: &ApiArgs, ui: Ui, json: bool) -> Res
         &format!("Looking up the DNS records on {label}…"),
         format!("/{owner}/{uuid}/dns"),
     )?;
-    if json {
+    if ui.json() {
         outln!("{value}");
         return Ok(());
     }
@@ -653,7 +615,7 @@ fn dns_status(owner: &str, uuid: &str, api: &ApiArgs, ui: Ui, json: bool) -> Res
     Ok(())
 }
 
-pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
+pub fn dns(command: Dns, ui: Ui) -> Result<()> {
     match command {
         Dns::Zones(api) => {
             let (client, label) = crate::client(&api)?;
@@ -663,7 +625,7 @@ pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
                 &format!("Looking up DNS zones on {label}…"),
                 "/dns/zones".into(),
             )?;
-            if json {
+            if ui.json() {
                 outln!("{value}");
                 return Ok(());
             }
@@ -671,7 +633,7 @@ pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
             resource::auto_table(ui, &label, &Noun("zone", "zones"), items);
             Ok(())
         }
-        Dns::Get { owner, uuid, api } => dns_status(owner.path(), &uuid, &api, ui, json),
+        Dns::Get { owner, uuid, api } => dns_status(owner.path(), &uuid, &api, ui),
         Dns::Create(record) => {
             let path = format!("/{}/{}/dns", record.owner.path(), record.uuid);
             let message = format!("Created the DNS record of {}.", record.hostname);
@@ -680,7 +642,6 @@ pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
                 (Method::POST, path, Some(record.body())),
                 &message,
                 ui,
-                json,
             )
         }
         Dns::Replace {
@@ -693,13 +654,7 @@ pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
             put(&mut body, "current", Some(&current));
             let path = format!("/{}/{}/dns/replace", record.owner.path(), record.uuid);
             let message = format!("Replaced the DNS record of {}.", record.hostname);
-            send(
-                &record.api,
-                (Method::POST, path, Some(body)),
-                &message,
-                ui,
-                json,
-            )
+            send(&record.api, (Method::POST, path, Some(body)), &message, ui)
         }
         Dns::Release {
             owner,
@@ -731,7 +686,6 @@ pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
                 (Method::DELETE, path, None),
                 &format!("Released the DNS record of {hostname}."),
                 ui,
-                json,
             )
         }
     }

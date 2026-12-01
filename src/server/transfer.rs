@@ -53,14 +53,7 @@ pub enum HostKey {
 }
 
 /// Moves a server to another Coolify instance in the background.
-pub fn migrate(
-    target: &Target,
-    url: &str,
-    token_stdin: bool,
-    yes: bool,
-    ui: Ui,
-    json: bool,
-) -> Result<()> {
+pub fn migrate(target: &Target, url: &str, token_stdin: bool, yes: bool, ui: Ui) -> Result<()> {
     // The API needs https; checking it here fails before any question.
     let url = normalize_url(url, false)?;
     let host = api::host_of(&url);
@@ -89,19 +82,18 @@ pub fn migrate(
         client,
         &label,
         ui,
-        json,
         (Method::POST, path, Some(Value::Object(body))),
         &message,
     )?;
     Ok(())
 }
 
-pub fn transfer(command: Transfer, ui: Ui, json: bool) -> Result<()> {
+pub fn transfer(command: Transfer, ui: Ui) -> Result<()> {
     match command {
         Transfer::Status(target) => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("/servers/{}/transfer", target.uuid);
-            resource::show_all(client, &label, ui, json, "transfer state", &path)
+            resource::show_all(client, &label, ui, "transfer state", &path)
         }
         Transfer::Complete {
             target,
@@ -124,7 +116,6 @@ pub fn transfer(command: Transfer, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 (Method::POST, path, Some(Value::Object(body))),
                 &message,
             )?;
@@ -133,7 +124,7 @@ pub fn transfer(command: Transfer, ui: Ui, json: bool) -> Result<()> {
     }
 }
 
-pub fn host_key(command: HostKey, ui: Ui, json: bool) -> Result<()> {
+pub fn host_key(command: HostKey, ui: Ui) -> Result<()> {
     let HostKey::Reset {
         target,
         key,
@@ -160,11 +151,12 @@ pub fn host_key(command: HostKey, ui: Ui, json: bool) -> Result<()> {
         client,
         &label,
         ui,
-        json,
         (Method::POST, path, Some(Value::Object(body))),
         &message,
     )?;
-    if !json && let Some(prints) = answer["ssh_host_key_fingerprints"].as_array() {
+    if !ui.json()
+        && let Some(prints) = answer["ssh_host_key_fingerprints"].as_array()
+    {
         for print in prints.iter().filter_map(Value::as_str) {
             ui.note(&crate::resource::safe(print));
         }

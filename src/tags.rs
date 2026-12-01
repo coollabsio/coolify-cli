@@ -34,20 +34,12 @@ pub enum Tag {
     },
 }
 
-pub fn run(owner: &Owner, command: Tag, ui: Ui, json: bool) -> Result<()> {
+pub fn run(owner: &Owner, command: Tag, ui: Ui) -> Result<()> {
     match command {
         Tag::List(target) => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("{}/tags", owner.base(&target.uuid));
-            resource::list(
-                client,
-                &label,
-                ui,
-                json,
-                &Noun("tag", "tags"),
-                &path,
-                COLUMNS,
-            )
+            resource::list(client, &label, ui, &Noun("tag", "tags"), &path, COLUMNS)
         }
         Tag::Add { target, names } => {
             let mut body = Map::new();
@@ -60,7 +52,7 @@ pub fn run(owner: &Owner, command: Tag, ui: Ui, json: bool) -> Result<()> {
             let path = format!("{}/tags", owner.base(&target.uuid));
             let message = format!("Added {}.", names.join(", "));
             let request = (Method::POST, path, Some(Value::Object(body)));
-            resource::change(client, &label, ui, json, request, &message)?;
+            resource::change(client, &label, ui, request, &message)?;
             Ok(())
         }
         Tag::Remove { target, tag } => {
@@ -100,14 +92,7 @@ pub fn run(owner: &Owner, command: Tag, ui: Ui, json: bool) -> Result<()> {
             let name = item["name"].as_str().unwrap_or(&tag);
             let path = format!("{base}/{uuid}");
             let message = format!("Removed tag {name}.");
-            resource::change(
-                client,
-                &label,
-                ui,
-                json,
-                (Method::DELETE, path, None),
-                &message,
-            )?;
+            resource::change(client, &label, ui, (Method::DELETE, path, None), &message)?;
             Ok(())
         }
     }

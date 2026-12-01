@@ -118,26 +118,25 @@ pub enum Previews {
 fn send(
     target: &Target,
     ui: Ui,
-    json: bool,
     request: (Method, String, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
     let path = format!("/applications/{}/previews{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, json, (method, path, body), message)
+    resource::change_at(&target.api, ui, (method, path, body), message)
 }
 
-pub fn run(command: Previews, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Previews, ui: Ui) -> Result<()> {
     match command {
         Previews::List(target) => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("/applications/{}/previews", target.uuid);
-            resource::list(client, &label, ui, json, &NOUN, &path, COLUMNS)
+            resource::list(client, &label, ui, &NOUN, &path, COLUMNS)
         }
         Previews::Get { target, pr } => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("/applications/{}/previews/{pr}", target.uuid);
-            resource::show(client, &label, ui, json, &NOUN, &path, COLUMNS)
+            resource::show(client, &label, ui, &NOUN, &path, COLUMNS)
         }
         Previews::Create {
             target,
@@ -161,11 +160,10 @@ pub fn run(command: Previews, ui: Ui, json: bool) -> Result<()> {
             let answer = send(
                 &target,
                 ui,
-                json,
                 (Method::POST, String::new(), Some(body)),
                 &message,
             )?;
-            super::print_uuid(ui, json, &answer["deployment_uuid"], "The deployment");
+            super::print_uuid(ui, &answer["deployment_uuid"], "The deployment");
             Ok(())
         }
         Previews::Update {
@@ -187,7 +185,6 @@ pub fn run(command: Previews, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::PATCH, format!("/{pr}"), Some(body)),
                 &message,
             )?;
@@ -200,7 +197,6 @@ pub fn run(command: Previews, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::DELETE, format!("/{pr}"), None),
                 &message,
             )?;
@@ -225,7 +221,7 @@ pub fn run(command: Previews, ui: Ui, json: bool) -> Result<()> {
             if let Some(service) = service {
                 path = format!("{path}&service_name={}", resource::encode(&service));
             }
-            logs(&client, &label, ui, json, &path, follow)
+            logs(&client, &label, ui, &path, follow)
         }
     }
 }

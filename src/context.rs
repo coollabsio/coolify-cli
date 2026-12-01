@@ -28,7 +28,7 @@ pub struct AddArgs {
     pub insecure: bool,
 }
 
-pub fn list(ui: Ui, json: bool) -> Result<()> {
+pub fn list(ui: Ui) -> Result<()> {
     let cfg = Config::load(&config::path()?)?;
     let rows: Vec<_> = cfg.instances().iter().map(Into::into).collect();
     if ui.rich() {
@@ -42,11 +42,11 @@ pub fn list(ui: Ui, json: bool) -> Result<()> {
             n => ui.say(Face::Idle, &format!("You have {n} contexts.")),
         }
     }
-    config::print(ui, &rows, json);
+    config::print(ui, &rows, ui.json());
     Ok(())
 }
 
-pub fn get(ui: Ui, json: bool, name: &str) -> Result<()> {
+pub fn get(ui: Ui, name: &str) -> Result<()> {
     let cfg = Config::load(&config::path()?)?;
     let row = cfg.select(Some(name))?;
     if ui.rich() {
@@ -55,12 +55,12 @@ pub fn get(ui: Ui, json: bool, name: &str) -> Result<()> {
         ui.note(if row.default { "Active" } else { "Not active" });
         return Ok(());
     }
-    config::print(ui, &[row.into()], json);
+    config::print(ui, &[row.into()], ui.json());
     Ok(())
 }
 
 /// Makes a context the active one. Without a name, asks which one.
-pub fn switch(ui: Ui, json: bool, name: Option<String>) -> Result<()> {
+pub fn switch(ui: Ui, name: Option<String>) -> Result<()> {
     let path = config::path()?;
     let name = if let Some(name) = name {
         name
@@ -71,7 +71,7 @@ pub fn switch(ui: Ui, json: bool, name: Option<String>) -> Result<()> {
     if ui.rich() {
         ui.celebrate(&format!("{name} is active now."));
     } else {
-        config::print(ui, &[cfg.select(Some(&name))?.into()], json);
+        config::print(ui, &[cfg.select(Some(&name))?.into()], ui.json());
     }
     Ok(())
 }
@@ -97,7 +97,7 @@ fn pick(ui: Ui, path: &Path) -> Result<String> {
 /// Saves a new context and makes it active. At a terminal it asks for the
 /// missing values one at a time; otherwise `main` makes sure that all of
 /// them are given.
-pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
+pub fn add(ui: Ui, args: AddArgs) -> Result<()> {
     let path = config::path()?;
     let existing = names(&path)?;
     let token = match args.token.as_deref() {
@@ -133,7 +133,7 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
     let plain = api::unencrypted(&url);
     let cfg = Config::add(&path, Instance::new(name.clone(), url, token), true)?;
     let version = version.trim_start_matches('v');
-    if json {
+    if ui.json() {
         config::print(ui, &[cfg.select(Some(&name))?.into()], true);
     } else if ui.rich() {
         ui.lines(&ui::checklist(
@@ -269,14 +269,14 @@ fn token_field(ui: Ui, url: &str, initial: Option<String>) -> Field<Checked> {
 
 /// Deletes a saved context. If it was active, the first one left becomes
 /// active.
-pub fn delete(ui: Ui, json: bool, name: &str, yes: bool) -> Result<()> {
+pub fn delete(ui: Ui, name: &str, yes: bool) -> Result<()> {
     let path = config::path()?;
     // An unknown name is an error before any question.
     Config::load(&path)?.select(Some(name))?;
     let question = format!("Delete context {name}? Its saved token is deleted too.");
     crate::resource::confirm(ui, yes, "context delete", &question)?;
     let active = Config::remove(&path, name)?;
-    if json {
+    if ui.json() {
         outln!(
             "{}",
             serde_json::json!({ "deleted": name, "active": active })
@@ -305,7 +305,7 @@ pub struct UpdateArgs {
 
 /// Changes the name, address, or token of a saved context. A new token
 /// typed at a terminal is checked; values from flags are saved as given.
-pub fn update(ui: Ui, json: bool, args: UpdateArgs) -> Result<()> {
+pub fn update(ui: Ui, args: UpdateArgs) -> Result<()> {
     let path = config::path()?;
     let cfg = Config::load(&path)?;
     let old = cfg.select(Some(&args.name))?;
@@ -344,7 +344,7 @@ pub fn update(ui: Ui, json: bool, args: UpdateArgs) -> Result<()> {
         ui.say(Face::Happy, &format!("Updated {name}."));
         ui.note("Check it with coolify context verify.");
     } else {
-        config::print(ui, &[cfg.select(Some(&name))?.into()], json);
+        config::print(ui, &[cfg.select(Some(&name))?.into()], ui.json());
     }
     if plain {
         warn_unencrypted(ui);
@@ -354,7 +354,7 @@ pub fn update(ui: Ui, json: bool, args: UpdateArgs) -> Result<()> {
 
 /// Replaces the token of a saved context, after checking it against the
 /// API. At a terminal it asks for the token, hidden.
-pub fn set_token(ui: Ui, json: bool, name: &str, token: Option<String>) -> Result<()> {
+pub fn set_token(ui: Ui, name: &str, token: Option<String>) -> Result<()> {
     let path = config::path()?;
     let url = Config::load(&path)?.select(Some(name))?.fqdn.clone();
     let (token, version, team) = match token {
@@ -383,7 +383,7 @@ pub fn set_token(ui: Ui, json: bool, name: &str, token: Option<String>) -> Resul
         },
     )?;
     let version = version.trim_start_matches('v');
-    if json {
+    if ui.json() {
         config::print(ui, &[cfg.select(Some(name))?.into()], true);
     } else if ui.rich() {
         ui.celebrate(&format!("{name} has a new token."));
@@ -396,12 +396,12 @@ pub fn set_token(ui: Ui, json: bool, name: &str, token: Option<String>) -> Resul
 
 /// Checks that a context works: the address answers and the token is
 /// accepted.
-pub fn verify(client: api::Client, label: &str, ui: Ui, json: bool) -> Result<()> {
+pub fn verify(client: api::Client, label: &str, ui: Ui) -> Result<()> {
     let (version, team) = ui.check(&format!("Checking {label}…"), move || {
         Ok((client.version()?, client.team()?))
     })?;
     let version = version.trim_start_matches('v');
-    if json {
+    if ui.json() {
         outln!(
             "{}",
             serde_json::json!({ "context": label, "version": version, "team": team })
@@ -424,12 +424,12 @@ pub fn verify(client: api::Client, label: &str, ui: Ui, json: bool) -> Result<()
 }
 
 /// Prints the Coolify version of an instance.
-pub fn version(client: api::Client, label: &str, ui: Ui, json: bool) -> Result<()> {
+pub fn version(client: api::Client, label: &str, ui: Ui) -> Result<()> {
     let version = ui.check(&format!("Asking {label} for its version…"), move || {
         client.version()
     })?;
     let version = version.trim_start_matches('v');
-    if json {
+    if ui.json() {
         outln!("{}", serde_json::json!({ "version": version }));
     } else {
         outln!("{version}");

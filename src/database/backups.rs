@@ -205,18 +205,17 @@ impl Options {
 fn send(
     target: &Target,
     ui: Ui,
-    json: bool,
     request: (Method, String, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
     let path = format!("/databases/{}/backups{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, json, (method, path, body), message)
+    resource::change_at(&target.api, ui, (method, path, body), message)
 }
 
-pub fn run(command: Backup, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Backup, ui: Ui) -> Result<()> {
     match command {
-        Backup::List(target) => list(&target, ui, json),
+        Backup::List(target) => list(&target, ui),
         Backup::Create {
             target,
             frequency,
@@ -228,11 +227,10 @@ pub fn run(command: Backup, ui: Ui, json: bool) -> Result<()> {
             let answer = send(
                 &target,
                 ui,
-                json,
                 (Method::POST, String::new(), Some(body)),
                 "Added the scheduled backup.",
             )?;
-            crate::app::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+            crate::app::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
         Backup::Update {
@@ -251,7 +249,6 @@ pub fn run(command: Backup, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::PATCH, format!("/{backup}"), Some(body)),
                 &message,
             )?;
@@ -264,7 +261,6 @@ pub fn run(command: Backup, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::PATCH, format!("/{backup}"), Some(body)),
                 &message,
             )?;
@@ -286,20 +282,19 @@ pub fn run(command: Backup, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::DELETE, suffix, None),
                 &format!("Deleted scheduled backup {backup}."),
             )?;
             Ok(())
         }
-        Backup::Executions { target, backup } => executions(&target, &backup, ui, json),
+        Backup::Executions { target, backup } => executions(&target, &backup, ui),
         Backup::DeleteExecution {
             target,
             backup,
             execution,
             delete_s3,
             yes,
-        } => delete_execution(&target, &backup, &execution, delete_s3, yes, ui, json),
+        } => delete_execution(&target, &backup, &execution, delete_s3, yes, ui),
     }
 }
 
@@ -310,7 +305,6 @@ fn delete_execution(
     delete_s3: bool,
     yes: bool,
     ui: Ui,
-    json: bool,
 ) -> Result<()> {
     let question = format!("Delete backup run {execution} and its file?");
     resource::confirm(ui, yes, "database backup delete-execution", &question)?;
@@ -321,18 +315,17 @@ fn delete_execution(
     send(
         target,
         ui,
-        json,
         (Method::DELETE, suffix, None),
         &format!("Deleted backup run {execution}."),
     )?;
     Ok(())
 }
 
-fn list(target: &Target, ui: Ui, json: bool) -> Result<()> {
+fn list(target: &Target, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;
     let path = format!("/databases/{}/backups", target.uuid);
     let noun = Noun("scheduled backup", "scheduled backups");
-    resource::list(client, &label, ui, json, &noun, &path, BACKUP_COLUMNS)
+    resource::list(client, &label, ui, &noun, &path, BACKUP_COLUMNS)
 }
 
 /// What a scheduled backup does; `--format json` has all its fields.
@@ -345,12 +338,12 @@ const BACKUP_COLUMNS: &[Column] = &[
     col("LAST RUN", "last_execution_at"),
 ];
 
-fn executions(target: &Target, backup: &str, ui: Ui, json: bool) -> Result<()> {
+fn executions(target: &Target, backup: &str, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;
     let message = format!("Looking up backup runs on {label}…");
     let path = format!("/databases/{}/backups/{backup}/executions", target.uuid);
     let value = resource::fetch(client, ui, &message, path)?;
-    if json {
+    if ui.json() {
         outln!("{value}");
         return Ok(());
     }

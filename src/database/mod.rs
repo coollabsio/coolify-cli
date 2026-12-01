@@ -232,37 +232,36 @@ pub struct UpdateArgs {
 fn send(
     target: &Target,
     ui: Ui,
-    json: bool,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
     let path = format!("/databases/{}{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, json, (method, path, body), message)
+    resource::change_at(&target.api, ui, (method, path, body), message)
 }
 
-pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
+pub fn run(command: Command, ui: Ui) -> Result<()> {
     match command {
-        Command::Core(command) => core(command, ui, json),
-        Command::Lifecycle(command) => lifecycle(command, ui, json),
-        Command::Relocate(command) => crate::relocate::run(&OWNER, command, ui, json),
-        Command::Backup(command) => backups::run(command, ui, json),
-        Command::Import(command) => imports::run(command, ui, json),
-        Command::Env(command) => crate::envs::run(&OWNER, command, ui, json),
-        Command::Storage(command) => crate::storage::run(&OWNER, command, ui, json),
+        Command::Core(command) => core(command, ui),
+        Command::Lifecycle(command) => lifecycle(command, ui),
+        Command::Relocate(command) => crate::relocate::run(&OWNER, command, ui),
+        Command::Backup(command) => backups::run(command, ui),
+        Command::Import(command) => imports::run(command, ui),
+        Command::Env(command) => crate::envs::run(&OWNER, command, ui),
+        Command::Storage(command) => crate::storage::run(&OWNER, command, ui),
         Command::RunStorageBackup { target, storage } => {
-            crate::storage::run_backup(&OWNER, &target, &storage, ui, json)
+            crate::storage::run_backup(&OWNER, &target, &storage, ui)
         }
-        Command::Tag(command) => crate::tags::run(&OWNER, command, ui, json),
-        Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui, json),
+        Command::Tag(command) => crate::tags::run(&OWNER, command, ui),
+        Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui),
     }
 }
 
-fn core(command: Core, ui: Ui, json: bool) -> Result<()> {
+fn core(command: Core, ui: Ui) -> Result<()> {
     match command {
         Core::List(api) => {
             let (client, label) = crate::client(&api)?;
-            resource::list(client, &label, ui, json, &NOUN, "/databases", COLUMNS)
+            resource::list(client, &label, ui, &NOUN, "/databases", COLUMNS)
         }
         Core::Get(t) => {
             let (client, label) = crate::client(&t.api)?;
@@ -270,13 +269,12 @@ fn core(command: Core, ui: Ui, json: bool) -> Result<()> {
                 client,
                 &label,
                 ui,
-                json,
                 &NOUN,
                 &format!("/databases/{}", t.uuid),
                 FIELDS,
             )
         }
-        Core::Create(args) => create(&args, ui, json),
+        Core::Create(args) => create(&args, ui),
         Core::Update(args) => {
             let mut body = Map::new();
             args.extra.put(&mut body)?;
@@ -290,13 +288,7 @@ fn core(command: Core, ui: Ui, json: bool) -> Result<()> {
                 crate::needs("database update", "a value to change");
             }
             let message = format!("Updated database {}.", args.target.uuid);
-            send(
-                &args.target,
-                ui,
-                json,
-                (Method::PATCH, "", Some(body)),
-                &message,
-            )?;
+            send(&args.target, ui, (Method::PATCH, "", Some(body)), &message)?;
             Ok(())
         }
         Core::Delete {
@@ -324,7 +316,6 @@ fn core(command: Core, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::DELETE, &suffix, None),
                 &format!("Deleted database {}.", target.uuid),
             )?;
@@ -333,7 +324,7 @@ fn core(command: Core, ui: Ui, json: bool) -> Result<()> {
     }
 }
 
-fn create(args: &CreateArgs, ui: Ui, json: bool) -> Result<()> {
+fn create(args: &CreateArgs, ui: Ui) -> Result<()> {
     let mut fields = Map::new();
     args.fields.put(&mut fields)?;
     let engine = args.engine.name();
@@ -391,21 +382,19 @@ fn create(args: &CreateArgs, ui: Ui, json: bool) -> Result<()> {
         client,
         &label,
         ui,
-        json,
         request,
         &format!("Created the {engine} database."),
     )?;
-    print_uuid(ui, json, &answer["uuid"], "Its UUID");
+    print_uuid(ui, &answer["uuid"], "Its UUID");
     Ok(())
 }
 
-fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
+fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
     match command {
         Lifecycle::Start(target) => {
             send(
                 &target,
                 ui,
-                json,
                 (Method::POST, "/start", None),
                 &format!("Starting database {}.", target.uuid),
             )?;
@@ -422,7 +411,6 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::POST, suffix, None),
                 &format!("Stopping database {}.", target.uuid),
             )?;
@@ -431,7 +419,6 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
             send(
                 &target,
                 ui,
-                json,
                 (Method::POST, "/restart", None),
                 &format!("Restarting database {}.", target.uuid),
             )?;
@@ -447,7 +434,7 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
             if show_timestamps {
                 path.push_str("&show_timestamps=true");
             }
-            logs(&client, &label, ui, json, &path, follow)?;
+            logs(&client, &label, ui, &path, follow)?;
         }
     }
     Ok(())

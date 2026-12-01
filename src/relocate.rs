@@ -53,18 +53,12 @@ pub enum Relocate {
     },
 }
 
-pub fn run(owner: &Owner, command: Relocate, ui: Ui, json: bool) -> Result<()> {
+pub fn run(owner: &Owner, command: Relocate, ui: Ui) -> Result<()> {
     // `applications` is `application` in messages.
     let noun = owner.path.trim_end_matches('s');
     let send = |target: &Target, action: &str, body, message: &str| {
         let path = format!("{}/{action}", owner.base(&target.uuid));
-        resource::change_at(
-            &target.api,
-            ui,
-            json,
-            (Method::POST, path, Some(body)),
-            message,
-        )
+        resource::change_at(&target.api, ui, (Method::POST, path, Some(body)), message)
     };
     match command {
         Relocate::Move {
@@ -113,7 +107,7 @@ pub fn run(owner: &Owner, command: Relocate, ui: Ui, json: bool) -> Result<()> {
             put(&mut body, "clone_volumes", clone_volumes.then_some(true));
             let message = format!("Copied {noun} {}.", target.uuid);
             let answer = send(&target, "clone", body, &message)?;
-            resource::print_uuid(ui, json, &answer["uuid"], "The copy");
+            resource::print_uuid(ui, &answer["uuid"], "The copy");
         }
     }
     Ok(())

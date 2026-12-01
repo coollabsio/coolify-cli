@@ -142,6 +142,11 @@ impl Ui {
         self.mode == Mode::Rich
     }
 
+    /// The output is JSON (`--format json` or `pretty`).
+    pub fn json(self) -> bool {
+        self.mode == Mode::Json
+    }
+
     /// A person can answer prompts: rich output and a terminal on stdin.
     pub fn can_prompt(self) -> bool {
         self.can_prompt
