@@ -507,7 +507,15 @@ impl Client {
             None if request.method_ref() == Some(&Method::GET) => {
                 self.agent.run(request.body(()).map_err(invalid)?)
             }
-            None => self.agent.run(request.body(Vec::new()).map_err(invalid)?),
+            None => {
+                let request = request.body(Vec::new()).map_err(invalid)?;
+                let request = self
+                    .agent
+                    .configure_request(request)
+                    .timeout_global(Some(timeout))
+                    .build();
+                self.agent.run(request)
+            }
         };
         let mut response = sent.map_err(|e| network_error(&self.host, &e))?;
         let status = response.status().as_u16();
