@@ -102,6 +102,8 @@ Each test prints its `FUZZ_SEED`. Set that variable to repeat a failed run. For 
 
 `tests/races.rs` plays the moments between two requests of one command, with a server that changes its answer at an exact request: a variable, a tag, an application, or a deployment that another client removes after the CLI read it, a conflict that the server reports, and a connection that closes after a change was sent. The CLI must report "not found" or the conflict as the server gave it, and must never send a change a second time. `env sync` must send only the keys of its file, so it cannot undo the change of another client.
 
+`tests/config_races.rs` runs `coolify` commands that change the config of the machine at the same moment: twelve that add a context, eight that add the same name, changes of different parts of one context, and a delete against a rename. No change may be lost, no name may be there twice, and a command that came too late must say why. A lock that stays must end the command after about ten seconds, and a token is not saved when the address of its context changed during the check of the token. `tests/update.rs` runs two updates at once: the binary must be whole.
+
 ### Terminal tests
 
 `tests/terminal.rs` runs the CLI at a pseudo terminal, types into it, and reads the screen (Linux and macOS; it needs `python3` for the pseudo terminal). It covers the connect wizard, a problem and a new answer, the line keys, a paste, the pickers, the question before a delete, Ctrl+C and Esc, Ctrl+Z, and the kill signals, also while the output waits. After each of them the terminal must be as the shell had it. Two more tests check that text from a server can't steer the terminal (in a table and in JSON), and that a table is as wide as the terminal.

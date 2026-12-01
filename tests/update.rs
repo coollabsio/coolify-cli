@@ -9,7 +9,7 @@ use std::{
     fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::{Command, Output, Stdio},
 };
 use tempfile::{TempDir, tempdir};
 
@@ -149,6 +149,62 @@ fn installs_a_checked_release() {
         0o755
     );
     // No staged file is left next to the binary.
+    let names: Vec<_> = fs::read_dir(exe.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["coolify"]);
+}
+
+/// Two updates at the same moment: two terminals, or a script next to a
+/// person. Each one stages its own copy and renames it into place, so the
+/// binary is never half-written: both end without an error, the new binary
+/// is whole, and no staged file is left.
+#[test]
+fn two_updates_at_the_same_time_leave_one_whole_binary() {
+    let (dir, exe, bytes) = setup("9.9.9");
+    let name = archive_name("9.9.9");
+    let sums = format!("{}  {name}\n", sha256(&bytes));
+    let archive: &'static str = Box::leak(format!("/{name}").into_boxed_str());
+    let (url, server) = serve_routes(
+        vec![
+            (archive, response("200 OK", &bytes)),
+            ("/checksums.txt", response("200 OK", sums.as_bytes())),
+        ],
+        4,
+    );
+    let tools = dir.path().join("tools");
+    fs::create_dir_all(&tools).unwrap();
+    // Both run before either one replaces the binary.
+    let start = || {
+        Command::new(&exe)
+            .args(["update", "9.9.9", "--format", "json"])
+            .env("HOME", dir.path().join("home"))
+            .env("COOLIFY_DOWNLOAD_URL", &url)
+            .env("PATH", format!("{}:/usr/bin:/bin", tools.display()))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap()
+    };
+    let children = [start(), start()];
+    for child in children {
+        let out = child.wait_with_output().unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let value: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(value["version"], "9.9.9");
+        assert_eq!(value["updated"], true);
+    }
+    server.join().unwrap();
+    assert_eq!(fs::read_to_string(&exe).unwrap(), "#!/bin/sh\necho 9.9.9\n");
+    assert_eq!(
+        fs::metadata(&exe).unwrap().permissions().mode() & 0o777,
+        0o755
+    );
     let names: Vec<_> = fs::read_dir(exe.parent().unwrap())
         .unwrap()
         .map(|e| e.unwrap().file_name())
