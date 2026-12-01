@@ -7,16 +7,12 @@ app previews get
 app previews logs
 app previews update
 app rollback run
-app run-storage-backup
 app secret-manager get
 app secret-manager import
 app secret-manager keys
 app secret-manager reference
 app secret-manager set
 app secret-manager unset
-app storage delete-backup
-app storage run-backup
-app storage set-backup
 cloud-token delete
 cloud-token update
 cloud-token validate

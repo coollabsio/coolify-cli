@@ -66,7 +66,7 @@ jobs:
       fail-fast: false
       matrix:
         # One group for each tests/live_<group>.rs.
-        group: [core, apps, databases, services, servers, inputs, access]
+        group: [core, apps, databases, services, servers, inputs, access, backups]
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     env:
@@ -82,10 +82,10 @@ jobs:
           COMMIT: ${{ needs.newest.outputs.commit }}
         run: |
           output="$(.github/scripts/coolify-up.sh "$VERSION" "$COMMIT")"
-          # Each token of the output is hidden in the log.
-          while read -r token; do
-            echo "::add-mask::$token"
-          done < <(sed -n 's/^COOLIFY_TOKEN[A-Z_]*=//p' <<< "$output")
+          # Each token and the S3 secret of the output are hidden in the log.
+          while read -r secret; do
+            echo "::add-mask::$secret"
+          done < <(sed -n -E 's/^COOLIFY_(TOKEN[A-Z_]*|TEST_S3_SECRET)=//p' <<< "$output")
           echo "$output" >> "$GITHUB_ENV"
       - name: Run the live tests
         env:

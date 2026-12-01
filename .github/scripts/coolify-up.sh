@@ -15,7 +15,8 @@
 #
 # Output (key=value lines, for $GITHUB_ENV): COOLIFY_URL, COOLIFY_TOKEN (root), the tokens for the
 # tests of permissions and teams (COOLIFY_TOKEN_READ, _WRITE, _DEPLOY, _SENSITIVE, _EXPIRED,
-# _OTHER, and COOLIFY_OTHER_TEAM), and for the server
+# _OTHER, and COOLIFY_OTHER_TEAM), the S3 storage for the backup tests (COOLIFY_TEST_S3_ENDPOINT,
+# _BUCKET, _KEY, _SECRET), and for the server
 # test COOLIFY_TEST_SSH_HOST (this runner as the Coolify container reaches it, other than
 # host.docker.internal) and COOLIFY_TEST_SSH_KEY_FILE (the file of that key).
 set -euo pipefail
@@ -188,7 +189,28 @@ ssh_check /tmp/test-key "$test_host"
 sudo docker exec -u root coolify rm -f /tmp/test-key
 echo "Coolify's container reaches this runner over SSH at $test_host" >&2
 
+# An S3 storage for the backup tests (tests/live_backups.rs): MinIO on the coolify network, so
+# Coolify and its backup containers reach it by name. The same images as in Coolify's own
+# development setup (docker-compose-maxio.dev.yml), with keys of this run and one bucket.
+s3_key="clitest$(openssl rand -hex 6)"
+s3_secret="$(openssl rand -hex 20)"
+sudo docker run -d --name clitest-s3 --network coolify \
+	-e MINIO_ACCESS_KEY="$s3_key" -e MINIO_SECRET_KEY="$s3_secret" \
+	ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z server /data >/dev/null
+# shellcheck disable=SC2016 # The variables are for the shell in the container.
+sudo docker run --rm --network coolify -e KEY="$s3_key" -e SECRET="$s3_secret" --entrypoint /bin/sh \
+	ghcr.io/coollabsio/mx:0.1.0 -c '
+		for _ in $(seq 1 60); do
+			mc alias set local http://clitest-s3:9000 "$KEY" "$SECRET" >/dev/null 2>&1 && break
+			sleep 2
+		done
+		mc mb local/clitest --ignore-existing' >&2
+
 echo "COOLIFY_URL=$url"
+echo "COOLIFY_TEST_S3_ENDPOINT=http://clitest-s3:9000"
+echo "COOLIFY_TEST_S3_BUCKET=clitest"
+echo "COOLIFY_TEST_S3_KEY=$s3_key"
+echo "COOLIFY_TEST_S3_SECRET=$s3_secret"
 echo "COOLIFY_TOKEN=$token"
 for name in READ WRITE DEPLOY SENSITIVE EXPIRED OTHER; do
 	echo "COOLIFY_TOKEN_$name=$(sed -n "s/^$name=//p" <<<"$tinker_output" | tail -n1)"
