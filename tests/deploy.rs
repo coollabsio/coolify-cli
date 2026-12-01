@@ -315,3 +315,46 @@ fn pretty_keeps_logs_and_raw_json() {
         "{\n  \"z\": 1,\n  \"a\": 1e5\n}\n"
     );
 }
+
+/// The answers of a real Coolify: by tag the deployments are in
+/// `details`; an entry without `deployment_uuid` is not a deployment; and
+/// an unknown UUID gets no entry at all.
+#[test]
+fn deploy_reads_every_answer_shape() {
+    let by_tag = r#"{"message":["Application web deployment queued."],"details":[{"resource_uuid":"a1","deployment_uuid":"d1"}]}"#;
+    let (url, server) = serve_body(response("200 OK", by_tag.as_bytes()));
+    let out = run(&url, &["deploy", "tag", " Prod "]);
+    let (head, _) = server.join().unwrap();
+    // Coolify saves tags in lowercase.
+    assert_eq!(head[0], "POST /api/v1/deploy?tag=prod HTTP/1.1");
+    assert_eq!(text(&out), "d1\n");
+
+    let mixed = r#"{"deployments":[{"message":"queued","resource_uuid":"a1","deployment_uuid":"d1"},{"message":"Pull request 7 not found for this resource.","resource_uuid":"a2"}]}"#;
+    let (url, server) = serve_body(response("200 OK", mixed.as_bytes()));
+    let out = run(&url, &["deploy", "uuid", "a1,a2,a3", "--pr", "7"]);
+    server.join().unwrap();
+    assert_eq!(text(&out), "d1\n");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("a2: Pull request 7 not found for this resource."),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("has no resource a3; it was skipped."),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn deploy_refuses_what_coolify_would_misread() {
+    // Pull request 0 would deploy production.
+    let out = run("http://127.0.0.1:1", &["deploy", "uuid", "a1", "--pr", "0"]);
+    assert_eq!(out.status.code(), Some(2));
+    // A tag can't take a pull request.
+    let out = run(
+        "http://127.0.0.1:1",
+        &["deploy", "tag", "prod", "--pr", "3"],
+    );
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("work only with `deploy uuid`"));
+}

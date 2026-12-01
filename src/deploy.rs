@@ -56,7 +56,7 @@ pub struct Options {
     #[arg(long)]
     force: bool,
     /// Deploy the preview of this pull request.
-    #[arg(long, alias = "pr")]
+    #[arg(long, alias = "pr", value_parser = clap::value_parser!(u32).range(1..=2_147_483_647))]
     pull_request_id: Option<u32>,
     /// The image tag of a Docker image preview (needs --pull-request-id).
     #[arg(long, requires = "pull_request_id")]
@@ -213,6 +213,7 @@ fn deploy(
     ui: Ui,
     json: bool,
     what: &str,
+    asked: &[String],
     options: &Options,
 ) -> Result<()> {
     let path = format!("/deploy?{what}{}", options.query());
@@ -221,34 +222,59 @@ fn deploy(
         outln!("{answer}");
         return Ok(());
     }
-    let started = answer["deployments"]
+    // By UUID the answer has `deployments`, one entry per resource it
+    // found; by tag it has `details` and a list of messages. An entry has a
+    // `deployment_uuid` only when a deployment started: a service has none,
+    // and neither has a preview that doesn't exist.
+    let entries: Vec<Value> = answer["deployments"]
         .as_array()
-        .map(Vec::as_slice)
+        .or_else(|| answer["details"].as_array())
+        .cloned()
         .unwrap_or_default();
+    let started = entries
+        .iter()
+        .filter(|e| e["deployment_uuid"].is_string())
+        .count();
     if ui.rich() {
-        let count = started.len();
-        let noun = if count == 1 {
+        let noun = if started == 1 {
             "deployment"
         } else {
             "deployments"
         };
         ui.say(
             crate::ui::Face::Happy,
-            &format!("Started {count} {noun} on {label}."),
+            &format!("Started {started} {noun} on {label}."),
         );
-    }
-    let columns = &[
-        col("DEPLOYMENT", "deployment_uuid"),
-        col("RESOURCE", "resource_uuid"),
-        col("MESSAGE", "message"),
-    ];
-    if ui.rich() {
-        resource::table_only(ui, started, columns);
-    } else {
-        for item in started {
-            if let Some(uuid) = item["deployment_uuid"].as_str() {
-                outln!("{uuid}");
+        let columns = &[
+            col("DEPLOYMENT", "deployment_uuid"),
+            col("RESOURCE", "resource_uuid"),
+            col("MESSAGE", "message"),
+        ];
+        resource::table_only(ui, &entries, columns);
+        for message in answer["message"].as_array().into_iter().flatten() {
+            if let Some(message) = message.as_str() {
+                ui.note(message);
             }
+        }
+    } else {
+        for entry in &entries {
+            match entry["deployment_uuid"].as_str() {
+                Some(uuid) => crate::ui::line(uuid),
+                // Not a deployment: say on stderr what Coolify did instead.
+                None => ui.warn(&Error::api(format!(
+                    "{}: {}",
+                    entry["resource_uuid"].as_str().unwrap_or("?"),
+                    entry["message"].as_str().unwrap_or("no deployment started")
+                ))),
+            }
+        }
+    }
+    // Coolify leaves out a UUID that it doesn't know, without an error.
+    for uuid in asked {
+        if !entries.iter().any(|e| e["resource_uuid"] == uuid.as_str()) {
+            ui.warn(&Error::not_found(format!(
+                "{label} has no resource {uuid}; it was skipped."
+            )));
         }
     }
     Ok(())
@@ -264,6 +290,7 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
                 ui,
                 json,
                 &format!("uuid={}", uuids.join(",")),
+                &uuids,
                 &options,
             )
         }
@@ -276,6 +303,7 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
                 ui,
                 json,
                 &format!("uuid={}", uuids.join(",")),
+                &uuids,
                 &options,
             )
         }
@@ -296,18 +324,30 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
                 ui,
                 json,
                 &format!("uuid={}", uuids.join(",")),
+                &uuids,
                 &options,
             )
         }
         Deploy::Tag { tags, options } => {
+            if options.pull_request_id.is_some() || options.docker_tag.is_some() {
+                crate::conflict(
+                    "deploy tag",
+                    "--pull-request-id and --docker-tag work only with `deploy uuid`, `name`, or `batch`",
+                );
+            }
             let (client, label) = crate::client(&options.api)?;
-            let tags: Vec<String> = tags.iter().map(|t| resource::encode(t)).collect();
+            // Coolify saves tag names in lowercase.
+            let tags: Vec<String> = tags
+                .iter()
+                .map(|t| resource::encode(&t.trim().to_lowercase()))
+                .collect();
             deploy(
                 client,
                 &label,
                 ui,
                 json,
                 &format!("tag={}", tags.join(",")),
+                &[],
                 &options,
             )
         }
