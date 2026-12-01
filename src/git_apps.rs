@@ -239,14 +239,27 @@ fn github_repos(app: &App, ui: Ui, json: bool) -> Result<()> {
         &format!("Looking up repositories on {label}…"),
         format!("{base}/{id}/repositories"),
     )?;
-    print_list(
-        &value,
-        "repositories",
+    // GitHub sends about 80 fields for each repository.
+    let columns = &[
+        col("NAME", "full_name"),
+        col("PRIVATE", "private"),
+        col("DEFAULT BRANCH", "default_branch"),
+    ];
+    if json {
+        outln!("{value}");
+        return Ok(());
+    }
+    let items = value["repositories"]
+        .as_array()
+        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
+    resource::table(
         ui,
         &label,
-        json,
         &Noun("repository", "repositories"),
-    )
+        items,
+        columns,
+    );
+    Ok(())
 }
 
 fn github_branches(app: &App, repository: &str, ui: Ui, json: bool) -> Result<()> {

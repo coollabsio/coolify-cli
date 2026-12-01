@@ -92,14 +92,17 @@ fn github_apps() {
             ("GET /api/v1/github-apps", list.clone()),
             (
                 "GET /api/v1/github-apps/5/repositories",
-                response("200 OK", br#"{"repositories":[{"id":1,"name":"shop"}]}"#),
+                response(
+                    "200 OK",
+                    br#"{"repositories":[{"id":1,"name":"shop","full_name":"acme/shop","private":true,"default_branch":"main","archive_url":"x"}]}"#,
+                ),
             ),
         ],
         2,
     );
     assert_eq!(
         ok(&run(&url, &["github", "repos", "5"], "")),
-        "ID\tNAME\n1\tshop\n"
+        "NAME\tPRIVATE\tDEFAULT BRANCH\nacme/shop\ttrue\tmain\n"
     );
     server.join().unwrap();
     let (url, server) = serve_requests(

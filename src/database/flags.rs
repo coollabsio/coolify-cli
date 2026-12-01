@@ -137,6 +137,12 @@ pub struct CreateFields {
     /// The MongoDB root user.
     #[arg(long)]
     pub mongo_root_username: Option<String>,
+    /// The MongoDB root password.
+    #[arg(long)]
+    pub mongo_root_password: Option<String>,
+    /// The MongoDB database.
+    #[arg(long)]
+    pub mongo_database: Option<String>,
     /// A mongod.conf file, or `-` for stdin.
     #[arg(long, value_name = "FILE")]
     pub mongo_conf: Option<String>,
@@ -236,6 +242,12 @@ impl CreateFields {
             "mongo_initdb_root_username",
             self.mongo_root_username.as_ref(),
         );
+        put(
+            body,
+            "mongo_initdb_root_password",
+            self.mongo_root_password.as_ref(),
+        );
+        put(body, "mongo_initdb_database", self.mongo_database.as_ref());
         if let Some(file) = &self.mongo_conf {
             put(body, "mongo_conf", Some(conf(file)?));
         }
@@ -283,6 +295,8 @@ impl CreateFields {
         "mysql_database",
         "mysql_conf",
         "mongo_initdb_root_username",
+        "mongo_initdb_root_password",
+        "mongo_initdb_database",
         "mongo_conf",
         "sqlite_databases",
     ];
@@ -699,7 +713,11 @@ mod tests {
                             && (key.starts_with("is_public") || key.starts_with("public_port")))
                     }
                 };
-                if applies {
+                // Coolify's controller takes these two on create (its
+                // allowed fields for MongoDB); the spec leaves them out.
+                let unlisted =
+                    matches!(*key, "mongo_initdb_root_password" | "mongo_initdb_database");
+                if applies && !unlisted {
                     assert!(!fields[key].is_null(), "create {engine} has no {key}");
                 }
             }

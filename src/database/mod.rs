@@ -401,6 +401,10 @@ fn create(args: &CreateArgs, ui: Ui, json: bool) -> Result<()> {
             return Err(Error::config("A SQLite database can't be public."));
         }
     }
+    // Without a port, Coolify saves the database as private, without an error.
+    if fields.get("is_public") == Some(&Value::Bool(true)) && !fields.contains_key("public_port") {
+        crate::needs("database create", "--public-port with --is-public");
+    }
     let mut body = Map::new();
     args.extra.put(&mut body)?;
     put(&mut body, "server_uuid", Some(&args.server_uuid));

@@ -248,3 +248,23 @@ fn s3_and_cloud_init() {
     assert_eq!(ok(&out), "UUID\tNAME\tUPDATED\nci1\tbase\t2026-11-27\n");
     needs_yes(&["cloud-init", "delete", "ci1"]);
 }
+
+/// Coolify answers 200 to a storage check that failed; the CLI must not
+/// report success.
+#[test]
+fn a_failed_s3_check_is_an_error() {
+    let (out, _, _) = call(
+        &["s3", "validate", "s1"],
+        "",
+        "200 OK",
+        r#"{"valid":false,"message":"Could not connect: InvalidAccessKeyId"}"#,
+    );
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("can't use storage s1: Could not connect: InvalidAccessKeyId"),
+        "{stderr}"
+    );
+    let (out, _, _) = call(&["s3", "validate", "s1"], "", "200 OK", r#"{"valid":true}"#);
+    assert_eq!(ok(&out), "Coolify can reach storage s1.\n");
+}

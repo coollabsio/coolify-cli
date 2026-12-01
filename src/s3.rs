@@ -231,8 +231,17 @@ pub fn run(command: S3, ui: Ui, json: bool) -> Result<()> {
                 format!("/s3-storages/{}/validate", target.uuid),
                 None,
             );
+            // Coolify answers 200 also when the check fails.
+            let answer = resource::send(client, &label, ui, request)?;
+            if answer["valid"] == false {
+                let reason = answer["message"].as_str().unwrap_or("the check failed");
+                return Err(Error::api(format!(
+                    "Coolify can't use storage {}: {reason}",
+                    target.uuid
+                )));
+            }
             let message = format!("Coolify can reach storage {}.", target.uuid);
-            resource::change(client, &label, ui, json, request, &message)?;
+            resource::report(ui, json, &answer, &message);
             Ok(())
         }
     }

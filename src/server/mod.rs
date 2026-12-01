@@ -32,7 +32,7 @@ const FIELDS: &[Column] = &[
     col("User", "user"),
     col("Port", "port"),
     col("Role", "settings.server_role"),
-    col("Proxy", "proxy_type"),
+    col("Proxy", "proxy.type"),
     col("Reachable", "settings.is_reachable"),
     col("Usable", "settings.is_usable"),
     col("Docker", "settings.docker_version"),
@@ -517,6 +517,12 @@ mod tests {
         };
         let server = &schemas["Server"];
         for c in COLUMNS.iter().chain(FIELDS) {
+            // The spec lists `proxy_type`, but a real Coolify (4.7.10)
+            // sends the type only inside the `proxy` object.
+            if c.key == "proxy.type" {
+                assert!(has(server, "proxy"));
+                continue;
+            }
             assert!(has(server, c.key), "Server has no {}", c.key);
         }
         for (path, columns) in [

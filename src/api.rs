@@ -226,10 +226,8 @@ fn field_errors(body: &[u8]) -> Option<String> {
 }
 
 pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
-    let reason = serde_json::from_slice::<Value>(body)
-        .ok()
-        .and_then(|v| v["message"].as_str().map(str::to_owned))
-        .unwrap_or_default();
+    let parsed = serde_json::from_slice::<Value>(body).unwrap_or(Value::Null);
+    let reason = parsed["message"].as_str().unwrap_or_default().to_owned();
     // Coolify's own reason, short. `Error::new` drops control characters.
     let said: Option<String> = Some(reason.trim())
         .filter(|r| !r.is_empty())
@@ -291,8 +289,17 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
         _ => match said {
             Some(said) => {
                 let error = Error::api(format!("{host} answered with {status}: {said}"));
+                // A DNS record that exists already: the two values that
+                // `dns replace` needs.
+                let conflict = &parsed["conflict"];
                 if said.contains("force_domain_override") {
                     error.hint("To take the domain anyway, add --set force_domain_override=true.")
+                } else if let (Some(id), Some(current)) =
+                    (conflict["record_id"].as_str(), conflict["current"].as_str())
+                {
+                    error.hint(format!(
+                        "To replace it, use coolify dns replace with --record-id {id} --current {current}."
+                    ))
                 } else {
                     error
                 }

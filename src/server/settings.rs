@@ -62,7 +62,8 @@ pub enum DockerCleanup {
     Get(Target),
     /// Change the Docker cleanup settings. Only the given values change.
     Update(DockerCleanupUpdate),
-    /// Run a Docker cleanup now.
+    /// Run a Docker cleanup now. It deletes unused volumes and networks
+    /// only with the flags below, whatever the saved settings say.
     Run {
         #[command(flatten)]
         target: Target,
@@ -156,15 +157,17 @@ pub fn docker_cleanup(command: DockerCleanup, ui: Ui, json: bool) -> Result<()> 
                 resource::confirm(ui, yes, "server docker-cleanup run", &question)?;
             }
             let mut body = Map::new();
+            // Both always sent: without them, Coolify uses the server's
+            // saved cleanup settings, which can delete volumes unasked.
             put(
                 &mut body,
                 "delete_unused_volumes",
-                delete_unused_volumes.then_some(true),
+                Some(delete_unused_volumes),
             );
             put(
                 &mut body,
                 "delete_unused_networks",
-                delete_unused_networks.then_some(true),
+                Some(delete_unused_networks),
             );
             let message = format!("Started a Docker cleanup on server {}.", target.uuid);
             let request = (Method::POST, "docker-cleanup/run", Some(body));

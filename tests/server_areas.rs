@@ -98,7 +98,10 @@ fn docker_cleanup_sends_only_the_given_flags() {
     );
     ok(&out);
     assert_eq!(line, "POST /api/v1/servers/s1/docker-cleanup/run HTTP/1.1");
-    assert_eq!(body(&sent), json!({"delete_unused_networks": true}));
+    assert_eq!(
+        body(&sent),
+        json!({"delete_unused_networks": true, "delete_unused_volumes": false})
+    );
 
     let runs = r#"[{"uuid":"e1","status":"success","finished_at":"2026-11-30","message":"ok"}]"#;
     let (out, line, _) = call(

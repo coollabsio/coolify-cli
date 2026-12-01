@@ -54,6 +54,27 @@ impl Kind {
     }
 }
 
+/// The instance email settings that Coolify saves (the `FIELDS` of its
+/// `InstanceEmailSettingsController`).
+const EMAIL_FIELDS: &[&str] = &[
+    "smtp_enabled",
+    "smtp_from_address",
+    "smtp_from_name",
+    "notification_from_address",
+    "notification_from_name",
+    "smtp_host",
+    "smtp_port",
+    "smtp_encryption",
+    "smtp_username",
+    "smtp_password",
+    "smtp_timeout",
+    "smtp_ehlo_domain",
+    "resend_enabled",
+    "resend_api_key",
+    "resend_from_address",
+    "resend_from_name",
+];
+
 /// The columns of the audit log; `--format json` has all fields.
 const AUDIT_COLUMNS: &[Column] = &[
     col("ID", "id"),
@@ -203,14 +224,30 @@ pub fn settings(command: Settings, ui: Ui, json: bool) -> Result<()> {
                 "/settings/email",
             )
         }
-        Email::Update { json: fields, api } => patch_json(
-            &api,
-            "/settings/email".to_owned(),
-            &fields,
-            "Updated the email settings.",
-            ui,
-            json,
-        ),
+        Email::Update { json: fields, api } => {
+            // Coolify drops a field it doesn't know and still answers 200,
+            // so a typing error would look like a saved setting.
+            let body = resource::json_object(&fields)?;
+            if let Some(unknown) = body.keys().find(|k| !EMAIL_FIELDS.contains(&k.as_str())) {
+                return Err(Error::config(format!("{unknown} isn't an email setting."))
+                    .hint(format!("The settings are: {}.", EMAIL_FIELDS.join(", "))));
+            }
+            let (client, label) = crate::client(&api)?;
+            let request = (
+                Method::PATCH,
+                "/settings/email".to_owned(),
+                Some(Value::Object(body)),
+            );
+            resource::change(
+                client,
+                &label,
+                ui,
+                json,
+                request,
+                "Updated the email settings.",
+            )?;
+            Ok(())
+        }
     }
 }
 
@@ -380,7 +417,21 @@ pub fn vulnerabilities(command: Vulnerabilities, ui: Ui, json: bool) -> Result<(
                 path,
             )?;
             let noun = Noun("resource", "resources");
-            print_items(&value, "resources", (ui, &label, json), &noun, None)
+            let columns = &[
+                col("UUID", "uuid"),
+                col("NAME", "name"),
+                col("TYPE", "type"),
+                col("STATUS", "security.label"),
+                col("PROBLEMS", "security.problem_count"),
+                col("NEXT STEP", "security.action"),
+            ];
+            print_items(
+                &value,
+                "resources",
+                (ui, &label, json),
+                &noun,
+                Some(columns),
+            )
         }
         Vulnerabilities::Show {
             kind,
@@ -416,7 +467,25 @@ pub fn vulnerabilities(command: Vulnerabilities, ui: Ui, json: bool) -> Result<(
                 path,
             )?;
             let noun = Noun("finding", "findings");
-            print_items(&value, "findings", (ui, &label, json), &noun, None)
+            let columns = &[
+                col("ID", "display_id"),
+                col("SEVERITY", "severity"),
+                col("PACKAGE", "package"),
+                col("VERSION", "version"),
+                col("FIXED IN", "fixed_in"),
+                col("STATE", "state"),
+                col("TITLE", "title"),
+            ];
+            print_items(&value, "findings", (ui, &label, json), &noun, Some(columns))?;
+            // The list is one page of all findings.
+            let page = &value["pagination"];
+            if let (false, true, Some(total)) = (json, ui.rich(), page["total"].as_u64()) {
+                ui.note(&format!(
+                    "Page {} of {total} findings; --page shows more.",
+                    page["page"].as_u64().unwrap_or(1)
+                ));
+            }
+            Ok(())
         }
     }
 }
@@ -538,6 +607,60 @@ fn send(
     Ok(())
 }
 
+/// `dns get`: the domains of a resource with their DNS providers and the
+/// records that Coolify made.
+fn dns_status(owner: &str, uuid: &str, api: &ApiArgs, ui: Ui, json: bool) -> Result<()> {
+    let (client, label) = crate::client(api)?;
+    let value = resource::fetch(
+        client,
+        ui,
+        &format!("Looking up the DNS records on {label}…"),
+        format!("/{owner}/{uuid}/dns"),
+    )?;
+    if json {
+        outln!("{value}");
+        return Ok(());
+    }
+    // One row for each domain: who manages its zone, and the
+    // records that Coolify made for it.
+    let list = |items: &Value, text: &dyn Fn(&Value) -> String| {
+        let items = items.as_array().map(Vec::as_slice).unwrap_or_default();
+        items.iter().map(text).collect::<Vec<_>>().join(", ")
+    };
+    let text = |value: &Value| resource::safe(value.as_str().unwrap_or_default());
+    let rows: Vec<Vec<String>> = value["hostnames"]
+        .as_array()
+        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?
+        .iter()
+        .map(|host| {
+            vec![
+                text(&host["hostname"]),
+                list(&host["providers"], &|p| {
+                    format!(
+                        "{} ({})",
+                        text(&p["integration_token_name"]),
+                        text(&p["zone"])
+                    )
+                }),
+                list(&host["records"], &|r| {
+                    format!("{} {}", text(&r["type"]), text(&r["address"]))
+                }),
+            ]
+        })
+        .collect();
+    if ui.rich() {
+        ui.say(
+            crate::ui::Face::Happy,
+            &format!("DNS of {owner} {uuid} on {label}."),
+        );
+    }
+    ui.table(&["HOSTNAME", "PROVIDER", "RECORDS"], &rows);
+    if let (true, Some(address)) = (ui.rich(), value["default_address"].as_str()) {
+        ui.note(&format!("New records point to {address}."));
+    }
+    Ok(())
+}
+
 pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
     match command {
         Dns::Zones(api) => {
@@ -556,17 +679,7 @@ pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
             resource::auto_table(ui, &label, &Noun("zone", "zones"), items);
             Ok(())
         }
-        Dns::Get { owner, uuid, api } => {
-            let (client, label) = crate::client(&api)?;
-            resource::show_all(
-                client,
-                &label,
-                ui,
-                json,
-                "DNS records",
-                &format!("/{}/{uuid}/dns", owner.path()),
-            )
-        }
+        Dns::Get { owner, uuid, api } => dns_status(owner.path(), &uuid, &api, ui, json),
         Dns::Create(record) => {
             let path = format!("/{}/{}/dns", record.owner.path(), record.uuid);
             let message = format!("Created the DNS record of {}.", record.hostname);
@@ -610,10 +723,11 @@ pub fn dns(command: Dns, ui: Ui, json: bool) -> Result<()> {
                 "dns release",
                 &format!("Release the DNS record of {hostname}?"),
             )?;
+            // Always sent: without it, Coolify deletes the record.
             let query = if delete_record {
                 "?delete_record=true"
             } else {
-                ""
+                "?delete_record=false"
             };
             let path = format!(
                 "/{}/{uuid}/dns/{}{query}",

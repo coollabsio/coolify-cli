@@ -2101,6 +2101,8 @@ Usage: coolify database create [OPTIONS] --server-uuid <SERVER_UUID> --project-u
   --mysql-database <MYSQL_DATABASE>  The MySQL database
   --mysql-conf <FILE>  A MySQL configuration file, or `-` for stdin
   --mongo-root-username <MONGO_ROOT_USERNAME>  The MongoDB root user
+  --mongo-root-password <MONGO_ROOT_PASSWORD>  The MongoDB root password
+  --mongo-database <MONGO_DATABASE>  The MongoDB database
   --mongo-conf <FILE>  A mongod.conf file, or `-` for stdin
   --sqlite-databases <SQLITE_DATABASES>  The SQLite database file names, comma-separated
   --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
@@ -2700,7 +2702,7 @@ Usage: coolify teams [OPTIONS] <COMMAND>
 
 ## coolify teams list
 
-List the teams of the token's user
+List the teams that the token can see
 
 Usage: coolify teams list [OPTIONS]
 
@@ -3748,7 +3750,7 @@ Usage: coolify server docker-cleanup update [OPTIONS] <--frequency <FREQUENCY>|-
 
 ## coolify server docker-cleanup run
 
-Run a Docker cleanup now
+Run a Docker cleanup now. It deletes unused volumes and networks only with the flags below, whatever the saved settings say
 
 Usage: coolify server docker-cleanup run [OPTIONS] <UUID>
 

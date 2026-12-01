@@ -82,7 +82,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `server remove` asks first; see [Deleting](#deleting).
 - `server add` prints `Added server NAME.` and then the new UUID on its own line. With `--format json`, it prints the API answer (`{"uuid":"…"}`).
 - `server update` drops `--is-terminal-enabled`: the API doesn't accept that field. It adds `--wildcard-domain` and `--timezone`.
-- `server docker-cleanup`, `log-drains`, `sentinel`, `cloudflare-tunnel`, and `proxy` keep their sub-commands and flags. Set a flag to false with `=`, as in v1: `--force=false`. `--proxy-type` accepts any case (`TRAEFIK` or `traefik`), and adds `nginx`. **Breaking:** `server docker-cleanup run --delete-unused-volumes` asks first, because unused volumes include the volumes of stopped resources; without a terminal it needs `--yes`.
+- `server docker-cleanup`, `log-drains`, `sentinel`, `cloudflare-tunnel`, and `proxy` keep their sub-commands and flags. Set a flag to false with `=`, as in v1: `--force=false`. `--proxy-type` accepts any case (`TRAEFIK` or `traefik`), and adds `nginx`. `server docker-cleanup run` deletes unused volumes and networks only with its flags; v1 left them out of the request, and Coolify then used the server's saved settings. **Breaking:** `server docker-cleanup run --delete-unused-volumes` asks first, because unused volumes include the volumes of stopped resources; without a terminal it needs `--yes`.
 - `server log-drains update --json` and `server sentinel update --json` also accept `-` to read the JSON from stdin, so keys in it stay out of shell history. `server proxy set-config --configuration-file -` reads stdin too.
 - `server proxy update` adds `--error-page` and `--certificate-resolver`.
 - `server registry logout` asks first, like v1. `-f` and `--force` still skip the question; `--yes` (`-y`) does the same.
@@ -99,6 +99,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 - `resource list`, `teams` (`list`, `get`, `current`, `members list`, `update`), `private-key` (`list`, `get`, `add`, `update`, `remove`), `cloud-token` (`list`, `get`, `create`, `update`, `delete`, `validate`), `s3` (`list`, `get`, `create`, `update`, `delete`, `validate`), and `cloud-init` (`list`, `get`, `create`, `update`, `delete`) keep their names, arguments, and flags.
 - `cloud-init create` and `update`: `--script -` reads the script from stdin, as `-` does for other values; v1 saved the text `-`. `cloud-init list` leaves the scripts out; `get` and `--format json` show them.
+- `s3 validate` fails (exit 1) when Coolify's check fails; Coolify answers 200 for a failed check, which v1 reported as success. `teams get` no longer shows a server limit, which Coolify doesn't send, and `server get` shows the proxy type.
 - **Breaking:** `private-key remove`, `cloud-token delete`, `s3 delete`, and `cloud-init delete` now ask first; v1 didn't. Without a terminal they need `--yes` (`-f` and `--force` work too).
 - Secrets no longer need to be arguments: `private-key add NAME -` reads the key from stdin, `cloud-token create --provider-token -` and `s3 create --secret -` read stdin, and at a terminal `cloud-token create` asks for the token, hidden.
 - `private-key list` and `get` hide the private key unless `-s` is set.
@@ -124,7 +125,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 - `notification` (also `notifications`) keeps `get CHANNEL` and `update CHANNEL --json`; `settings email get` and `update --json`, `audit list` (with `--per-page`, `--page`, `--search`, `--action`, `--source`), and `mcp enable` and `disable` stay too.
 - `--json -` reads the JSON from stdin. Webhook URLs, tokens, and keys in the settings show as `********` unless `-s` is set.
-- New: `vulnerabilities list` and `vulnerabilities show app|service|database UUID`, and `dns` (`zones`, `get`, `create`, `replace`, `release`) for Cloudflare records of domains.
+- New: `vulnerabilities list` and `vulnerabilities show app|service|database UUID`, and `dns` (`zones`, `get`, `create`, `replace`, `release`) for Cloudflare records of domains. `dns release` deletes the Cloudflare record only with `--delete-record`, and a record that exists already (409) shows the `--record-id` and `--current` that `dns replace` needs.
 
 ## Applications
 
@@ -170,7 +171,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `database` (also `databases`, `db`) keeps `list`, `get`, `create TYPE`, `update`, `delete`, `start`, `stop`, `restart`, `logs`, `move`, `clone`, `run-storage-backup`, `env`, `storage`, and `tag`, with the same arguments and flags.
 - `database get` hides passwords and connection URLs (`internal_db_url`, `external_db_url`) unless `-s` is set.
 - `database create` checks before it sends anything that each engine flag fits the type: `--mysql-user` with `postgresql` is an error, and so is a public SQLite database. Without password flags, Coolify generates the passwords; prefer that to a password in an argument. New: `--postgres-conf`, `--redis-conf`, and the other `--*-conf FILE` flags (`-` reads stdin), and the limits and engine fields of the API.
-- **Breaking:** `database create` drops `--mongo-database` and `--mongo-root-password`: the API's create doesn't take them. Set them with `database update`.
+- `database create mongodb` keeps `--mongo-database` and `--mongo-root-password`. **Breaking:** `database create --is-public` needs `--public-port`; without a port, Coolify saved the database as private without an error.
 - `database update` adds the engine fields, health checks, limits, `--is-log-drain-enabled`, and `--set` and `--json`.
 - `database delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks`, and adds `--delete-backups`.
 - `database backup` (also `backups`) keeps `list`, `create`, `update`, `delete`, `executions`, `delete-execution`, and `trigger`, with the same flags. `delete` and `delete-execution` ask first, like v1; `-f` and `--force` skip the question. New: `--s3-storage-uuids`, `--backup-now`, `--missing-backup-notification-days`, and `--timeout` on `update`.

@@ -106,8 +106,15 @@ fn audit_mcp_and_vulnerabilities() {
 fn dns_records() {
     let (_, line, _) = call(&["dns", "zones"], "", "[]");
     assert_eq!(line, "GET /api/v1/dns/zones");
-    let (_, line, _) = call(&["dns", "get", "service", "v1"], "", r#"{"hostnames":[]}"#);
+    let status = r#"{"default_address":"203.0.113.5","hostnames":[{"hostname":"shop.example.com",
+        "providers":[{"integration_token_name":"cf","zone":"example.com"}],
+        "records":[{"type":"A","address":"203.0.113.5","owned":true}]}]}"#;
+    let (out, line, _) = call(&["dns", "get", "service", "v1"], "", status);
     assert_eq!(line, "GET /api/v1/services/v1/dns");
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "HOSTNAME\tPROVIDER\tRECORDS\nshop.example.com\tcf (example.com)\tA 203.0.113.5\n"
+    );
     let (_, line, sent) = call(
         &[
             "dns",
@@ -373,4 +380,36 @@ fn saved_plain_http_contexts_warn() {
         stderr.contains("sends its token over plain HTTP"),
         "{stderr}"
     );
+}
+
+/// Defaults that Coolify would choose the destructive way are always sent.
+#[test]
+fn destructive_defaults_are_sent_explicitly() {
+    let (_, line, _) = call(
+        &["dns", "release", "app", "a1", "old.example.com", "-y"],
+        "",
+        "{}",
+    );
+    assert_eq!(
+        line,
+        "DELETE /api/v1/applications/a1/dns/old.example.com?delete_record=false"
+    );
+    let (_, _, sent) = call(&["server", "docker-cleanup", "run", "s1"], "", "{}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap(),
+        json!({"delete_unused_volumes": false, "delete_unused_networks": false})
+    );
+    // An unknown email setting would be dropped by Coolify with a 200.
+    let f = Fixture::new("http://127.0.0.1:1");
+    let out = f.run(&[
+        "settings",
+        "email",
+        "update",
+        "--json",
+        r#"{"smtp_hots":"x"}"#,
+        "--context",
+        "second",
+    ]);
+    assert_eq!(out.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("smtp_hots isn't an email setting."));
 }

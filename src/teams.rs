@@ -31,7 +31,6 @@ const TEAM_FIELDS: &[Column] = &[
     col("Personal", "personal_team"),
     col("Build server fallback", "is_build_server_fallback_enabled"),
     col("Scan images on new servers", "scan_images_on_new_servers"),
-    col("Server limit", "custom_server_limit"),
 ];
 
 const MEMBERS: &[Column] = &[col("ID", "id"), col("NAME", "name"), col("EMAIL", "email")];
@@ -45,7 +44,7 @@ pub enum Resource {
 
 #[derive(Subcommand)]
 pub enum Teams {
-    /// List the teams of the token's user.
+    /// List the teams that the token can see.
     List(ApiArgs),
     /// Show a team.
     Get {
