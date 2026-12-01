@@ -48,6 +48,53 @@ fn count_of(live: &Live, app: &str, key: &str) -> usize {
         .count()
 }
 
+/// Checks a variable that clients added at the same moment, and leaves it
+/// there once.
+///
+/// Coolify looks for the key and then adds the variable, without a lock, so
+/// two clients can both add it (seen with Coolify 4.5 and 4.6). The CLI
+/// can't prevent that. What it must do then: refuse each command by key
+/// with the UUIDs, change nothing, and repair it with deletes by UUID.
+fn one_after_the_race(live: &Live, app: &str, key: &str) {
+    let all = live.json(format!("app env list {app}"));
+    let uuids = |preview: bool| -> Vec<String> {
+        let same = |item: &&Value| item["key"] == key && (item["is_preview"] == true) == preview;
+        all.as_array()
+            .unwrap()
+            .iter()
+            .filter(same)
+            .map(|item| item["uuid"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let normal = uuids(false);
+    assert!(!normal.is_empty(), "{key} is not there");
+    if normal.len() > 1 {
+        eprintln!("Coolify added {key} {} times", normal.len());
+        for command in [
+            format!("app env get {app} {key}"),
+            format!("app env update {app} {key} --value guessed"),
+            format!("app env update {app} {} --value guessed", normal[1]),
+            format!("app env delete {app} {key} --yes"),
+        ] {
+            let said = live.fails(command.as_str(), 1);
+            assert!(
+                normal.iter().all(|uuid| said.contains(uuid.as_str())),
+                "{command}: {said}"
+            );
+        }
+        assert_eq!(
+            count_of(live, app, key),
+            normal.len(),
+            "a refused command changed something"
+        );
+    }
+    // The copies for previews, which Coolify makes by itself, go the same way.
+    for extra in normal.iter().skip(1).chain(uuids(true).iter().skip(1)) {
+        live.ok(format!("app env delete {app} {extra} --yes"));
+    }
+    assert_eq!(count_of(live, app, key), 1, "{key} after the repair");
+}
+
 /// Two clients change different settings of one application, again and
 /// again, at the same time. No change of one undoes a change of the other:
 /// the CLI sends only the setting that it was asked to change.
@@ -162,8 +209,11 @@ fn many_clients_write_one_value() {
     }
 }
 
-/// Many clients create the same thing at the same time. One of them makes
-/// it and the others are told that it is there; it is never there twice.
+/// Many clients create the same thing at the same time. Each one makes it
+/// or is told that it is there, and it is there at the end. A tag is never
+/// there twice. Coolify can add a variable or an environment twice (it
+/// looks, then adds, without a lock): the CLI must then say so and not
+/// guess, see `one_after_the_race`.
 #[test]
 fn many_clients_create_the_same_thing() {
     const CLIENTS: usize = 8;
@@ -182,11 +232,7 @@ fn many_clients_create_the_same_thing() {
         results.contains(&0),
         "no client could create the variable: {results:?}"
     );
-    assert_eq!(
-        count_of(&live, &app, "ONLY_ONE"),
-        1,
-        "the variable is there more than once"
-    );
+    one_after_the_race(&live, &app, "ONLY_ONE");
     // The commands by key still mean that one variable.
     live.ok(format!("app env update {app} ONLY_ONE --value y"));
     assert_eq!(
@@ -217,7 +263,29 @@ fn many_clients_create_the_same_thing() {
         .iter()
         .filter(|item| item["name"] == "staging")
         .count();
-    assert_eq!(named, 1, "{environments}");
+    assert!(named >= 1, "{environments}");
+
+    // Two `env sync` of one new file.
+    let path = live.home.path().join("twice.env");
+    std::fs::write(&path, "SYNC_A=1\nSYNC_B=2\nSYNC_C=3\n").unwrap();
+    let sync = vec![
+        "app".to_owned(),
+        "env".to_owned(),
+        "sync".to_owned(),
+        app.clone(),
+        "--file".to_owned(),
+        path.to_str().unwrap().to_owned(),
+    ];
+    let commands = vec![sync; 2];
+    let results = codes(&commands, &live.at_once(&commands));
+    assert!(
+        results.iter().all(|code| matches!(code, 0 | 1)),
+        "{results:?}"
+    );
+    assert!(results.contains(&0), "no sync worked: {results:?}");
+    for key in ["SYNC_A", "SYNC_B", "SYNC_C"] {
+        one_after_the_race(&live, &app, key);
+    }
 
     // A tag of the team.
     let name = Live::name("once");
@@ -292,8 +360,9 @@ fn a_delete_while_others_work() {
 }
 
 /// `env sync` reads the variables, then sends its file. Another client
-/// adds and changes other variables during many syncs: none of them is
-/// lost, and no key is there twice.
+/// adds and changes other variables during each sync: none of them is
+/// lost, and no key is there twice. (Two syncs of one file at the same
+/// moment are in `many_clients_create_the_same_thing`.)
 #[test]
 fn a_sync_keeps_what_another_client_adds() {
     let Some(live) = Live::start() else { return };
@@ -306,17 +375,14 @@ fn a_sync_keeps_what_another_client_adds() {
     std::fs::write(&path, &file).unwrap();
     let path = path.to_str().unwrap().to_owned();
     for round in 0..4 {
-        let mut commands = vec![
-            vec![
-                "app".to_owned(),
-                "env".to_owned(),
-                "sync".to_owned(),
-                app.clone(),
-                "--file".to_owned(),
-                path.clone()
-            ];
-            2
-        ];
+        let mut commands = vec![vec![
+            "app".to_owned(),
+            "env".to_owned(),
+            "sync".to_owned(),
+            app.clone(),
+            "--file".to_owned(),
+            path.clone(),
+        ]];
         commands.push(words(&format!(
             "app env create {app} --key OTHER_{round} --value mine-{round}"
         )));
@@ -331,8 +397,9 @@ fn a_sync_keeps_what_another_client_adds() {
             results.iter().all(|code| matches!(code, 0 | 1)),
             "round {round}: {results:?}"
         );
+        assert_eq!(results[0], 0, "round {round}: the sync failed");
         assert_eq!(
-            results[2], 0,
+            results[1], 0,
             "round {round}: the other client could not add its variable"
         );
     }
