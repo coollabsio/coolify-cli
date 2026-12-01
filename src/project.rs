@@ -19,11 +19,9 @@ const FIELDS: &[Column] = &[
     col("Name", "name"),
     col("Description", "description"),
 ];
-const ENVIRONMENTS: &[Column] = &[
-    col("NAME", "name"),
-    col("DESCRIPTION", "description"),
-    col("CREATED", "created_at"),
-];
+/// The list has only these fields: Coolify selects `id`, `name`, and `uuid`
+/// (the spec promises more).
+const ENVIRONMENTS: &[Column] = &[col("NAME", "name"), col("UUID", "uuid")];
 const ENVIRONMENT_FIELDS: &[Column] = &[
     col("Name", "name"),
     col("Description", "description"),

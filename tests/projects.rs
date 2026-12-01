@@ -309,12 +309,13 @@ fn project_changes() {
 
 #[test]
 fn environments() {
-    let envs = r#"[{"id":1,"name":"production","description":null,"created_at":"2026-11-30"}]"#;
+    // The answer of a real Coolify 4.7.9: only `id`, `uuid`, and `name`.
+    let envs = r#"[{"id":4,"uuid":"pelpxiqkpz17lvdnpccu2m1v","name":"production"}]"#;
     let (out, line, _) = call(&["project", "environments", "list", "p1"], "200 OK", envs);
     assert_eq!(line, "GET /api/v1/projects/p1/environments");
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "NAME\tDESCRIPTION\tCREATED\nproduction\t\t2026-11-30\n"
+        "NAME\tUUID\nproduction\tpelpxiqkpz17lvdnpccu2m1v\n"
     );
     let (_, line, _) = call(
         &["project", "env", "get", "p1", "eu west"],
