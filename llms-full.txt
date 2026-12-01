@@ -932,12 +932,12 @@ Usage: coolify app tag add [OPTIONS] <UUID> <NAMES>...
 
 ## coolify app tag remove
 
-Remove a tag
+Remove a tag, by its name or UUID
 
 Usage: coolify app tag remove [OPTIONS] <UUID> <TAG>
 
   <UUID>  (required)
-  <TAG>  The tag, from `tag list` (required)
+  <TAG>  The tag's name or UUID, from `tag list` (required)
 
 ## coolify app task
 
@@ -1891,12 +1891,12 @@ Usage: coolify service tag add [OPTIONS] <UUID> <NAMES>...
 
 ## coolify service tag remove
 
-Remove a tag
+Remove a tag, by its name or UUID
 
 Usage: coolify service tag remove [OPTIONS] <UUID> <TAG>
 
   <UUID>  (required)
-  <TAG>  The tag, from `tag list` (required)
+  <TAG>  The tag's name or UUID, from `tag list` (required)
 
 ## coolify service task
 
@@ -2615,12 +2615,12 @@ Usage: coolify database tag add [OPTIONS] <UUID> <NAMES>...
 
 ## coolify database tag remove
 
-Remove a tag
+Remove a tag, by its name or UUID
 
 Usage: coolify database tag remove [OPTIONS] <UUID> <TAG>
 
   <UUID>  (required)
-  <TAG>  The tag, from `tag list` (required)
+  <TAG>  The tag's name or UUID, from `tag list` (required)
 
 ## coolify database secret-manager
 

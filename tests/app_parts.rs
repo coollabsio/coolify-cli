@@ -1,7 +1,7 @@
 //! `app storage`, `app tag`, and `app task`.
 mod common;
 
-use common::{Fixture, response, serve_body};
+use common::{Fixture, response, serve_body, serve_requests};
 use serde_json::{Value, json};
 use std::process::Output;
 
@@ -165,8 +165,29 @@ fn tags() {
     assert_eq!(line, "POST /api/v1/applications/a1/tags");
     assert_eq!(json_body(&sent), json!({"tag_names": ["web", "eu"]}));
     assert_eq!(stdout(&out), "Added web, eu.\n");
-    let (_, line, _) = call(&["app", "tag", "remove", "a1", "t1"], "", "200 OK", "");
-    assert_eq!(line, "DELETE /api/v1/applications/a1/tags/t1");
+    // Remove finds the tag by name or UUID, then deletes it by UUID.
+    let tags = br#"[{"uuid":"t1","name":"web"},{"uuid":"t2","name":"eu"}]"#;
+    for wanted in ["web", "t1"] {
+        let (url, server) = serve_requests(
+            vec![
+                ("GET /api/v1/applications/a1/tags", response("200 OK", tags)),
+                (
+                    "DELETE /api/v1/applications/a1/tags/t1",
+                    response("200 OK", b"{}"),
+                ),
+            ],
+            2,
+        );
+        let out =
+            Fixture::new(&url).run(&["app", "tag", "remove", "a1", wanted, "--context", "second"]);
+        server.join().unwrap();
+        assert_eq!(stdout(&out), "Removed tag web.\n", "{wanted}");
+    }
+    let (url, server) = serve_body(response("200 OK", b"[]"));
+    let out =
+        Fixture::new(&url).run(&["app", "tag", "remove", "a1", "nope", "--context", "second"]);
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(5));
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //! later `service tag` and `database tag`.
 
 use crate::{
-    error::Result,
+    error::{Error, Result},
     resource::{self, Column, Noun, Owner, Target, col, put},
     ui::Ui,
 };
@@ -24,12 +24,11 @@ pub enum Tag {
         #[arg(required = true)]
         names: Vec<String>,
     },
-    /// Remove a tag.
+    /// Remove a tag, by its name or UUID.
     Remove {
         #[command(flatten)]
         target: Target,
-        /// The tag, from `tag list`.
-        #[arg(value_parser = resource::uuid)]
+        /// The tag's name or UUID, from `tag list`.
         tag: String,
     },
 }
@@ -64,9 +63,44 @@ pub fn run(owner: &Owner, command: Tag, ui: Ui, json: bool) -> Result<()> {
             Ok(())
         }
         Tag::Remove { target, tag } => {
+            // The API removes a tag by its UUID; find it by UUID or name
+            // among the resource's tags, on the same connection.
             let (client, label) = crate::client(&target.api)?;
-            let path = format!("{}/tags/{tag}", owner.base(&target.uuid));
-            let message = format!("Removed tag {tag}.");
+            let base = format!("{}/tags", owner.base(&target.uuid));
+            let tags = resource::fetch(
+                client.clone(),
+                ui,
+                &format!("Looking up tags on {label}…"),
+                base.clone(),
+            )?;
+            let found: Vec<&Value> = tags
+                .as_array()
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter(|t| t["uuid"] == tag.as_str() || t["name"] == tag.as_str())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let [item] = found.as_slice() else {
+                return Err(Error::not_found(format!(
+                    "{} {} has no tag {tag}.",
+                    owner.command, target.uuid
+                ))
+                .hint(format!(
+                    "See its tags with coolify {} tag list {}.",
+                    owner.command, target.uuid
+                )));
+            };
+            let uuid = item["uuid"]
+                .as_str()
+                .and_then(|u| resource::uuid(u).ok())
+                .ok_or_else(|| {
+                    Error::api(format!("{label} sent an answer this CLI can't read."))
+                })?;
+            let name = item["name"].as_str().unwrap_or(&tag);
+            let path = format!("{base}/{uuid}");
+            let message = format!("Removed tag {name}.");
             resource::change(
                 client,
                 &label,
