@@ -19,6 +19,9 @@ fn the_first_server_shows_its_settings() {
     live.fails("server get clitest-none", 5);
 
     // Each view of a server, as a table and as JSON.
+    // covers: server domains, server docker-cleanup get, server docker-cleanup executions,
+    // server image-scanning get, server log-drains get, server sentinel get, server cloudflare-tunnel get,
+    // server proxy get, server registry list, server destinations list;
     for view in [
         "domains",
         "docker-cleanup get",

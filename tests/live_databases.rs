@@ -319,6 +319,61 @@ fn storages_and_tags() {
     assert!(has(&live.json(["resource", "list"]), "uuid", &database));
 }
 
+/// A local backup file goes to the server in chunks and is restored: in
+/// two steps (upload, then start), and in one.
+fn a_backup_file_is_imported(live: &Live, database: &str) {
+    let file = live.home.path().join("clitest.sql");
+    std::fs::write(&file, "create table if not exists clitest_import (id int);\ninsert into clitest_import values (1);\n")
+        .unwrap();
+    let file = file.to_str().unwrap();
+    let uploaded = live.json(["database", "import", "upload", database, file]);
+    let upload = uploaded["upload_id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no upload ID in {uploaded}"))
+        .to_owned();
+    let started = live.json(format!(
+        "database import start {database} --upload-id {upload}"
+    ));
+    let activity = started["id"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("no import ID in {started}"))
+        .to_string();
+    // --wait ends with the import, and with success only when it worked.
+    live.ok(format!(
+        "database import status {database} {activity} --wait --poll-interval 2"
+    ));
+    let state = live.json(format!("database import status {database} {activity}"));
+    assert!(state.is_object(), "{state}");
+    // In one step.
+    live.ok([
+        "database",
+        "import",
+        "start",
+        database,
+        "--file",
+        file,
+        "--wait",
+        "--poll-interval",
+        "2",
+    ]);
+    // A file that is not there, and two sources at once.
+    live.fails(
+        [
+            "database",
+            "import",
+            "upload",
+            database,
+            "/clitest/no-such-file.sql",
+        ],
+        3,
+    );
+    live.fails(
+        format!("database import start {database} --upload-id x --server-path /tmp/x"),
+        2,
+    );
+    live.fails(format!("database import start {database}"), 2);
+}
+
 /// A database that runs: start, logs, a backup, restart, and stop.
 #[test]
 fn a_database_runs_and_backs_up() {
@@ -359,6 +414,8 @@ fn a_database_runs_and_backs_up() {
     live.ok(format!(
         "database backup delete-execution {database} {backup} {uuid} --yes"
     ));
+
+    a_backup_file_is_imported(&live, &database);
 
     // Stop first, then restart: a restart of a running database would show
     // "running" at once, before the restart is done.
@@ -414,4 +471,77 @@ fn move_and_clone() {
     let saved = live.json(format!("database get {copy}"));
     assert_eq!(saved["name"], name.as_str());
     assert_eq!(saved["postgres_db"], "shop");
+}
+
+/// The proof that a database is what the commands said: it takes a login
+/// with the user, the password, and the database that were set, on the
+/// public port that was set, and refuses another password.
+#[test]
+fn a_database_takes_the_credentials_that_were_set() {
+    const PORT: &str = "54329";
+    let Some(live) = Live::start_throwaway() else {
+        return;
+    };
+    live.usable_server();
+    let password = Live::name("pw");
+    let database = live.create(format!(
+        "database create postgresql {} --name {} --image {POSTGRES} --postgres-user shopper \
+         --postgres-password {password} --postgres-db shop --is-public --public-port {PORT}",
+        live.place("login"),
+        Live::name("login")
+    ));
+    live.later(format!(
+        "database delete {database} --yes --no-docker-cleanup"
+    ));
+    live.ok(format!("database start {database}"));
+    wait_for("running database", 5, || {
+        let status = live.json(format!("database get {database}"))["status"]
+            .as_str()?
+            .to_owned();
+        status.starts_with("running").then_some(())
+    });
+    // The connection URL that the CLI shows has the same values.
+    let saved = live.json(format!("database get {database} --show-sensitive"));
+    let url = saved["external_db_url"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no public URL in {saved}"));
+    assert!(
+        url.contains(&format!("shopper:{password}@")) && url.contains(&format!(":{PORT}/shop")),
+        "{url}"
+    );
+
+    // psql of the same image, on the network of this machine.
+    let login = |password: &str| {
+        let url = format!("postgresql://shopper:{password}@127.0.0.1:{PORT}/shop");
+        std::process::Command::new("docker")
+            .args([
+                "run",
+                "--rm",
+                "--network",
+                "host",
+                POSTGRES,
+                "psql",
+                &url,
+                "-tAc",
+            ])
+            .arg("select current_user || '/' || current_database()")
+            .output()
+            .expect("docker is needed for this test")
+    };
+    // Coolify starts the public port a moment after the database.
+    let answer = wait_for("login to the database", 3, || {
+        let out = login(&password);
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    });
+    assert_eq!(answer, "shopper/shop");
+    let refused = login("clitest-wrong-password");
+    assert!(!refused.status.success(), "a wrong password was accepted");
+
+    // Without the public port, the login from outside is refused.
+    live.ok(format!("database update {database} --is-public=false"));
+    wait_for("closed public port", 3, || {
+        (!login(&password).status.success()).then_some(())
+    });
 }

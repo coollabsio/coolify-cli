@@ -400,6 +400,39 @@ fn status(live: &Live, app: &str) -> String {
         .to_owned()
 }
 
+/// A scheduled task of a running application runs when it is asked to.
+fn a_task_runs_now(live: &Live, app: &str) {
+    let created = live.json([
+        "app",
+        "task",
+        "create",
+        app,
+        "--name",
+        "clitest-now",
+        "--command",
+        "nginx -v",
+        "--frequency",
+        "0 0 1 1 *",
+    ]);
+    let task = created["uuid"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{created}"))
+        .to_owned();
+    live.ok(format!("app task execute {app} {task}"));
+    let run = wait_for("end of the task", 3, || {
+        let runs = live.json(format!("app task executions {app} {task}"));
+        let run = runs["executions"]
+            .as_array()
+            .or_else(|| runs.as_array())?
+            .first()?
+            .clone();
+        (run["status"] != "running").then_some(run)
+    });
+    assert_eq!(run["status"], "success", "{run}");
+    check_table(&live.ok(format!("app task executions {app} {task}")));
+    live.ok(format!("app task delete {app} {task} --yes"));
+}
+
 /// An application deploys, runs, restarts, and stops, and each way to
 /// start a deployment gives the UUID of the deployment.
 #[test]
@@ -451,6 +484,8 @@ fn an_application_deploys_in_every_way() {
     live.json(format!("app rollback images {app}"));
     live.json(format!("app previews list {app}"));
     live.json(format!("app destinations list {app}"));
+
+    a_task_runs_now(&live, &app);
 
     // By name, by tag, and several names in one request.
     for command in [
@@ -542,4 +577,205 @@ fn move_and_clone() {
         "key",
         "COPIED"
     ));
+}
+
+/// The body of `GET /` at a port of the machine that Coolify runs on, or
+/// `None` when nothing answers with a success there.
+fn page(live: &Live, port: u16) -> Option<String> {
+    use std::io::{Read, Write};
+    let host = live
+        .url
+        .split("://")
+        .nth(1)?
+        .split([':', '/'])
+        .next()?
+        .to_owned();
+    let address = std::net::ToSocketAddrs::to_socket_addrs(&(host.as_str(), port))
+        .ok()?
+        .next()?;
+    let mut stream =
+        std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(5)).ok()?;
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .ok()?;
+    stream
+        .write_all(format!("GET / HTTP/1.0\r\nHost: {host}\r\n\r\n").as_bytes())
+        .ok()?;
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).ok()?;
+    let (head, body) = answer.split_once("\r\n\r\n")?;
+    head.starts_with("HTTP/1.1 200").then(|| body.to_owned())
+}
+
+/// The proof that a deployment does what the commands said: the container
+/// is built from the Dockerfile that was sent, listens on the port that was
+/// mapped, and has the variable with the value that was set.
+#[test]
+fn a_deployed_application_serves_what_was_set() {
+    const PORT: u16 = 18480;
+    let Some(live) = Live::start_throwaway() else {
+        return;
+    };
+    live.usable_server();
+    // The page is the value of GREETING at the start of the container.
+    let dockerfile = "FROM nginx:alpine\n\
+        CMD [\"sh\", \"-c\", \"echo \\\"$GREETING\\\" > /usr/share/nginx/html/index.html && exec nginx -g 'daemon off;'\"]\n";
+    let app = live.create_in(
+        format!(
+            "app create dockerfile {} --name {} --dockerfile - --ports-exposes 80 --ports-mappings {PORT}:80",
+            live.place("proof"),
+            Live::name("proof")
+        ),
+        dockerfile,
+    );
+    live.later(format!("app delete {app} --yes --no-docker-cleanup"));
+    let first = "hello from the first deployment";
+    live.ok([
+        "app", "env", "create", &app, "--key", "GREETING", "--value", first,
+    ]);
+
+    let deployment = live.ok(format!("deploy uuid {app}")).trim().to_owned();
+    let log = live.ok(format!("app deployments logs {app} {deployment} --follow"));
+    assert_eq!(deployed(&live, &deployment), "finished", "{log}");
+    let served = wait_for("answer of the application", 3, || page(&live, PORT));
+    assert_eq!(served.trim(), first);
+
+    // A new value reaches the container with the next deployment, not before.
+    let second = "hello from the second deployment";
+    live.ok(["app", "env", "update", &app, "GREETING", "--value", second]);
+    assert_eq!(page(&live, PORT).as_deref().map(str::trim), Some(first));
+    let deployment = live.ok(format!("deploy uuid {app}")).trim().to_owned();
+    assert_eq!(deployed(&live, &deployment), "finished");
+    wait_for("new answer of the application", 3, || {
+        page(&live, PORT).filter(|served| served.trim() == second)
+    });
+
+    // A stopped application answers no more.
+    live.ok(format!("app stop {app} --no-docker-cleanup"));
+    wait_for("closed port", 3, || {
+        page(&live, PORT).is_none().then_some(())
+    });
+}
+
+/// An application from a private repository, with a deploy key. It is not
+/// deployed: the key is not one that the repository knows.
+#[test]
+fn an_application_with_a_deploy_key() {
+    let Some(live) = Live::start() else { return };
+    let key_file = live.home.path().join("deploy-key");
+    let made = std::process::Command::new("ssh-keygen")
+        .args(["-t", "ed25519", "-q", "-N", "", "-C", "clitest", "-f"])
+        .arg(&key_file)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let key = live.create([
+        "private-key",
+        "add",
+        &Live::name("deploy"),
+        key_file.to_str().unwrap(),
+    ]);
+    live.later(format!("private-key remove {key} --yes"));
+    let app = live.create(format!(
+        "app create deploy-key {} --private-key-uuid {key} --name {} \
+         --git-repository git@github.com:coollabsio/coolify-examples.git --git-branch main --build-pack static \
+         --ports-exposes 80",
+        live.place("deploykey"),
+        Live::name("deploykey")
+    ));
+    live.later(format!("app delete {app} --yes --no-docker-cleanup"));
+    let saved = live.json(format!("app get {app}"));
+    assert_eq!(saved["build_pack"], "static");
+    assert!(
+        saved["git_repository"]
+            .as_str()
+            .unwrap()
+            .contains("coollabsio/coolify-examples"),
+        "{saved}"
+    );
+    // A key that an application uses can't be removed.
+    assert_ne!(
+        live.run(format!("private-key remove {key} --yes"))
+            .status
+            .code(),
+        Some(0)
+    );
+    // A key that does not exist is refused.
+    let place = live.place("nokey");
+    assert_ne!(
+        live.run(format!(
+            "app create deploy-key {place} --private-key-uuid clitest-none --git-repository git@github.com:a/b.git \
+             --git-branch main --build-pack static"
+        ))
+        .status
+        .code(),
+        Some(0)
+    );
+    live.ok(format!("app delete {app} --yes --no-docker-cleanup"));
+    wait_for("end of the application", 2, || {
+        live.gone(format!("app get {app}")).then_some(())
+    });
+}
+
+/// A server with two destinations, and the rule for more destinations of
+/// one application.
+#[test]
+fn more_destinations() {
+    let Some(live) = Live::start() else { return };
+    let (server, project) = (live.server(), live.project("destinations"));
+    let first = live.json("destination list")[0]["uuid"]
+        .as_str()
+        .expect("a destination")
+        .to_owned();
+    // The name sorts after "coolify": see the destination test of the servers.
+    let network = format!("net-{}", Live::name("c"));
+    let second = live.create(format!(
+        "destination create --server {server} --network {network}"
+    ));
+    live.later(format!("destination delete {second} --yes"));
+    // With two destinations on the server, a new application must name one.
+    let image =
+        "--docker-registry-image-name nginx --docker-registry-image-tag alpine --ports-exposes 80";
+    let place =
+        format!("--server-uuid {server} --project-uuid {project} --environment-name production");
+    assert!(
+        live.fails(format!("app create dockerimage {place} {image}"), 1)
+            .contains("destination")
+    );
+    let app = live.create(format!(
+        "app create dockerimage {place} {image} --destination-uuid {first} --name {}",
+        Live::name("two")
+    ));
+    live.later(format!("app delete {app} --yes --no-docker-cleanup"));
+
+    // More destinations are for more servers: Coolify refuses one on the
+    // server that the application is on already, and the CLI shows why.
+    let refused = live.fails(
+        format!("app destinations add {app} --destination {second}"),
+        1,
+    );
+    assert!(refused.contains("same server"), "{refused}");
+    assert!(
+        !live
+            .json(format!("app destinations list {app}"))
+            .to_string()
+            .contains(&second)
+    );
+    check_table(&live.ok(format!("app destinations list {app}")));
+    live.fails(format!("app destinations remove {app} {second}"), 2);
+    assert_ne!(
+        live.run(format!("app destinations remove {app} {second} --yes"))
+            .status
+            .code(),
+        Some(0)
+    );
+    live.fails(
+        format!("app destinations add {app} --destination clitest-none"),
+        5,
+    );
+    live.ok(format!("app delete {app} --yes --no-docker-cleanup"));
+    wait_for("end of the application", 2, || {
+        live.gone(format!("app get {app}")).then_some(())
+    });
+    live.ok(format!("destination delete {second} --yes"));
 }

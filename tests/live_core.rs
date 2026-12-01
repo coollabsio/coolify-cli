@@ -201,6 +201,11 @@ fn tags() {
 }
 
 /// A shared variable in each of its four scopes: add, change, find, delete.
+// covers: shared-env team list, shared-env team create, shared-env team update, shared-env team delete,
+// shared-env project list, shared-env project create, shared-env project update, shared-env project delete,
+// shared-env environment list, shared-env environment create, shared-env environment update,
+// shared-env environment delete, shared-env server list, shared-env server create, shared-env server update,
+// shared-env server delete;
 #[test]
 fn shared_variables_of_every_scope() {
     let Some(live) = Live::start() else { return };
@@ -551,4 +556,44 @@ fn github_apps() {
     );
     live.ok(format!("github delete {app} --yes"));
     assert!(!has(&live.json("github list"), "uuid", &app));
+}
+
+/// A GitLab app is only saved, like a GitHub App.
+#[test]
+fn gitlab_apps() {
+    let Some(live) = Live::start() else { return };
+    let name = Live::name("gitlab");
+    let created = live.json_in(
+        format!(
+            "gitlab create --name {name} --html-url https://gitlab.com --api-url https://gitlab.com/api/v4 \
+             --client-id clitest --client-secret - --webhook-token clitest-hook"
+        ),
+        "clitest-secret",
+    );
+    // A GitLab app is named by its ID or its UUID.
+    let app = created["uuid"]
+        .as_str()
+        .map(str::to_owned)
+        .or_else(|| created["id"].as_u64().map(|id| id.to_string()))
+        .unwrap_or_else(|| panic!("no uuid or id in {created}"));
+    live.later(format!("gitlab delete {app} --yes"));
+    let listed = live.json("gitlab list");
+    let saved = find(&listed, "name", &name).unwrap_or_else(|| panic!("{name} is not in {listed}"));
+    assert_ne!(
+        saved["client_secret"], "clitest-secret",
+        "the secret shows in the list"
+    );
+    assert_eq!(
+        live.json(format!("gitlab get {app}"))["name"],
+        name.as_str()
+    );
+    live.ok(format!("gitlab update {app} --group-name clitest-group"));
+    assert_eq!(
+        live.json(format!("gitlab get {app}"))["group_name"],
+        "clitest-group"
+    );
+    check_table(&live.ok("gitlab list"));
+    live.fails(format!("gitlab delete {app}"), 2);
+    live.ok(format!("gitlab delete {app} --yes"));
+    assert!(!has(&live.json("gitlab list"), "name", &name));
 }

@@ -160,18 +160,110 @@ fn variables_tasks_and_tags() {
         "name",
         &tag
     ));
+}
 
+/// A storage for one part of a service. Coolify lets it be added and
+/// deleted, but not changed.
+#[test]
+fn storages_of_a_part() {
+    let Some(live) = Live::start() else { return };
+    let service = compose_service(&live, "storage");
+    let web = live.json(format!("service application list {service}"))[0]["uuid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let volume = Live::name("volume");
-    let created = live.run(format!(
-        "service storage create {service} --type persistent --name {volume} --mount-path /clitest-data --resource-uuid {}",
-        live.json(format!("service application list {service}"))[0]["uuid"].as_str().unwrap()
+    live.ok(format!(
+        "service storage create {service} --type persistent --name {volume} --mount-path /clitest-data --resource-uuid {web}"
     ));
-    assert!(created.status.success(), "{created:?}");
-    assert!(
-        live.json(format!("service storage list {service}"))
-            .to_string()
-            .contains("/clitest-data")
+    let storages = live.json(format!("service storage list {service}"));
+    let storage = storages["persistent_storages"]
+        .as_array()
+        .and_then(|list| {
+            list.iter()
+                .find(|storage| storage["mount_path"] == "/clitest-data")
+        })
+        .unwrap_or_else(|| panic!("no storage in {storages}"))["uuid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    check_table(&live.ok(format!("service storage list {service}")));
+    // The reason of Coolify shows.
+    let refused = live.fails(
+        format!("service storage update {service} {storage} --type persistent --mount-path /clitest-moved"),
+        1,
     );
+    assert!(refused.contains("read-only"), "{refused}");
+    // Without --resource-uuid, Coolify can't know the part.
+    assert_ne!(
+        live.run(format!(
+            "service storage create {service} --type persistent --mount-path /clitest-other"
+        ))
+        .status
+        .code(),
+        Some(0)
+    );
+    let (code, _) = live.any(format!("service storage delete {service} {storage} --yes"));
+    assert!(code == 0 || code == 1, "exit {code}");
+}
+
+/// A service moves to another environment, and is copied.
+#[test]
+fn move_and_clone() {
+    let Some(live) = Live::start() else { return };
+    let (server, project) = (live.server(), live.project("move"));
+    let service = live.create_in(
+        format!(
+            "service create --docker-compose - --server-uuid {server} --project-uuid {project} \
+             --environment-name production --name {}",
+            Live::name("move")
+        ),
+        COMPOSE,
+    );
+    live.later(format!(
+        "service delete {service} --yes --no-docker-cleanup"
+    ));
+    live.ok(format!(
+        "project environments create {project} --name staging"
+    ));
+    let staging = live.json(format!("project environments get {project} staging"))["uuid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    live.ok(format!(
+        "service move {service} --environment-uuid {staging}"
+    ));
+    let moved = live.json(format!("project environments get {project} staging"));
+    assert!(
+        moved.to_string().contains(&service),
+        "the service is not in staging: {moved}"
+    );
+
+    let destination = live.json("destination list")[0]["uuid"]
+        .as_str()
+        .expect("a destination")
+        .to_owned();
+    let name = Live::name("copy");
+    let copy = live.create(format!(
+        "service clone {service} --destination {destination} --name {name}"
+    ));
+    live.later(format!("service delete {copy} --yes --no-docker-cleanup"));
+    assert_ne!(copy, service);
+    assert_eq!(
+        live.json(format!("service get {copy}"))["name"],
+        name.as_str()
+    );
+    // The copy has the parts of the original.
+    assert!(has(
+        &live.json(format!("service application list {copy}")),
+        "name",
+        "web"
+    ));
+    assert!(has(
+        &live.json(format!("service database list {copy}")),
+        "name",
+        "cache"
+    ));
 }
 
 #[test]
@@ -229,6 +321,89 @@ fn a_one_click_service_and_what_coolify_refuses() {
     );
 }
 
+/// The status of a part of a service: `application` or `database`.
+fn part_status(live: &Live, service: &str, kind: &str, part: &str) -> String {
+    live.json(format!("service {kind} get {service} {part}"))["status"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Each part of a running service stops and starts by itself, shows its
+/// logs, and takes changes. A scheduled task runs in a container.
+fn parts_of_a_running_service(live: &Live, service: &str, web: &str) {
+    let databases = live.json(format!("service database list {service}"));
+    let cache = find(&databases, "name", "cache")
+        .unwrap_or_else(|| panic!("no cache in {databases}"))["uuid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        live.json(format!("service database get {service} {cache}"))["name"],
+        "cache"
+    );
+    live.ok(format!("service database logs {service} {cache} -n 5"));
+    live.ok(format!(
+        "service database update {service} {cache} --human-name Cache --description sessions"
+    ));
+    let saved = live.json(format!("service database get {service} {cache}"));
+    assert_eq!(saved["human_name"], "Cache");
+    assert_eq!(saved["description"], "sessions");
+
+    for (kind, part) in [("application", web), ("database", cache.as_str())] {
+        live.ok(format!("service {kind} stop {service} {part}"));
+        wait_for("stopped part", 3, || {
+            part_status(live, service, kind, part)
+                .starts_with("exited")
+                .then_some(())
+        });
+        live.ok(format!("service {kind} start {service} {part}"));
+        wait_for("running part", 3, || {
+            part_status(live, service, kind, part)
+                .starts_with("running")
+                .then_some(())
+        });
+        live.ok(format!("service {kind} restart {service} {part}"));
+    }
+    wait_for("running parts", 3, || {
+        (part_status(live, service, "application", web).starts_with("running")
+            && part_status(live, service, "database", &cache).starts_with("running"))
+        .then_some(())
+    });
+
+    // A task that runs now, in the web container.
+    let created = live.json([
+        "service",
+        "task",
+        "create",
+        service,
+        "--name",
+        "clitest-now",
+        "--command",
+        "nginx -v",
+        "--frequency",
+        "0 0 1 1 *",
+        "--container",
+        "web",
+    ]);
+    let task = created["uuid"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{created}"))
+        .to_owned();
+    live.ok(format!("service task execute {service} {task}"));
+    let run = wait_for("end of the task", 3, || {
+        let runs = live.json(format!("service task executions {service} {task}"));
+        let run = runs["executions"]
+            .as_array()
+            .or_else(|| runs.as_array())?
+            .first()?
+            .clone();
+        (run["status"] != "running").then_some(run)
+    });
+    assert_eq!(run["status"], "success", "{run}");
+    live.ok(format!("service task delete {service} {task} --yes"));
+}
+
 /// A service starts, shows its logs, restarts, and stops.
 #[test]
 fn a_service_runs() {
@@ -240,7 +415,7 @@ fn a_service_runs() {
             live.place("running"),
             Live::name("running")
         ),
-        "services:\n  web:\n    image: nginx:alpine\n",
+        COMPOSE,
     );
     live.later(format!(
         "service delete {service} --yes --no-docker-cleanup"
@@ -279,6 +454,8 @@ fn a_service_runs() {
         .len()
             > 1
     );
+
+    parts_of_a_running_service(&live, &service, &web);
 
     // Stop first, then restart: a restart of a running service would show
     // "running" at once, before the restart is done.
