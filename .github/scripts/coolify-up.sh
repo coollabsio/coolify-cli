@@ -99,19 +99,34 @@ sudo LATEST_IMAGE="${version#v}" docker compose --env-file "$env_file" \
 	-f "$source_dir/docker-compose.yml" -f "$source_dir/docker-compose.prod.yml" \
 	up -d --wait --wait-timeout 600 >&2
 
-# Turn the API on (off by default in production) and create the token. The root user is
-# seeded while Coolify starts, so try for a while.
+# Turn the API on (off by default in production) and create the token. The root team and user
+# are seeded while Coolify starts, so try for a while. Before v4.7 the seeder checks the email's
+# mail DNS records (RootUserSeeder: email:rfc,dns) and example.com has none, so it skips the
+# root user: then create it here, as the seeder would.
+# shellcheck disable=SC2016 # PHP code: each $ is PHP's, not the shell's
 php='
 App\Models\InstanceSettings::findOrFail(0)->update(["is_api_enabled" => true]);
-echo App\Models\User::findOrFail(0)->createToken("live-tests", ["root"], null, 0)->plainTextToken, PHP_EOL;
+$team = App\Models\Team::findOrFail(0);
+$user = App\Models\User::find(0);
+if (! $user) {
+    $user = (new App\Models\User)->forceFill(["id" => 0, "name" => "live-tests", "email" => "live@example.com",
+        "password" => Illuminate\Support\Facades\Hash::make(Illuminate\Support\Str::random(40))]);
+    $user->save();
+}
+if (! $user->teams()->where("team_id", 0)->exists()) {
+    $user->teams()->attach($team, ["role" => "owner"]);
+}
+echo $user->createToken("live-tests", ["root"], null, 0)->plainTextToken, PHP_EOL;
 '
 token=""
+tinker_output=""
 for _ in $(seq 1 60); do
-	token="$(sudo docker exec coolify php artisan tinker --execute "$php" 2>/dev/null | grep -E '^[0-9]+\|' | tail -n1 || true)"
+	tinker_output="$(sudo docker exec coolify php artisan tinker --execute "$php" 2>&1 || true)"
+	token="$(grep -E '^[0-9]+\|' <<<"$tinker_output" | tail -n1 || true)"
 	[ -n "$token" ] && break
 	sleep 5
 done
-[ -n "$token" ] || { echo "Could not create an API token" >&2; exit 1; }
+[ -n "$token" ] || { printf 'Could not create an API token. Last tinker output:\n%s\n' "$tinker_output" >&2; exit 1; }
 
 url="http://localhost:8000"
 curl -fsS --retry 10 --retry-all-errors --retry-delay 3 -H "Authorization: Bearer $token" "$url/api/v1/version" >&2
