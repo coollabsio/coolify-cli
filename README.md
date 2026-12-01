@@ -50,6 +50,17 @@ cargo run --locked -- completion zsh
 
 Use `cargo test --locked` to run the tests. Use `cargo build --release --locked` to build the binary in `target/release/`.
 
+### Tests against a real Coolify
+
+`tests/live.rs` runs the CLI against a real Coolify: projects, keys, tags, shared variables, databases with backups, services, an application that it deploys, and a server that it adds. Each test makes its own `clitest-…` resources and deletes them. The tests are skipped unless `COOLIFY_LIVE=1` is set:
+
+```sh
+COOLIFY_LIVE=1 COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=… \
+  cargo test --locked --test live -- --test-threads=1
+```
+
+The token needs the `root` ability. In CI, the `Live tests` job starts a throwaway Coolify on its own runner with [`.github/scripts/coolify-up.sh`](.github/scripts/coolify-up.sh), so it needs no secret. The Coolify release is set in the matrix of that job in [`ci.yml`](.github/workflows/ci.yml).
+
 ### Workflow rules
 
 - Every workflow has `permissions: {}`, and each job names the permissions that it needs. `cache-mode: none` keeps the Actions cache out of every build.

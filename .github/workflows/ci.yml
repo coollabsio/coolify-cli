@@ -83,7 +83,45 @@ jobs:
         run: >-
           docker run --rm --volume "$PWD:/mnt:ro"
           koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
-          --severity=style scripts/compare.sh
+          --severity=style scripts/compare.sh .github/scripts/coolify-up.sh
+
+  live:
+    name: Live tests (Coolify ${{ matrix.coolify }})
+    # Not after the tests of every system: those can wait long for a macOS runner.
+    needs: check
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        # The Coolify release that the live tests run on, and its commit. To move to a newer
+        # release, change both.
+        include:
+          - {coolify: v4.7.10, commit: f55221789d0f39a1157de2e4728b5538cb916d33}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo build --locked --tests
+      # A throwaway Coolify on this runner. The job uses no secret, so pull requests from
+      # forks run it too.
+      - name: Start Coolify
+        env:
+          VERSION: ${{ matrix.coolify }}
+          COMMIT: ${{ matrix.commit }}
+        run: |
+          output="$(.github/scripts/coolify-up.sh "$VERSION" "$COMMIT")"
+          echo "::add-mask::$(sed -n 's/^COOLIFY_TOKEN=//p' <<< "$output")"
+          echo "$output" >> "$GITHUB_ENV"
+      # One test at a time: the tests share the one Coolify.
+      - name: Run the live tests
+        env:
+          COOLIFY_LIVE: "1"
+        run: cargo test --locked --test live -- --test-threads=1
+      - name: Show the Coolify logs
+        if: ${{ failure() }}
+        run: sudo docker logs --tail 300 coolify
 
   installers:
     name: Install script (${{ matrix.os }})

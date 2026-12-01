@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Starts a throwaway Coolify on this machine for the live tests (tests/live.rs), and prints
+# its address and a token. For CI runners only: it writes /data/coolify and uses sudo.
+#
+#   .github/scripts/coolify-up.sh <version> <commit>
+#
+# The same steps as Coolify's scripts/install.sh, but every file comes from the release's
+# commit on GitHub (install.sh downloads the compose files from a CDN that always serves the
+# newest release). Then it turns the API on and creates a root token, so the tests reach
+# every command.
+#
+# Coolify reaches its own host over SSH (the "localhost" server). As install.sh does, the script
+# lets the key in /data/coolify/ssh/keys log in as root on this runner. It also makes a second
+# key that the server test uses to add this runner as another server.
+#
+# Output (key=value lines, for $GITHUB_ENV): COOLIFY_URL, COOLIFY_TOKEN, and for the server
+# test COOLIFY_TEST_SSH_HOST (this runner as the Coolify container reaches it, other than
+# host.docker.internal) and COOLIFY_TEST_SSH_KEY_FILE (the file of that key).
+set -euo pipefail
+
+version="${1:?version, e.g. v4.7.10}"
+commit="${2:?the full commit of the version}"
+[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "not a full commit: $commit" >&2; exit 1; }
+
+base=/data/coolify
+source_dir="$base/source"
+env_file="$source_dir/.env"
+raw="https://raw.githubusercontent.com/coollabsio/coolify/$commit"
+
+sudo mkdir -p "$source_dir" "$base"/{ssh/keys,ssh/mux,applications,databases,services,backups,images,proxy}
+for file in docker-compose.yml docker-compose.prod.yml .env.production; do
+	sudo curl -fsSL --retry 3 "$raw/$file" -o "$source_dir/$file"
+done
+
+# SSH into this runner as root with keys only, for Coolify's servers.
+if ! systemctl is-active --quiet ssh; then
+	sudo apt-get update -qq >&2
+	sudo apt-get install -y -qq openssh-server >&2
+fi
+# sshd takes the first value it reads, so this file must sort before the image's own files.
+printf 'PermitRootLogin prohibit-password\nPubkeyAuthentication yes\n' |
+	sudo tee /etc/ssh/sshd_config.d/00-coolify-ci.conf >/dev/null
+sudo systemctl restart ssh
+sudo install -d -m 700 /root/.ssh
+# The runner's authorized_keys can end without a newline: start each key on a new line.
+authorize() { sudo sh -c '{ echo; cat "$1"; } >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys' sh "$1"; }
+
+# The key of the localhost server, as install.sh makes it. Coolify loads it while it starts
+# (ProductionSeeder), so it must exist before "docker compose up".
+localhost_key="$base/ssh/keys/id.root@host.docker.internal"
+sudo ssh-keygen -t ed25519 -a 100 -f "$localhost_key" -q -N "" -C coolify
+authorize "$localhost_key.pub"
+
+# The key for the server test (not given to Coolify here: the test adds it with
+# "coolify private-key add"). The test reads the file, so it stays after this script.
+test_key_dir="$(mktemp -d)"
+ssh-keygen -t ed25519 -f "$test_key_dir/id" -q -N "" -C coolify-cli-tests
+authorize "$test_key_dir/id.pub"
+
+# The .env of the release with fresh secrets, as install.sh fills it. Built in a temporary file
+# (plain POSIX awk: the runner's awk is mawk), then installed as root.
+env_tmp="$(mktemp)"
+trap 'rm -f "$env_tmp" "$env_tmp.new"' EXIT
+cp "$source_dir/.env.production" "$env_tmp"
+set_env() {
+	KEY="$1" VALUE="$2" awk '
+		index($0, ENVIRON["KEY"] "=") == 1 { $0 = ENVIRON["KEY"] "=" ENVIRON["VALUE"]; done = 1 }
+		{ print }
+		END { if (!done) print ENVIRON["KEY"] "=" ENVIRON["VALUE"] }
+	' "$env_tmp" >"$env_tmp.new"
+	mv "$env_tmp.new" "$env_tmp"
+}
+set_env APP_ID "$(openssl rand -hex 16)"
+set_env APP_KEY "base64:$(openssl rand -base64 32)"
+set_env DB_PASSWORD "$(openssl rand -hex 32)"
+set_env REDIS_PASSWORD "$(openssl rand -hex 32)"
+set_env PUSHER_APP_ID "$(openssl rand -hex 32)"
+set_env PUSHER_APP_KEY "$(openssl rand -hex 32)"
+set_env PUSHER_APP_SECRET "$(openssl rand -hex 32)"
+set_env PUSHER_BACKEND_PORT 6001
+set_env AUTOUPDATE false
+# The live tests send more than the default 200 requests per minute (config/api.php).
+set_env API_RATE_LIMIT 2000
+# The root user (RootUserSeeder): the password needs upper and lower case, a digit and a
+# symbol, and must not be in a known breach list, so it is random.
+# Quoted as install.sh quotes them (dotenv).
+set_env ROOT_USERNAME "'live-tests'"
+set_env ROOT_USER_EMAIL "'live@example.com'"
+set_env ROOT_USER_PASSWORD "'Ci-$(openssl rand -hex 24)-1!'"
+sudo install -m 600 "$env_tmp" "$env_file"
+
+# Owned by the user the coolify container runs as, as install.sh does.
+sudo chown -R 9999:root "$base"/{source,ssh,images}
+sudo chmod -R 700 "$base"/{source,ssh,images}
+
+sudo docker network inspect coolify >/dev/null 2>&1 || sudo docker network create --attachable coolify >/dev/null
+echo "Starting Coolify ${version}" >&2
+sudo LATEST_IMAGE="${version#v}" docker compose --env-file "$env_file" \
+	-f "$source_dir/docker-compose.yml" -f "$source_dir/docker-compose.prod.yml" \
+	up -d --wait --wait-timeout 600 >&2
+
+# Turn the API on (off by default in production) and create the token. The root user is
+# seeded while Coolify starts, so try for a while.
+php='
+App\Models\InstanceSettings::findOrFail(0)->update(["is_api_enabled" => true]);
+echo App\Models\User::findOrFail(0)->createToken("live-tests", ["root"], null, 0)->plainTextToken, PHP_EOL;
+'
+token=""
+for _ in $(seq 1 60); do
+	token="$(sudo docker exec coolify php artisan tinker --execute "$php" 2>/dev/null | grep -E '^[0-9]+\|' | tail -n1 || true)"
+	[ -n "$token" ] && break
+	sleep 5
+done
+[ -n "$token" ] || { echo "Could not create an API token" >&2; exit 1; }
+
+url="http://localhost:8000"
+curl -fsS --retry 10 --retry-all-errors --retry-delay 3 -H "Authorization: Bearer $token" "$url/api/v1/version" >&2
+echo >&2
+
+# Prove that Coolify's container reaches this runner over SSH with the test key. (Coolify loads
+# the localhost key into its database while it starts and removes the file; sshd's log shows its
+# own login.) The test host is the gateway of the coolify network: the same machine, but not the
+# address of the localhost server (Coolify refuses two servers with the same IP and port).
+test_host="$(sudo docker network inspect coolify -f '{{(index .IPAM.Config 0).Gateway}}')"
+sudo docker cp "$test_key_dir/id" coolify:/tmp/test-key
+sudo docker exec -u root coolify chmod 600 /tmp/test-key
+ssh_check() {
+	sudo docker exec -u root coolify ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes \
+		-o ConnectTimeout=10 -i "$1" "root@$2" true && return
+	echo "SSH from Coolify to root@$2 failed. sshd settings and log:" >&2
+	sudo sshd -T | grep -iE '^(permitrootlogin|pubkeyauthentication|authorizedkeysfile|strictmodes) ' >&2
+	sudo ls -la /etc/ssh/sshd_config.d /root/.ssh >&2
+	echo "authorized_keys lines with a coolify key: $(sudo grep -c ' coolify' /root/.ssh/authorized_keys)" >&2
+	sudo ssh-keygen -lf /root/.ssh/authorized_keys >&2 || true
+	sudo docker exec -u root coolify ssh -vvv -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes \
+		-o ConnectTimeout=10 -i "$1" "root@$2" true 2>&1 | grep -iE 'identity|offer|key|auth|denied|load' | tail -40 >&2 || true
+	sudo journalctl -u ssh --no-pager -n 30 >&2
+	return 1
+}
+ssh_check /tmp/test-key "$test_host"
+sudo docker exec -u root coolify rm -f /tmp/test-key
+echo "Coolify's container reaches this runner over SSH at $test_host" >&2
+
+echo "COOLIFY_URL=$url"
+echo "COOLIFY_TOKEN=$token"
+echo "COOLIFY_TEST_SSH_HOST=$test_host"
+echo "COOLIFY_TEST_SSH_KEY_FILE=$test_key_dir/id"
