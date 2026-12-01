@@ -58,6 +58,10 @@ pub enum Env {
         /// The key or UUID of the variable.
         #[arg(value_parser = resource::text)]
         key: String,
+        /// The variable of preview deployments with this key
+        /// (applications only).
+        #[arg(long)]
+        preview: bool,
     },
     /// Add a variable.
     #[command(after_help = "\
@@ -95,6 +99,10 @@ A value in an argument shows up in shell history. Pipe it in instead:
         /// The key or UUID of the variable.
         #[arg(value_parser = resource::text)]
         key: String,
+        /// The variable of preview deployments with this key
+        /// (applications only).
+        #[arg(long)]
+        preview: bool,
         /// Don't ask. Needed without a terminal.
         #[arg(long, short, alias = "force", short_alias = 'f')]
         yes: bool,
@@ -180,21 +188,51 @@ fn fetch(client: &Client, label: &str, ui: Ui, base: &str) -> Result<Vec<Value>>
     }
 }
 
-/// The variable with this UUID or key.
-fn find(items: Vec<Value>, key: &str, owner: &Owner, uuid: &str) -> Result<Value> {
-    items
-        .into_iter()
-        .find(|item| item["uuid"] == key || item["key"] == key)
-        .ok_or_else(|| {
-            Error::not_found(format!(
-                "There's no variable {key} on {} {uuid}.",
+/// The variable with this UUID, or with this key. An application can have
+/// two variables with one key: the normal one, and the one for preview
+/// deployments (Coolify makes that copy of each new variable). A key
+/// means the normal one, and the other one with `--preview`.
+fn find(items: Vec<Value>, key: &str, preview: bool, owner: &Owner, uuid: &str) -> Result<Value> {
+    let is_preview = |item: &Value| item["is_preview"].as_bool().unwrap_or(false);
+    let found = items
+        .iter()
+        .position(|item| item["uuid"] == key)
+        .or_else(|| {
+            items
+                .iter()
+                .position(|item| item["key"] == key && is_preview(item) == preview)
+        });
+    if let Some(index) = found {
+        return Ok(items.into_iter().nth(index).unwrap_or_default());
+    }
+    let command = owner.command;
+    let hint = if !items.iter().any(|item| item["key"] == key) {
+        format!("See them with coolify {command} env list {uuid}.")
+    } else if preview {
+        format!("{key} is a normal variable: leave out --preview.")
+    } else {
+        format!("{key} is only a variable of preview deployments: add --preview.")
+    };
+    let kind = if preview {
+        "preview variable"
+    } else {
+        "variable"
+    };
+    Err(Error::not_found(format!("There's no {kind} {key} on {command} {uuid}.")).hint(hint))
+}
+
+/// `--preview` is for application variables: services and databases have
+/// no preview deployments.
+fn no_preview(owner: &Owner, preview: bool) {
+    if preview && owner.path != "applications" {
+        crate::conflict(
+            &format!("{} env", owner.command),
+            &format!(
+                "--preview is for application variables; `{} env` doesn't take it",
                 owner.command
-            ))
-            .hint(format!(
-                "See them with coolify {} env list {uuid}.",
-                owner.command
-            ))
-        })
+            ),
+        );
+    }
 }
 
 pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
@@ -209,7 +247,14 @@ pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
             preview,
             all,
         } => list(owner, &target, preview, all, ui),
-        Env::Get { target, key } => get(owner, &target, &key, ui),
+        Env::Get {
+            target,
+            key,
+            preview,
+        } => {
+            no_preview(owner, preview);
+            get(owner, &target, &key, preview, ui)
+        }
         Env::Create {
             target,
             key,
@@ -228,6 +273,7 @@ pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
             let item = find(
                 fetch(&client, &label, ui, &base)?,
                 &key,
+                options.preview.unwrap_or(false),
                 owner,
                 &target.uuid,
             )?;
@@ -252,12 +298,19 @@ pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
             )
             .map(drop)
         }
-        Env::Delete { target, key, yes } => {
+        Env::Delete {
+            target,
+            key,
+            preview,
+            yes,
+        } => {
+            no_preview(owner, preview);
             let (client, label) = crate::client(&target.api)?;
             let base = format!("/{}/{}", owner.path, target.uuid);
             let item = find(
                 fetch(&client, &label, ui, &base)?,
                 &key,
+                preview,
                 owner,
                 &target.uuid,
             )?;
@@ -306,10 +359,16 @@ fn list(owner: &Owner, target: &Target, preview: bool, all: bool, ui: Ui) -> Res
     Ok(())
 }
 
-fn get(owner: &Owner, target: &Target, key: &str, ui: Ui) -> Result<()> {
+fn get(owner: &Owner, target: &Target, key: &str, preview: bool, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;
     let base = format!("/{}/{}", owner.path, target.uuid);
-    let mut item = find(fetch(&client, &label, ui, &base)?, key, owner, &target.uuid)?;
+    let mut item = find(
+        fetch(&client, &label, ui, &base)?,
+        key,
+        preview,
+        owner,
+        &target.uuid,
+    )?;
     resource::hide_variables(ui, &mut item);
     if ui.json() {
         outln!("{item}");

@@ -751,6 +751,7 @@ Usage: coolify app env get [OPTIONS] <UUID> <KEY>
 
   <UUID>  The UUID, from `list` (required)
   <KEY>  The key or UUID of the variable (required)
+  --preview  The variable of preview deployments with this key (applications only)
 
 ## coolify app env create
 
@@ -794,6 +795,7 @@ Usage: coolify app env delete [OPTIONS] <UUID> <KEY>
 
   <UUID>  The UUID, from `list` (required)
   <KEY>  The key or UUID of the variable (required)
+  --preview  The variable of preview deployments with this key (applications only)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify app env sync
@@ -1706,6 +1708,7 @@ Usage: coolify service env get [OPTIONS] <UUID> <KEY>
 
   <UUID>  The UUID, from `list` (required)
   <KEY>  The key or UUID of the variable (required)
+  --preview  The variable of preview deployments with this key (applications only)
 
 ## coolify service env create
 
@@ -1749,6 +1752,7 @@ Usage: coolify service env delete [OPTIONS] <UUID> <KEY>
 
   <UUID>  The UUID, from `list` (required)
   <KEY>  The key or UUID of the variable (required)
+  --preview  The variable of preview deployments with this key (applications only)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify service env sync
@@ -2437,6 +2441,7 @@ Usage: coolify database env get [OPTIONS] <UUID> <KEY>
 
   <UUID>  The UUID, from `list` (required)
   <KEY>  The key or UUID of the variable (required)
+  --preview  The variable of preview deployments with this key (applications only)
 
 ## coolify database env create
 
@@ -2480,6 +2485,7 @@ Usage: coolify database env delete [OPTIONS] <UUID> <KEY>
 
   <UUID>  The UUID, from `list` (required)
   <KEY>  The key or UUID of the variable (required)
+  --preview  The variable of preview deployments with this key (applications only)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify database env sync

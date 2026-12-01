@@ -365,3 +365,98 @@ fn sync_takes_the_last_value_of_a_repeated_key() {
         json!({"data": [{"key": "A", "value": "2"}, {"key": "B", "value": "x"}]})
     );
 }
+
+/// A key means the normal variable; `--preview` means the copy for preview
+/// deployments. A key that only has the other kind is not found, and the
+/// hint says which flag finds it.
+#[test]
+fn a_key_means_the_normal_variable_unless_preview_is_given() {
+    // The preview variable comes first here, as when it was made first.
+    let envs = r#"[
+        {"uuid":"p1","key":"API_KEY","value":"preview-secret","is_preview":true},
+        {"uuid":"n1","key":"API_KEY","value":"secret","is_preview":false},
+        {"uuid":"p2","key":"ONLY_PREVIEW","value":"x","is_preview":true},
+        {"uuid":"n3","key":"ONLY_NORMAL","value":"y","is_preview":false}]"#;
+    let get = |args: &[&str]| {
+        let (url, server) = serve_body(response("200 OK", envs.as_bytes()));
+        let mut all = vec!["app", "env", "get", "a1"];
+        all.extend(args);
+        all.extend(["-s", "--format", "json"]);
+        let out = run(&Fixture::new(&url), &all, "");
+        server.join().unwrap();
+        out
+    };
+    let uuid = |out: &std::process::Output| {
+        serde_json::from_str::<Value>(&text(out)).unwrap()["uuid"].clone()
+    };
+    assert_eq!(uuid(&get(&["API_KEY"])), "n1");
+    assert_eq!(uuid(&get(&["API_KEY", "--preview"])), "p1");
+    // A UUID is exact, with or without the flag.
+    assert_eq!(uuid(&get(&["p1"])), "p1");
+
+    let out = get(&["ONLY_PREVIEW"]);
+    assert_eq!(out.status.code(), Some(5));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("only a variable of preview deployments: add --preview"),
+        "{stderr}"
+    );
+    let out = get(&["ONLY_NORMAL", "--preview"]);
+    assert_eq!(out.status.code(), Some(5));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("is a normal variable: leave out --preview"),
+        "{stderr}"
+    );
+
+    // Delete and update take the same one.
+    for (flags, deleted) in [(&[][..], "n1"), (&["--preview"][..], "p1")] {
+        let path: &'static str =
+            Box::leak(format!("DELETE /api/v1/applications/a1/envs/{deleted}").into_boxed_str());
+        let (url, server) = serve_requests(
+            vec![
+                (
+                    "GET /api/v1/applications/a1/envs",
+                    response("200 OK", envs.as_bytes()),
+                ),
+                (path, response("200 OK", b"{}")),
+            ],
+            2,
+        );
+        let mut args = vec!["app", "env", "delete", "a1", "API_KEY", "--yes"];
+        args.extend(flags);
+        text(&run(&Fixture::new(&url), &args, ""));
+        server.join().unwrap();
+    }
+    let (url, server) = serve_requests(
+        vec![
+            (
+                "GET /api/v1/applications/a1/envs",
+                response("200 OK", envs.as_bytes()),
+            ),
+            (
+                "PATCH /api/v1/applications/a1/envs",
+                response("201 Created", b"{}"),
+            ),
+        ],
+        2,
+    );
+    text(&run(
+        &Fixture::new(&url),
+        &["app", "env", "update", "a1", "API_KEY", "--value", "new"],
+        "",
+    ));
+    let requests = server.join().unwrap();
+    let body: Value = serde_json::from_str(&requests[1].1).unwrap();
+    assert_eq!(
+        body["is_preview"], false,
+        "the normal one changes, also when the preview one is listed first"
+    );
+
+    // Services and databases have no preview variables.
+    let f = Fixture::new("http://127.0.0.1:1");
+    for command in ["service", "database"] {
+        let out = run(&f, &[command, "env", "get", "x1", "KEY", "--preview"], "");
+        assert_eq!(out.status.code(), Some(2), "{command}");
+    }
+}
