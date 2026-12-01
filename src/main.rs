@@ -53,10 +53,15 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Command-line interface for Coolify.
 #[derive(Parser)]
-#[command(name = "coolify", version, propagate_version = true)]
+#[command(
+    name = "coolify",
+    version,
+    propagate_version = true,
+    args_override_self = true
+)]
 struct Cli {
     /// Output format.
-    #[arg(long, global = true, value_enum, default_value_t = Format::Table)]
+    #[arg(long, global = true, value_enum, ignore_case = true, default_value_t = Format::Table)]
     format: Format,
     /// Show the raw cause of errors.
     #[arg(long, short, global = true)]
@@ -434,7 +439,9 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
         let var = |name| env::var(name).ok().filter(|v: &String| !v.is_empty());
         match (var("COOLIFY_URL"), var("COOLIFY_TOKEN")) {
             (Some(url), Some(token)) => {
-                config::check_url(&url)?;
+                // The same rules as `context add --url`: a bare host gets
+                // https://, and a pasted /api/v1 is dropped.
+                let url = context::normalize_url(&url, args.insecure)?;
                 let client = api::Client::new(&url, Some(&token), args.insecure)?;
                 return Ok((client, api::host_of(&url)));
             }

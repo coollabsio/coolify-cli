@@ -148,8 +148,8 @@ pub enum AppDeployments {
     List {
         #[command(flatten)]
         target: Target,
-        /// How many to show. Without it, the API's default.
-        #[arg(long)]
+        /// How many to show (1 or more). Without it, the API's default.
+        #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
         take: Option<u32>,
         /// How many to skip, for the next page.
         #[arg(long)]

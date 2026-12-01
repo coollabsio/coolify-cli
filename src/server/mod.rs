@@ -228,7 +228,7 @@ pub struct AddArgs {
     #[arg(value_parser = resource::uuid)]
     private_key_uuid: String,
     /// The SSH port.
-    #[arg(long, default_value_t = 22)]
+    #[arg(long, default_value_t = 22, value_parser = clap::value_parser!(u16).range(1..))]
     port: u16,
     /// The SSH user.
     #[arg(long, default_value = "root")]
@@ -264,7 +264,7 @@ pub struct UpdateArgs {
     description: Option<String>,
     #[arg(long)]
     ip: Option<String>,
-    #[arg(long)]
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
     port: Option<u16>,
     #[arg(long)]
     user: Option<String>,

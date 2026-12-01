@@ -86,8 +86,8 @@ pub struct CreateArgs {
     /// The file content (file only), or `-` to read it from stdin.
     #[arg(long)]
     content: Option<String>,
-    /// Mount a directory instead of a file (file only).
-    #[arg(long)]
+    /// Mount a directory instead of a file (file only; needs --fs-path).
+    #[arg(long, requires = "fs_path")]
     is_directory: bool,
     /// The host directory (file only; needed with --is-directory).
     #[arg(long)]

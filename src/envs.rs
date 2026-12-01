@@ -56,6 +56,7 @@ pub enum Env {
         #[command(flatten)]
         target: Target,
         /// The key or UUID of the variable.
+        #[arg(value_parser = resource::text)]
         key: String,
     },
     /// Add a variable.
@@ -65,7 +66,7 @@ A value in an argument shows up in shell history. Pipe it in instead:
     Create {
         #[command(flatten)]
         target: Target,
-        #[arg(long)]
+        #[arg(long, value_parser = resource::text)]
         key: String,
         /// The value, or `-` to read it from stdin.
         #[arg(long)]
@@ -78,6 +79,7 @@ A value in an argument shows up in shell history. Pipe it in instead:
         #[command(flatten)]
         target: Target,
         /// The key or UUID of the variable.
+        #[arg(value_parser = resource::text)]
         key: String,
         /// The new value, or `-` to read it from stdin.
         #[arg(long)]
@@ -91,6 +93,7 @@ A value in an argument shows up in shell history. Pipe it in instead:
         #[command(flatten)]
         target: Target,
         /// The key or UUID of the variable.
+        #[arg(value_parser = resource::text)]
         key: String,
         /// Don't ask. Needed without a terminal.
         #[arg(long, short, alias = "force", short_alias = 'f')]
@@ -250,6 +253,7 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
                 (Method::PATCH, "", Some(body)),
                 &message,
             )
+            .map(drop)
         }
         Env::Delete { target, key, yes } => {
             let (client, label) = crate::client(&target.api)?;
@@ -277,6 +281,7 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
                 (Method::DELETE, &suffix, None),
                 &message,
             )
+            .map(drop)
         }
         Env::Sync {
             target,
@@ -354,7 +359,7 @@ fn create(
     put(&mut body, "value", Some(resource::value_or_stdin(text)?));
     options.put(&mut body);
     let message = format!("Added {key}.");
-    send(
+    let answer = send(
         crate::client(&target.api)?,
         &format!("/{}/{}", owner.path, target.uuid),
         ui,
@@ -374,10 +379,11 @@ fn create(
         } else {
             e
         }
-    })
+    })?;
+    resource::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+    Ok(())
 }
 
-/// Sends a change to `{base}/envs{suffix}` and reports it.
 /// Sends a change to `{base}/envs{suffix}` with the client of the lookup
 /// before it, so both requests share one connection.
 fn send(
@@ -387,14 +393,14 @@ fn send(
     json: bool,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
-) -> Result<()> {
+) -> Result<Value> {
     let (method, suffix, body) = request;
     let path = format!("{base}/envs{suffix}");
     let request = (method, path, body.map(Value::Object));
     let mut value = resource::send(client, &label, ui, request)?;
     resource::hide_variables(ui, &mut value);
     resource::report(ui, json, &value, message);
-    Ok(())
+    Ok(value)
 }
 
 /// Changes the existing keys of a .env file in one request, and adds the
@@ -408,9 +414,18 @@ fn sync(
     json: bool,
 ) -> Result<()> {
     let text = read_file(file)?;
-    let pairs = parse_env(&text)?;
+    // A key that is in the file twice counts once; the last value wins,
+    // as it would for a shell that reads the file.
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for (key, value) in parse_env(text.trim_start_matches('\u{feff}'))? {
+        match pairs.iter_mut().find(|(k, _)| *k == key) {
+            Some(pair) => pair.1 = value,
+            None => pairs.push((key, value)),
+        }
+    }
     if pairs.is_empty() {
-        return Err(Error::config(format!("{file} has no variables.")));
+        let name = if file == "-" { "Stdin" } else { file };
+        return Err(Error::config(format!("{name} has no variables.")));
     }
     let (client, label) = crate::client(&target.api)?;
     let base = format!("/{}/{}", owner.path, target.uuid);

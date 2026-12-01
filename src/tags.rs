@@ -21,7 +21,7 @@ pub enum Tag {
         #[command(flatten)]
         target: Target,
         /// The tag names.
-        #[arg(required = true)]
+        #[arg(required = true, value_parser = resource::text)]
         names: Vec<String>,
     },
     /// Remove a tag, by its name or UUID.
@@ -29,6 +29,7 @@ pub enum Tag {
         #[command(flatten)]
         target: Target,
         /// The tag's name or UUID, from `tag list`.
+        #[arg(value_parser = resource::text)]
         tag: String,
     },
 }

@@ -19,6 +19,8 @@ pub struct Kind {
     command: &'static str,
     /// The columns of `list`; `--format json` has all fields.
     columns: &'static [Column],
+    /// The fields of `get`.
+    fields: &'static [Column],
 }
 
 pub const APPLICATIONS: &Kind = &Kind {
@@ -32,6 +34,16 @@ pub const APPLICATIONS: &Kind = &Kind {
         col("STATUS", "status"),
         col("DOMAINS", "fqdn"),
     ],
+    fields: &[
+        col("UUID", "uuid"),
+        col("Name", "name"),
+        col("Description", "description"),
+        col("Image", "image"),
+        col("Status", "status"),
+        col("Domains", "fqdn"),
+        col("Ports", "ports"),
+        col("Created", "created_at"),
+    ],
 };
 
 pub const DATABASES: &Kind = &Kind {
@@ -44,6 +56,16 @@ pub const DATABASES: &Kind = &Kind {
         col("IMAGE", "image"),
         col("STATUS", "status"),
         col("PUBLIC", "is_public"),
+    ],
+    fields: &[
+        col("UUID", "uuid"),
+        col("Name", "name"),
+        col("Description", "description"),
+        col("Image", "image"),
+        col("Status", "status"),
+        col("Public", "is_public"),
+        col("Public port", "public_port"),
+        col("Created", "created_at"),
     ],
 };
 
@@ -320,7 +342,7 @@ fn run(kind: &Kind, command: Part, ui: Ui, json: bool) -> Result<()> {
         Part::Get { target, part } => {
             let (client, label) = crate::client(&target.api)?;
             let path = format!("{}/{part}", base(&target));
-            resource::show_all(client, &label, ui, json, kind.noun.0, &path)
+            resource::show(client, &label, ui, json, &kind.noun, &path, kind.fields)
         }
         Part::Logs {
             target,

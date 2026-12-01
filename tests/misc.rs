@@ -413,3 +413,50 @@ fn destructive_defaults_are_sent_explicitly() {
     assert_eq!(out.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&out.stderr).contains("smtp_hots isn't an email setting."));
 }
+
+/// Small input habits that should just work: a repeated flag, a format
+/// in capitals, and a `COOLIFY_URL` without a scheme or with a pasted API
+/// path.
+#[test]
+fn forgiving_input() {
+    let f = Fixture::new("http://127.0.0.1:1");
+    let out = f.run(&["-vvv", "version", "--format", "JSON", "--format", "json"]);
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap().trim(),
+        format!(r#"{{"version":"{}"}}"#, env!("CARGO_PKG_VERSION"))
+    );
+
+    // Repeated list flags still add up.
+    let (_, _, sent) = call(&["api", "/x", "-F", "a=1", "-F", "b=2"], "", "{}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap(),
+        json!({"a": 1, "b": 2})
+    );
+
+    let (url, server) = serve_body(response("200 OK", b"[]"));
+    let address = format!("{url}/api/v1/");
+    let out = f.run_with_env(
+        &["server", "list"],
+        &[("COOLIFY_URL", &address), ("COOLIFY_TOKEN", "t")],
+    );
+    let (head, _) = server.join().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(head[0], "GET /api/v1/servers HTTP/1.1");
+
+    // No scheme means https, as in `context add`: a network error for a
+    // host that doesn't exist, not a config error.
+    let out = f.run_with_env(
+        &["server", "list"],
+        &[("COOLIFY_URL", "nope.invalid"), ("COOLIFY_TOKEN", "t")],
+    );
+    assert_eq!(
+        out.status.code(),
+        Some(6),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

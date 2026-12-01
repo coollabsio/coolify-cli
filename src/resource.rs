@@ -313,6 +313,14 @@ pub fn base64(bytes: &[u8]) -> String {
 }
 
 /// Percent-encodes a query value.
+/// A value parser for a name or key that can't be empty.
+pub fn text(input: &str) -> std::result::Result<String, String> {
+    if input.trim().is_empty() {
+        return Err("give a value; it can't be empty".into());
+    }
+    Ok(input.to_owned())
+}
+
 /// One part of an API path: percent-encoded, and never empty, `.`, or
 /// `..`, which a proxy could resolve to another resource (`/dns/..` to the
 /// application itself).

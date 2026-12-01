@@ -119,22 +119,25 @@ impl Options {
     }
 }
 
+/// Sends a change to the scheduled tasks of a resource and reports it.
+fn change(
+    owner: &Owner,
+    target: &Target,
+    (ui, json): (Ui, bool),
+    request: (Method, String, Option<Map<String, Value>>),
+    message: &str,
+) -> Result<Value> {
+    let (method, suffix, body) = request;
+    let (client, label) = crate::client(&target.api)?;
+    let path = format!("{}/scheduled-tasks{suffix}", owner.base(&target.uuid));
+    let request = (method, path, body.map(Value::Object));
+    resource::change(client, &label, ui, json, request, message)
+}
+
 pub fn run(owner: &Owner, command: Task, ui: Ui, json: bool) -> Result<()> {
-    let send =
-        |target: &Target, request: (Method, String, Option<Map<String, Value>>), message: &str| {
-            let (method, suffix, body) = request;
-            let (client, label) = crate::client(&target.api)?;
-            let path = format!("{}/scheduled-tasks{suffix}", owner.base(&target.uuid));
-            resource::change(
-                client,
-                &label,
-                ui,
-                json,
-                (method, path, body.map(Value::Object)),
-                message,
-            )
-            .map(|_| ())
-        };
+    let send = |target: &Target, request, message: &str| {
+        change(owner, target, (ui, json), request, message)
+    };
     match command {
         Task::List(target) => {
             let (client, label) = crate::client(&target.api)?;
@@ -153,11 +156,10 @@ pub fn run(owner: &Owner, command: Task, ui: Ui, json: bool) -> Result<()> {
             put(&mut body, "command", Some(&command));
             put(&mut body, "frequency", Some(&frequency));
             options.put(&mut body);
-            send(
-                &target,
-                (Method::POST, String::new(), Some(body)),
-                &format!("Added task {name}."),
-            )
+            let request = (Method::POST, String::new(), Some(body));
+            let answer = send(&target, request, &format!("Added task {name}."))?;
+            resource::print_uuid(ui, json, &answer["uuid"], "Its UUID");
+            Ok(())
         }
         Task::Update {
             target,
@@ -183,6 +185,7 @@ pub fn run(owner: &Owner, command: Task, ui: Ui, json: bool) -> Result<()> {
                 (Method::PATCH, format!("/{task}"), Some(body)),
                 &format!("Updated task {task}."),
             )
+            .map(drop)
         }
         Task::Delete { target, task, yes } => {
             let question = format!("Delete task {task}?");
@@ -197,6 +200,7 @@ pub fn run(owner: &Owner, command: Task, ui: Ui, json: bool) -> Result<()> {
                 (Method::DELETE, format!("/{task}"), None),
                 &format!("Deleted task {task}."),
             )
+            .map(drop)
         }
         Task::Executions { target, task } => {
             let (client, label) = crate::client(&target.api)?;
@@ -218,7 +222,8 @@ pub fn run(owner: &Owner, command: Task, ui: Ui, json: bool) -> Result<()> {
             &target,
             (Method::POST, format!("/{task}/execute"), None),
             &format!("Started task {task}."),
-        ),
+        )
+        .map(drop),
     }
 }
 

@@ -265,13 +265,16 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
         Environments::Create { target, name } => {
             let body = name_and_description(Some(name.clone()), None);
             let message = format!("Created environment {name}.");
-            send(
+            let answer = send(
                 &target,
                 ui,
                 json,
                 (Method::POST, "/environments".to_owned(), Some(body)),
                 &message,
             )?;
+            // Coolify can change the name (`a/b` becomes `a-b`), so the
+            // UUID is the sure way to name the new environment.
+            resource::print_uuid(ui, json, &answer["uuid"], "Its UUID");
             Ok(())
         }
         Environments::Update {

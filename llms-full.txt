@@ -836,7 +836,7 @@ Usage: coolify app storage create [OPTIONS] --type <KIND> --mount-path <MOUNT_PA
   --mount-path <MOUNT_PATH>  Where it is mounted in the container (required)
   --name <NAME>  The volume name (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
-  --is-directory  Mount a directory instead of a file (file only)
+  --is-directory  Mount a directory instead of a file (file only; needs --fs-path)
   --fs-path <FS_PATH>  The host directory (file only; needed with --is-directory)
   --resource-uuid <RESOURCE_UUID>  The service application or database that gets the storage (services only)
 
@@ -1107,7 +1107,7 @@ List the deployments of an application, newest first
 Usage: coolify app deployments list [OPTIONS] <UUID>
 
   <UUID>  (required)
-  --take <TAKE>  How many to show. Without it, the API's default
+  --take <TAKE>  How many to show (1 or more). Without it, the API's default
   --skip <SKIP>  How many to skip, for the next page
 
 ## coolify app deployments logs
@@ -1786,7 +1786,7 @@ Usage: coolify service storage create [OPTIONS] --type <KIND> --mount-path <MOUN
   --mount-path <MOUNT_PATH>  Where it is mounted in the container (required)
   --name <NAME>  The volume name (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
-  --is-directory  Mount a directory instead of a file (file only)
+  --is-directory  Mount a directory instead of a file (file only; needs --fs-path)
   --fs-path <FS_PATH>  The host directory (file only; needed with --is-directory)
   --resource-uuid <RESOURCE_UUID>  The service application or database that gets the storage (services only)
 
@@ -2512,7 +2512,7 @@ Usage: coolify database storage create [OPTIONS] --type <KIND> --mount-path <MOU
   --mount-path <MOUNT_PATH>  Where it is mounted in the container (required)
   --name <NAME>  The volume name (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
-  --is-directory  Mount a directory instead of a file (file only)
+  --is-directory  Mount a directory instead of a file (file only; needs --fs-path)
   --fs-path <FS_PATH>  The host directory (file only; needed with --is-directory)
   --resource-uuid <RESOURCE_UUID>  The service application or database that gets the storage (services only)
 

@@ -98,7 +98,7 @@ fn create_update_and_delete() {
         "s3cr3t\n",
     );
     let (head, sent) = server.join().unwrap();
-    assert_eq!(text(&out), "Added TOKEN.\n");
+    assert_eq!(text(&out), "Added TOKEN.\ne9\n");
     assert_eq!(head[0], "POST /api/v1/applications/a1/envs HTTP/1.1");
     assert_eq!(
         serde_json::from_str::<Value>(&sent).unwrap(),
@@ -333,5 +333,35 @@ fn creating_an_existing_key_says_how_to_update_it() {
     assert!(
         stderr.contains("coolify app env update a1 A --value"),
         "{stderr}"
+    );
+}
+
+/// A key that is in the file twice is sent once, with its last value, and
+/// a UTF-8 byte order mark is not part of the first key.
+#[test]
+fn sync_takes_the_last_value_of_a_repeated_key() {
+    let (url, server) = serve_requests(
+        vec![
+            (
+                "GET /api/v1/applications/a1/envs",
+                response("200 OK", b"[]"),
+            ),
+            (
+                "PATCH /api/v1/applications/a1/envs/bulk",
+                response("201 Created", b"[]"),
+            ),
+        ],
+        2,
+    );
+    let out = run(
+        &Fixture::new(&url),
+        &["app", "env", "sync", "a1", "-f", "-"],
+        "\u{feff}A=1\nB=x\nA=2\n",
+    );
+    assert_eq!(text(&out), "Synced 2 variables: 0 changed, 2 added.\n");
+    let requests = server.join().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&requests[1].1).unwrap(),
+        json!({"data": [{"key": "A", "value": "2"}, {"key": "B", "value": "x"}]})
     );
 }

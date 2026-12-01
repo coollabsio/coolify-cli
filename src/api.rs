@@ -327,7 +327,10 @@ impl Client {
         let local = check_transport(base, insecure)?;
         let token = token
             .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_graphic()))
-            .ok_or_else(|| Error::config("This context has no usable API token."))?;
+            .ok_or_else(|| {
+                Error::config("The API token is empty or has characters that a token can't have.")
+                    .hint("Copy it again from Coolify under Keys & Tokens.")
+            })?;
         Ok(Self {
             agent: agent(local),
             base: format!("{}/api/v1", base.trim_end_matches('/')),

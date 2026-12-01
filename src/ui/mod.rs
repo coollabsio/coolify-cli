@@ -179,7 +179,10 @@ impl Ui {
         if header.is_empty() {
             return;
         }
-        let indent = self.rich().then_some(self.style.column());
+        let indent = self.rich().then(|| {
+            let width = terminal::size().map_or(0, |(columns, _)| usize::from(columns));
+            (self.style.column(), width)
+        });
         out!("{}", render_table(header, rows, indent));
     }
 
@@ -748,9 +751,11 @@ pub fn next(ui: Ui, commands: &[(&str, &str)]) -> Vec<String> {
     style::next(ui.style, ui, commands)
 }
 
-fn render_table(header: &[&str], rows: &[Vec<String>], indent: Option<usize>) -> String {
+/// `indent` is the column that a rich table starts at, with the width of
+/// the terminal (0: unknown, no limit); `None` is the plain format.
+fn render_table(header: &[&str], rows: &[Vec<String>], indent: Option<(usize, usize)>) -> String {
     let mut out = String::new();
-    let Some(indent) = indent else {
+    let Some((indent, limit)) = indent else {
         out.push_str(&header.join("\t"));
         out.push('\n');
         for row in rows {
@@ -759,7 +764,7 @@ fn render_table(header: &[&str], rows: &[Vec<String>], indent: Option<usize>) ->
         }
         return out;
     };
-    let widths: Vec<usize> = (0..header.len())
+    let mut widths: Vec<usize> = (0..header.len())
         .map(|i| {
             rows.iter()
                 .map(|row| theme::width(&row[i]))
@@ -768,16 +773,33 @@ fn render_table(header: &[&str], rows: &[Vec<String>], indent: Option<usize>) ->
                 .unwrap_or(0)
         })
         .collect();
+    // A table wider than the terminal would wrap into unreadable lines:
+    // the widest columns give up width, and their long cells end in `…`.
+    // Columns with styled cells (the dim UUIDs) stay whole.
+    let styled: Vec<bool> = (0..header.len())
+        .map(|i| rows.iter().any(|row| row[i].contains('\x1b')))
+        .collect();
+    let gaps = indent + 3 * header.len().saturating_sub(1);
+    while limit > 0 && gaps + widths.iter().sum::<usize>() > limit {
+        let widest = (0..widths.len())
+            .filter(|&i| !styled[i] && widths[i] > MIN_COLUMN.max(theme::width(header[i])))
+            .max_by_key(|&i| widths[i]);
+        match widest {
+            Some(i) => widths[i] -= 1,
+            None => break,
+        }
+    }
     let line = |cells: Vec<String>| {
         let last = cells.len() - 1;
         let text = cells
             .iter()
             .enumerate()
             .map(|(i, cell)| {
+                let cell = shorten(cell, widths[i]);
                 let pad = if i == last {
                     0
                 } else {
-                    widths[i] - theme::width(cell)
+                    widths[i].saturating_sub(theme::width(&cell))
                 };
                 format!("{cell}{}", " ".repeat(pad))
             })
@@ -789,6 +811,29 @@ fn render_table(header: &[&str], rows: &[Vec<String>], indent: Option<usize>) ->
     for row in rows {
         out.push_str(&line(row.clone()));
     }
+    out
+}
+
+/// The narrowest that a column gets when a table doesn't fit.
+const MIN_COLUMN: usize = 8;
+
+/// The cell cut to `width` columns, with `…` for the part that is gone.
+/// A styled cell stays as it is.
+fn shorten(cell: &str, width: usize) -> String {
+    if cell.contains('\x1b') || theme::width(cell) <= width {
+        return cell.to_owned();
+    }
+    let mut out = String::new();
+    let mut used = 0;
+    for c in cell.chars() {
+        let w = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+        if used + w + 1 > width {
+            break;
+        }
+        out.push(c);
+        used += w;
+    }
+    out.push('…');
     out
 }
 
@@ -841,12 +886,47 @@ mod tests {
     fn rich_table_lines_up_with_the_message_column() {
         let pad = " ".repeat(10);
         assert_eq!(
-            render_table(&["NAME", "URL", "DEFAULT"], &rows(), Some(10)),
+            render_table(&["NAME", "URL", "DEFAULT"], &rows(), Some((10, 0))),
             format!(
                 "{pad}NAME     URL                 DEFAULT\n\
                  {pad}a        https://a.example   true\n\
                  {pad}longer   https://b           false\n"
             )
         );
+    }
+
+    #[test]
+    fn rich_tables_fit_the_terminal() {
+        let rows = vec![
+            vec![
+                "shop".to_owned(),
+                "https://a-very-long-domain-name.example.com".to_owned(),
+                "running".to_owned(),
+            ],
+            vec![
+                "日本語のとても長い名前のアプリ".to_owned(),
+                "https://b.example".to_owned(),
+                "exited".to_owned(),
+            ],
+        ];
+        let table = super::render_table(&["NAME", "DOMAINS", "STATUS"], &rows, Some((10, 50)));
+        for line in table.lines() {
+            assert!(
+                super::theme::width(line) <= 50,
+                "{} wide: {line}",
+                super::theme::width(line)
+            );
+        }
+        assert!(table.contains('…'), "{table}");
+        assert!(
+            table.contains("running") && table.contains("exited"),
+            "{table}"
+        );
+        // A terminal too narrow for the smallest table keeps the columns
+        // at their least width instead of looping or panicking.
+        let narrow = super::render_table(&["NAME", "DOMAINS", "STATUS"], &rows, Some((10, 5)));
+        assert_eq!(narrow.lines().count(), 3);
+        assert_eq!(super::shorten("abcdef", 4), "abc…");
+        assert_eq!(super::shorten("abc", 4), "abc");
     }
 }

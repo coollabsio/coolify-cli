@@ -463,7 +463,8 @@ fn names(path: &Path) -> Result<Vec<String>> {
     })
 }
 
-/// Accepts a bare host by adding `https://`, and drops a trailing slash.
+/// Accepts a bare host by adding `https://`, and drops a trailing slash
+/// and a pasted API path (`/api/v1`): the address is the dashboard's.
 pub fn normalize_url(input: &str, insecure: bool) -> Result<String> {
     let input = input.trim();
     if input.is_empty() {
@@ -474,6 +475,11 @@ pub fn normalize_url(input: &str, insecure: bool) -> Result<String> {
     } else {
         format!("https://{input}")
     };
+    let url = url.trim_end_matches('/');
+    let url = url
+        .strip_suffix("/api/v1")
+        .or_else(|| url.strip_suffix("/api"))
+        .unwrap_or(url);
     let url = url.trim_end_matches('/').to_owned();
     config::check_url(&url)?;
     api::check_transport(&url, insecure)?;
