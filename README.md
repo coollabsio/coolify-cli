@@ -315,6 +315,10 @@ The CLI trusts the certificates that your system trusts, so a Coolify behind a p
 
 There is no option to turn certificate checks off.
 
+## Coolify versions
+
+The CLI supports Coolify v4.5.1 and newer. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, and Gitea apps, image scanning, and `server host-key` with v4.7. On an older Coolify, such a command says which version it needs. [`RELEASING.md`](RELEASING.md) has the rules.
+
 ## API schema
 
 [`openapi/coolify.json`](openapi/coolify.json) is a copy of [`openapi.json` from Coolify commit `7b3511c73`](https://github.com/coollabsio/coolify/blob/7b3511c73ff9f62863675c1f0ffd0c0f9a388e23/openapi.json). Tests check the CLI's API models against it. To update it, copy the file from a newer Coolify commit, change the commit link here, and run `cargo test --locked`.

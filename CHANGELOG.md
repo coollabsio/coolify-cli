@@ -1,3 +1,18 @@
+## 0.1.0-alpha.3 (Unreleased)
+
+NOTES:
+
+* Supports Coolify v4.5.1 and newer. The live tests run on v4.5.3, v4.6.0, and v4.7.10 on
+  each push, and on the newest Coolify release each night.
+
+FEATURES:
+
+* A command that the Coolify of the user is too old for says which version it needs, for
+  example: `coolify gitea list` needs Coolify v4.7.0 or newer. The integrations
+  (`integration-token`, `dns`, `secret-manager`) need v4.6; Gitea apps, image scanning
+  (`vulnerabilities`, `server image-scanning`), and `server host-key` need v4.7.
+* `context add` and `context verify` warn when a Coolify is older than v4.5.1.
+
 ## 0.1.0-alpha.2 (2026-12-01)
 
 The first release with every command. It is a test release: see [RELEASING.md](RELEASING.md).

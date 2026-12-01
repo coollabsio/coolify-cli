@@ -216,9 +216,13 @@ jobs:
       matrix:
         # One group for each tests/live_<group>.rs.
         group: [core, apps, databases, services, servers, inputs]
-        coolify: [v4.7.10]
-        # The commit of the Coolify release. To move to a newer release, change both.
+        # The newest patch of each Coolify minor version that the CLI supports
+        # (RELEASING.md), and the commit of that release. A new Coolify version: a new line
+        # in both lists.
+        coolify: [v4.5.3, v4.6.0, v4.7.10]
         include:
+          - {coolify: v4.5.3, commit: 70c1bcb1381de7d42fd290e6cd50bf9a5bcf714d}
+          - {coolify: v4.6.0, commit: 0becfba9113063336b09860579627fd218cb3fc4}
           - {coolify: v4.7.10, commit: f55221789d0f39a1157de2e4728b5538cb916d33}
     runs-on: ubuntu-26.04
     timeout-minutes: 45
