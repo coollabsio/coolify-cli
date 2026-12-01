@@ -98,14 +98,15 @@ fn strange_identifiers_are_not_found() {
 }
 
 /// Checks that Coolify saved the value that was sent. Coolify changes two
-/// things itself: an empty value is saved as none, and a value of more
-/// than one line loses the new lines at its start and at its end.
+/// things itself: an empty value is saved as none, and a value of one line
+/// loses the line breaks around it (a paste often adds them). A value of
+/// more lines, such as a private key, is kept as it is.
 fn same_value(sent: &str, saved: &Value, what: &str) {
-    let ends = |c: char| c == '\n' || c == '\r';
-    let sent = if sent.contains('\n') {
-        sent.trim_matches(ends)
-    } else {
+    let one_line = sent.trim_matches(['\r', '\n']);
+    let sent = if one_line.contains('\n') {
         sent
+    } else {
+        one_line
     };
     if sent.is_empty() {
         assert!(
@@ -133,7 +134,10 @@ fn variable_values_come_back_as_they_went_in() {
     values.extend([
         "x".repeat(20_000),
         "line\n".repeat(200),
+        // One line with line breaks around it, and a file of more lines:
+        // Coolify cleans the first and keeps the second as it is.
         "\n\nnew lines at both ends\n\n".to_owned(),
+        "\n-----BEGIN KEY-----\nabc\n-----END KEY-----\n\n".to_owned(),
         " \t ".to_owned(),
         "=".to_owned(),
         "\\n\\t\\\\".to_owned(),

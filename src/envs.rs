@@ -646,7 +646,8 @@ mod tests {
             assert!(!error.message().contains('\u{1b}'), "{bad}");
         }
         assert!(parse_env("_a.b1=x\nexport lower=y\n").is_ok());
-        // A value in quotes keeps a new line at its start and at its end.
+        // A value in quotes keeps a new line at its start and at its end
+        // (Coolify removes them later, from a value of one line only).
         assert_eq!(
             parse_env("A=\"\nfirst\nlast\n\"\nB='\n'\n").unwrap(),
             [
