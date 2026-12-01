@@ -605,7 +605,7 @@ fn update(args: &UpdateArgs, ui: Ui, json: bool) -> Result<()> {
     );
     args.common.put(&mut body)?;
     if body.is_empty() {
-        crate::missing("service update", "a value to change");
+        crate::needs("service update", "a value to change");
     }
     let message = format!("Updated service {}.", args.target.uuid);
     send(

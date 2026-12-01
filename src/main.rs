@@ -463,12 +463,10 @@ fn api_request(request: ApiRequest, ui: ui::Ui) -> error::Result<()> {
         Some(HttpMethod::Delete) => Method::DELETE,
     };
     if has_body && matches!(method, Method::GET | Method::DELETE) {
-        Cli::command()
-            .error(
-                clap::error::ErrorKind::ArgumentConflict,
-                format!("a {method} request has no body; put parameters in the path"),
-            )
-            .exit();
+        conflict(
+            "api",
+            &format!("a {method} request has no body; put parameters in the path"),
+        );
     }
     let mut fields = request.field;
     fields.extend(request.raw_field);
@@ -548,20 +546,42 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
 
 /// Without a terminal there is nobody to ask, so a missing value is a usage
 /// error (exit code 2) instead of a prompt that waits forever.
-/// Ends with a usage error (exit 2) for flags that don't go together.
-fn conflict(message: &str) -> ! {
-    Cli::command()
-        .error(clap::error::ErrorKind::ArgumentConflict, message)
-        .exit()
+/// Ends with a usage error (exit 2) that shows the usage of `command`
+/// (for example `app env delete`), not of `coolify` itself.
+fn usage_error(command: &str, kind: clap::error::ErrorKind, message: &str) -> ! {
+    let mut root = Cli::command();
+    root.build();
+    let mut at = &mut root;
+    for word in command.split_whitespace() {
+        if at.find_subcommand(word).is_none() {
+            break;
+        }
+        at = at
+            .find_subcommand_mut(word)
+            .expect("the subcommand was just found");
+    }
+    at.error(kind, message).exit()
 }
 
+/// A usage error for flags that don't go together.
+fn conflict(command: &str, message: &str) -> ! {
+    usage_error(command, clap::error::ErrorKind::ArgumentConflict, message)
+}
+
+/// A usage error for a value that the command needs.
+fn needs(command: &str, what: &str) -> ! {
+    let message = format!("`coolify {command}` needs {what}");
+    usage_error(
+        command,
+        clap::error::ErrorKind::MissingRequiredArgument,
+        &message,
+    )
+}
+
+/// A usage error for a value that the CLI asks for at a terminal, when it
+/// can't ask (no terminal, or `--format json`).
 fn missing(command: &str, what: &str) -> ! {
-    Cli::command()
-        .error(
-            clap::error::ErrorKind::MissingRequiredArgument,
-            format!("`coolify {command}` needs {what} when it can't ask for it"),
-        )
-        .exit()
+    needs(command, &format!("{what} when it can't ask for it"))
 }
 
 #[cfg(test)]

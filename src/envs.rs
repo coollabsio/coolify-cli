@@ -143,10 +143,13 @@ impl Options {
         let app_only =
             self.preview.is_some() || self.build_time.is_some() || self.runtime.is_some();
         if app_only && owner.path != "applications" {
-            crate::conflict(&format!(
-                "--preview, --build-time, and --runtime are for application variables; `{} env` doesn't take them",
-                owner.command
-            ));
+            crate::conflict(
+                &format!("{} env", owner.command),
+                &format!(
+                    "--preview, --build-time, and --runtime are for application variables; `{} env` doesn't take them",
+                    owner.command
+                ),
+            );
         }
     }
 

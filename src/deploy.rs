@@ -287,7 +287,7 @@ pub fn run(command: Deploy, ui: Ui, json: bool) -> Result<()> {
                 .filter(|n| !n.is_empty())
                 .collect();
             if names.is_empty() {
-                crate::missing("deploy batch", "at least one name or UUID");
+                crate::needs("deploy batch", "at least one name or UUID");
             }
             let uuids = uuids_of(&client, &label, ui, &names)?;
             deploy(

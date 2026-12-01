@@ -54,9 +54,10 @@ pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
             target
         }
         // `--check` asks GitHub; only a download from a mirror needs a version.
-        None if mirror.is_some() && !args.check => {
-            crate::conflict("COOLIFY_DOWNLOAD_URL needs a version: `coolify update VERSION`")
-        }
+        None if mirror.is_some() && !args.check => crate::conflict(
+            "update",
+            "COOLIFY_DOWNLOAD_URL needs a version: `coolify update VERSION`",
+        ),
         None => {
             let agent = agent.clone();
             ui.check("Looking for the latest release…", move || latest(&agent))?

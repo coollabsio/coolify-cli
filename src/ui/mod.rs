@@ -251,10 +251,14 @@ impl Ui {
         }
     }
 
-    /// Prints a problem that does not stop the command, in the same format
-    /// as an error.
+    /// Prints a problem that does not stop the command. In JSON mode it is
+    /// `{"warning":{…}}`, so scripts don't take it for the command's error.
     pub fn warn(self, warning: &Error) {
-        self.error(warning);
+        if self.mode == Mode::Json {
+            eprintln!("{}", warning.to_json_as("warning", self.verbose));
+        } else {
+            self.error(warning);
+        }
     }
 
     /// Prints an error and its next step on stderr in the right format.

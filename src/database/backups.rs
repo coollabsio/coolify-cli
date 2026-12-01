@@ -253,7 +253,7 @@ pub fn run(command: Backup, ui: Ui, json: bool) -> Result<()> {
             put(&mut body, "frequency", frequency);
             options.put(&mut body);
             if body.is_empty() {
-                crate::missing("database backup update", "a value to change");
+                crate::needs("database backup update", "a value to change");
             }
             let message = format!("Updated scheduled backup {backup}.");
             send(

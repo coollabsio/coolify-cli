@@ -253,3 +253,54 @@ fn destructive_options_need_yes() {
         );
     }
 }
+
+/// A usage error names the command it is about and shows that command's
+/// usage line, and only a value the CLI would ask for says "can't ask".
+#[test]
+fn usage_errors_name_their_command() {
+    let f = Fixture::new("http://127.0.0.1:1");
+    let out = f.run(&["project", "delete", "p1", "--context", "second"]);
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        stderr.contains("needs --yes when it can't ask for it"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("Usage: coolify project delete"), "{stderr}");
+
+    let out = f.run(&["github", "update", "5", "--context", "second"]);
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        stderr.contains("`coolify github update` needs a value to change\n"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("Usage: coolify github update"), "{stderr}");
+}
+
+/// With `--format json`, a warning is `{"warning":…}` on stderr, so it
+/// can't be taken for the error of a command that worked.
+#[test]
+fn json_warnings_are_not_errors() {
+    let f = Fixture::new("http://127.0.0.1:1");
+    let args = [
+        "context",
+        "update",
+        "first",
+        "--url",
+        "http://203.0.113.7",
+        "--insecure",
+        "--format",
+        "json",
+    ];
+    let out = f.run(&args);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let line: Value = serde_json::from_str(stderr.lines().next().unwrap_or_default()).unwrap();
+    assert!(line["warning"]["message"].is_string(), "{stderr}");
+    assert!(line.get("error").is_none(), "{stderr}");
+}

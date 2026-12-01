@@ -173,7 +173,7 @@ pub fn run(owner: &Owner, command: Task, ui: Ui, json: bool) -> Result<()> {
             put(&mut body, "frequency", frequency);
             options.put(&mut body);
             if body.is_empty() {
-                crate::missing(
+                crate::needs(
                     &format!("{} task update", owner.command),
                     "a value to change",
                 );

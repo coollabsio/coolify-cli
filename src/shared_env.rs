@@ -206,7 +206,7 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
         Action::Create(fields) => {
             let body = fields.body()?;
             if !body.contains_key("key") {
-                crate::missing(&format!("shared-env {scope} create"), "--key");
+                crate::needs(&format!("shared-env {scope} create"), "--key");
             }
             let key = body["key"].as_str().unwrap_or_default().to_owned();
             let request = (Method::POST, path.to_owned(), Some(Value::Object(body)));
@@ -215,7 +215,7 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
         Action::Update(id, fields) => {
             let body = fields.body()?;
             if body.is_empty() {
-                crate::missing(&format!("shared-env {scope} update"), "a value to change");
+                crate::needs(&format!("shared-env {scope} update"), "a value to change");
             }
             let request = (
                 Method::PATCH,

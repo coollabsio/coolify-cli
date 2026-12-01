@@ -202,10 +202,17 @@ fn field_errors(body: &[u8]) -> Option<String> {
                 Value::Array(list) => list.first().and_then(Value::as_str).unwrap_or_default(),
                 other => other.as_str().unwrap_or_default(),
             };
+            // Laravel names the field in most messages ("The name field is
+            // required."); others ("This field is not allowed.") need it.
+            let named = message
+                .to_lowercase()
+                .contains(&field.replace('_', " ").to_lowercase());
             if message.is_empty() {
                 field.clone()
-            } else {
+            } else if named {
                 message.to_owned()
+            } else {
+                format!("{field}: {message}")
             }
         })
         .collect::<Vec<_>>()
@@ -252,11 +259,22 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
                 Error::auth("That token only covers some projects, so it can't do this.")
                     .hint("Use a token for the whole team.")
             } else {
-                Error::auth(format!("{host} turned that token away."))
-                    .hint("Check the token's permissions in Coolify under Keys & Tokens.")
+                // For example "only the root team can do this".
+                let error = match &said {
+                    Some(said) => Error::auth(format!("{host} refused that (403): {said}")),
+                    None => Error::auth(format!("{host} turned that token away.")),
+                };
+                error.hint("Check the token's permissions and team in Coolify under Keys & Tokens.")
             }
         }
-        404 => Error::not_found(format!("{host} doesn't have that (404).")),
+        // Coolify says what is missing ("Project not found."); its catch-all
+        // "Not found." adds nothing.
+        404 => match said.as_deref() {
+            Some(said) if said != "Not found." => {
+                Error::not_found(format!("{host} doesn't have that (404): {said}"))
+            }
+            _ => Error::not_found(format!("{host} doesn't have that (404).")),
+        },
         400 | 422 => {
             let error = Error::api(format!("{host} turned the request down ({status})."));
             match (field_errors(body), said) {
@@ -267,12 +285,18 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
         }
         300..=399 => Error::api(format!("{host} redirected the request ({status})."))
             .hint("Use the address it redirects to, for example https:// instead of http://."),
-        500..=599 => {
-            Error::api(format!("{host} had a problem ({status}).")).hint("Try again in a moment.")
-        }
+        500..=599 => Error::api(format!("{host} had a problem ({status})."))
+            .hint("Try again in a moment. If it keeps failing, look at Coolify's logs."),
         // 409: it exists already, or it is busy; Coolify says which.
         _ => match said {
-            Some(said) => Error::api(format!("{host} answered with {status}: {said}")),
+            Some(said) => {
+                let error = Error::api(format!("{host} answered with {status}: {said}"));
+                if said.contains("force_domain_override") {
+                    error.hint("To take the domain anyway, add --set force_domain_override=true.")
+                } else {
+                    error
+                }
+            }
             None => Error::api(format!("{host} answered with {status}.")),
         },
     };
@@ -552,9 +576,28 @@ mod tests {
             host,
         );
         assert_eq!(e.message(), "The API is turned off on coolify.example.com.");
-        // Unknown server text is never echoed.
-        let e = status_error(403, b"{\"message\":\"<script>secret</script>\"}", host);
-        assert!(!e.message().contains("secret"));
+        // Another reason shows as Coolify says it, without control characters.
+        let e = status_error(403, b"{\"message\":\"Root team only.\\u001b[2J\"}", host);
+        assert_eq!(
+            e.message(),
+            "coolify.example.com refused that (403): Root team only. [2J"
+        );
+        let e = status_error(404, b"{\"message\":\"Project not found.\"}", host);
+        assert_eq!(
+            e.message(),
+            "coolify.example.com doesn't have that (404): Project not found."
+        );
+        let e = status_error(404, b"{\"message\":\"Not found.\",\"docs\":\"x\"}", host);
+        assert_eq!(e.message(), "coolify.example.com doesn't have that (404).");
+        let e = status_error(
+            422,
+            b"{\"errors\":{\"host_path\":[\"This field is not allowed.\"],\"name\":[\"The name field is required.\"]}}",
+            host,
+        );
+        assert_eq!(
+            e.next_step(),
+            Some("host_path: This field is not allowed. The name field is required.")
+        );
         let e = status_error(
             403,
             b"{\"message\":\"Missing required permissions: read\\u001b[31m\"}",

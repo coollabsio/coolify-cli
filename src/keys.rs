@@ -583,7 +583,7 @@ fn integration_update(args: IntegrationUpdate, ui: Ui, json: bool) -> Result<()>
         );
     }
     if body.is_empty() {
-        crate::missing("integration-token update", "a value to change");
+        crate::needs("integration-token update", "a value to change");
     }
     let path = format!("{base}/{}", target.uuid);
     send(

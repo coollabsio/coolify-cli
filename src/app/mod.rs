@@ -368,7 +368,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
             fields.put(&mut map);
             settings.put(&mut map);
             if map.is_empty() {
-                crate::missing("app update", "a value to change");
+                crate::needs("app update", "a value to change");
             }
             let message = format!("Updated application {}.", target.uuid);
             target.send(ui, json, (Method::PATCH, "", Some(map)), &message)?;

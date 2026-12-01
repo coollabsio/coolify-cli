@@ -276,7 +276,7 @@ fn update(
     json: bool,
 ) -> Result<()> {
     if body.is_empty() {
-        crate::missing(&format!("{} update", kind.command), "a value to change");
+        crate::needs(&format!("{} update", kind.command), "a value to change");
     }
     let (client, label) = crate::client(&target.api)?;
     let path = format!("/services/{}/{}/{part}{query}", target.uuid, kind.path);

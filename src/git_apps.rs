@@ -386,7 +386,9 @@ fn change(
     json: bool,
 ) -> Result<()> {
     if body.as_ref().is_some_and(Map::is_empty) {
-        crate::missing("update", "a value to change");
+        // `/github-apps` is `coolify github`.
+        let group = base.trim_start_matches('/').trim_end_matches("-apps");
+        crate::needs(&format!("{group} update"), "a value to change");
     }
     let (client, label) = crate::client(&app.api)?;
     let id = id_of(&find(&client, &label, ui, base, &app.app)?)?;

@@ -245,7 +245,7 @@ To use saved contexts, mount the config folder at `/home/coolify/.config/coolify
 
 ## Exit codes and errors
 
-A failed command says what went wrong in plain words on stderr, for example `That token didn't work.`, followed by a `hint:` line when there is a clear next step. `--verbose` adds the raw cause (`cause: …`), such as the TLS or DNS error. With `--format json`, it prints one JSON line instead: `{"error":{"kind":"auth","message":"...","hint":"..."}}`. The `hint` field is present only when there is a hint, and `cause` only with `--verbose`. Argument errors are always plain text.
+A failed command says what went wrong in plain words on stderr, for example `That token didn't work.`, followed by a `hint:` line when there is a clear next step. `--verbose` adds the raw cause (`cause: …`), such as the TLS or DNS error. With `--format json`, it prints one JSON line instead: `{"error":{"kind":"auth","message":"...","hint":"..."}}`. The `hint` field is present only when there is a hint, and `cause` only with `--verbose`. A problem that doesn't stop the command is `{"warning":{…}}` in the same form, and the exit code stays 0. Argument errors are always plain text.
 
 | Code | Kind | Meaning |
 |---|---|---|

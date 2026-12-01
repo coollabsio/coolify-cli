@@ -330,7 +330,7 @@ fn core(command: Core, ui: Ui, json: bool) -> Result<()> {
                 args.instant_deploy.then_some(true),
             );
             if body.is_empty() {
-                crate::missing("database update", "a value to change");
+                crate::needs("database update", "a value to change");
             }
             let message = format!("Updated database {}.", args.target.uuid);
             send(

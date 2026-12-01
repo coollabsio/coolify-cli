@@ -183,7 +183,7 @@ pub fn run(command: S3, ui: Ui, json: bool) -> Result<()> {
             put(&mut body, "name", name);
             changes.put(&mut body)?;
             if body.is_empty() {
-                crate::missing("s3 update", "a value to change");
+                crate::needs("s3 update", "a value to change");
             }
             let (client, label) = crate::client(&target.api)?;
             let request = (

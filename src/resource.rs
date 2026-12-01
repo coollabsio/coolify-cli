@@ -5,7 +5,7 @@
 
 use crate::{
     api::Client,
-    error::{Error, Result},
+    error::{Error, Kind, Result},
     ui::{
         Face, Ui,
         prompt::{Field, Session},
@@ -554,9 +554,18 @@ pub fn send(
 ) -> Result<Value> {
     let (method, path, body) = request;
     let body = body.map(|b| serde_json::to_vec(&b).expect("bodies serialize to JSON"));
-    let answer = ui.check(&format!("Sending the change to {label}…"), move || {
-        client.send(method, &path, body)
-    })?;
+    let answer = ui
+        .check(&format!("Sending the change to {label}…"), move || {
+            client.send(method, &path, body)
+        })
+        .map_err(|e| {
+            // The request may be at the server already.
+            if e.kind() == Kind::Cancelled {
+                Error::cancelled("Stopped. The change may still go through.")
+            } else {
+                e
+            }
+        })?;
     let mut value: Value = if answer.is_empty() {
         Value::Object(Map::new())
     } else {

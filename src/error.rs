@@ -157,6 +157,12 @@ impl Error {
     /// The error as one line of JSON for `--format json`. The cause is
     /// included only with `--verbose`.
     pub fn to_json(&self, verbose: bool) -> String {
+        self.to_json_as("error", verbose)
+    }
+
+    /// The same JSON line under another key: `warning` for a problem that
+    /// didn't stop the command.
+    pub fn to_json_as(&self, key: &str, verbose: bool) -> String {
         let mut error = Map::new();
         error.insert("kind".into(), self.kind_name().into());
         error.insert("message".into(), self.message.clone().into());
@@ -166,7 +172,7 @@ impl Error {
         if let (true, Some(cause)) = (verbose, &self.cause) {
             error.insert("cause".into(), cause.clone().into());
         }
-        Value::Object(Map::from_iter([("error".into(), Value::Object(error))])).to_string()
+        Value::Object(Map::from_iter([(key.into(), Value::Object(error))])).to_string()
     }
 }
 
