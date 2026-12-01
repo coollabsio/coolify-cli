@@ -4,20 +4,29 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
+# No permission by default: each job names what it needs.
+permissions: {}
+
+# No job reads or writes the Actions cache, so a poisoned entry can't reach a build.
+cache-mode: none
 
 concurrency:
   group: compare-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   compare:
     name: Go CLI vs Rust CLI
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       # The same static build as the linux_amd64 release.

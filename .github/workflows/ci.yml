@@ -6,8 +6,11 @@ on:
     branches: [main]
   workflow_call:
 
-permissions:
-  contents: read
+# No permission by default: each job names what it needs.
+permissions: {}
+
+# No job reads or writes the Actions cache, so a poisoned entry can't reach a build.
+cache-mode: none
 
 # A newer push replaces the run of an older one, which frees its runners:
 # macOS runners are few.
@@ -15,13 +18,19 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     name: Format and lint
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - run: cargo fmt --all --check
@@ -29,39 +38,42 @@ jobs:
 
   test:
     name: Test (${{ matrix.os }})
+    permissions:
+      contents: read
     strategy:
       matrix:
         # macos-latest, not one macOS version: GitHub fills it from its
         # largest pool of runners, so the job doesn't wait for a free one.
+        # jactionlint ignore=mutable-runner-label
         os: [ubuntu-24.04, macos-latest, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - run: cargo test --locked --all-targets
 
   workflows:
     name: Lint workflows and scripts
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # Images are pinned by digest. Update the tag and the digest together.
-      - name: actionlint
-        env:
-          IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
-        run: |
-          docker run --rm --volume "$PWD:/repo:ro" --workdir /repo "$IMAGE"
-          docker run --rm --volume "$PWD:/repo:ro" --workdir /repo "$IMAGE" examples/github-actions.yml
-      - name: zizmor
-        run: >-
-          docker run --rm --volume "$PWD:/repo:ro"
-          ghcr.io/zizmorcore/zizmor:1.32.0@sha256:3014cc8f68f663935f69b3c3e0e41f5ce102b268d97db13db0f62208747f860d
-          --offline --pedantic /repo
+      # Workflows, dependabot.yml and actions.lock, with .github/jactionlint.yaml.
+      - name: Lint the workflows
+        uses: jdx/jactionlint@v2.6.0
+      # The example is for users to copy: only its syntax and expressions are checked.
+      - name: Lint the example workflow
+        uses: jdx/jactionlint@v2.6.0
+        with:
+          files: examples/github-actions.yml
+          profile: correctness
+      # The image is pinned by digest. Update the tag and the digest together.
       - name: shellcheck
         run: >-
           docker run --rm --volume "$PWD:/mnt:ro"
@@ -75,10 +87,13 @@ jobs:
 
   installers:
     name: Install script (${{ matrix.os }})
+    permissions:
+      contents: read
     strategy:
       matrix:
         include:
           - {os: ubuntu-24.04, asset: linux_amd64}
+          # jactionlint ignore=mutable-runner-label
           - {os: macos-latest, asset: darwin_arm64}
           - {os: windows-2025, asset: windows_amd64}
     runs-on: ${{ matrix.os }}
@@ -86,7 +101,7 @@ jobs:
     env:
       ASSET: ${{ matrix.asset }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - run: cargo build --locked
@@ -110,7 +125,7 @@ jobs:
           echo "$hash  $archive" > "$RUNNER_TEMP/good/checksums.txt"
           echo "$(printf '0%.0s' {1..64})  $archive" > "$RUNNER_TEMP/bad/checksums.txt"
       - name: Test install.sh
-        if: runner.os != 'Windows'
+        if: ${{ runner.os != 'Windows' }}
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP" &
           sleep 2
@@ -124,7 +139,7 @@ jobs:
           fi
           test ! -e "$RUNNER_TEMP/badbin/coolify"
       - name: Test install.ps1
-        if: runner.os == 'Windows'
+        if: ${{ runner.os == 'Windows' }}
         shell: pwsh
         run: |
           $server = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory',$env:RUNNER_TEMP -PassThru -WindowStyle Hidden

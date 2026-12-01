@@ -50,6 +50,12 @@ cargo run --locked -- completion zsh
 
 Use `cargo test --locked` to run the tests. Use `cargo build --release --locked` to build the binary in `target/release/`.
 
+### Workflow rules
+
+- Every workflow has `permissions: {}`, and each job names the permissions that it needs. `cache-mode: none` keeps the Actions cache out of every build.
+- Actions are locked in `.github/workflows/actions.lock`. After a change to a `uses:` line, run `gh actions-lock` (the `github/gh-actions-lock` extension) and commit the lock file.
+- `jactionlint` checks the workflows with the `pedantic` profile (`.github/jactionlint.yaml`), and `cargo deny` checks the dependencies for known vulnerabilities, licenses, and sources on each push and pull request, and once a week.
+
 ## Contexts and projects
 
 A context is a saved Coolify instance: a name, a URL, and an API token. Contexts are stored in `~/.config/coolify/config.json` on Linux and macOS, or `%APPDATA%\coolify\config.json` on Windows. The file is the same as the Go CLI's, so existing contexts work.
