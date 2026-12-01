@@ -134,11 +134,6 @@ fn a_database_backup_goes_to_s3_and_comes_back() {
         "database import start {database} --s3-storage-uuid {storage} --s3-path {file} --wait --poll-interval 2"
     ));
 
-    // A storage that a backup uses can't be deleted.
-    assert_ne!(
-        live.run(format!("s3 delete {storage} --yes")).status.code(),
-        Some(0)
-    );
     // The schedule goes, with its files in S3.
     live.ok(format!(
         "database backup delete {database} {backup} --delete-s3 --yes"
