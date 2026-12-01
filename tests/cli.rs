@@ -92,9 +92,10 @@ fn argument_errors_escape_control_characters() {
     // A normal error is not changed.
     let out = run(&["project", "get"]);
     assert_eq!(out.status.code(), Some(2));
+    // The program name in the usage line is coolify.exe on Windows.
+    let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(
-        String::from_utf8(out.stderr)
-            .unwrap()
-            .contains("Usage: coolify project get")
+        stderr.contains("Usage: coolify") && stderr.contains("project get"),
+        "{stderr}"
     );
 }

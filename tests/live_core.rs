@@ -446,10 +446,11 @@ fn instance_switches() {
     let Some(live) = Live::start_throwaway() else {
         return;
     };
-    live.ok("mcp enable");
-    assert_eq!(live.json("teams current")["is_mcp_server_enabled"], true);
-    live.ok("mcp disable");
-    assert_eq!(live.json("teams current")["is_mcp_server_enabled"], false);
+    // The MCP switch is a setting of the instance, which no endpoint
+    // shows: both commands must work, also twice.
+    for command in ["mcp enable", "mcp enable", "mcp disable", "mcp disable"] {
+        assert!(live.json(command)["message"].is_string(), "{command}");
+    }
 
     live.ok("teams update --scan-images-on-new-servers");
     assert_eq!(
