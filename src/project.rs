@@ -323,11 +323,7 @@ mod tests {
     /// The columns of `project list` must exist in the pinned API schema.
     #[test]
     fn project_matches_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         let ok = &spec["paths"]["/projects"]["get"]["responses"]["200"]["content"]["application/json"]
             ["schema"];
         assert_eq!(ok["type"], "array");

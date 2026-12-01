@@ -182,7 +182,7 @@ fn uuids_of(client: &Client, label: &str, ui: Ui, names: &[String]) -> Result<Ve
     })?;
     let items = resources
         .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
+        .ok_or_else(|| crate::resource::unreadable(label))?;
     names
         .iter()
         .map(|name| {
@@ -404,9 +404,9 @@ pub fn run_app(command: AppDeployments, ui: Ui, json: bool) -> Result<()> {
                 outln!("{value}");
                 return Ok(());
             }
-            let items = value["deployments"].as_array().ok_or_else(|| {
-                Error::api(format!("{label} sent an answer this CLI can't read."))
-            })?;
+            let items = value["deployments"]
+                .as_array()
+                .ok_or_else(|| crate::resource::unreadable(&label))?;
             resource::table(ui, &label, &NOUN, items, COLUMNS);
             Ok(())
         }
@@ -556,11 +556,7 @@ mod tests {
 
     #[test]
     fn columns_match_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         let schema = &spec["components"]["schemas"]["ApplicationDeploymentQueue"]["properties"];
         for c in COLUMNS.iter().chain(FIELDS) {
             assert!(!schema[c.key].is_null(), "deployment has no {}", c.key);

@@ -2,7 +2,7 @@
 //! runs.
 
 use crate::{
-    error::{Error, Result},
+    error::Result,
     resource::{self, Column, Noun, Target, col, put},
     ui::Ui,
 };
@@ -338,24 +338,9 @@ fn delete_execution(
 
 fn list(target: &Target, ui: Ui, json: bool) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;
-    let message = format!("Looking up backups on {label}…");
     let path = format!("/databases/{}/backups", target.uuid);
-    let value = resource::fetch(client, ui, &message, path)?;
-    if json {
-        outln!("{value}");
-        return Ok(());
-    }
-    let items = value
-        .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
-    resource::table(
-        ui,
-        &label,
-        &Noun("scheduled backup", "scheduled backups"),
-        items,
-        BACKUP_COLUMNS,
-    );
-    Ok(())
+    let noun = Noun("scheduled backup", "scheduled backups");
+    resource::list(client, &label, ui, json, &noun, &path, BACKUP_COLUMNS)
 }
 
 /// What a scheduled backup does; `--format json` has all its fields.
@@ -379,7 +364,7 @@ fn executions(target: &Target, backup: &str, ui: Ui, json: bool) -> Result<()> {
     }
     let items = value["executions"]
         .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
+        .ok_or_else(|| crate::resource::unreadable(&label))?;
     resource::table(ui, &label, &Noun("run", "runs"), items, EXECUTIONS);
     Ok(())
 }
@@ -391,11 +376,7 @@ mod tests {
 
     #[test]
     fn columns_match_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         let item = &spec["paths"]["/databases/{uuid}/backups/{scheduled_backup_uuid}/executions"]["get"]
             ["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["executions"]
             ["items"]["properties"];

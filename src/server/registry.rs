@@ -89,9 +89,9 @@ pub fn run(command: Registry, ui: Ui, json: bool) -> Result<()> {
                 outln!("{value}");
                 return Ok(());
             }
-            let items = value["registries"].as_array().ok_or_else(|| {
-                Error::api(format!("{label} sent an answer this CLI can't read."))
-            })?;
+            let items = value["registries"]
+                .as_array()
+                .ok_or_else(|| crate::resource::unreadable(&label))?;
             if let Some(error) = value["error"].as_str() {
                 ui.warn(&Error::api(format!(
                     "Coolify couldn't read all logins: {error}"

@@ -195,7 +195,8 @@ pub fn cell(value: &Value) -> String {
     }
 }
 
-fn unreadable(label: &str) -> Error {
+/// The error for an answer of the wrong shape.
+pub fn unreadable(label: &str) -> Error {
     Error::api(format!("{label} sent an answer this CLI can't read."))
 }
 

@@ -641,6 +641,16 @@ fn missing(command: &str, what: &str) -> ! {
     needs(command, &format!("{what} when it can't ask for it"))
 }
 
+/// The pinned API schema, for the tests that check the CLI's fields and
+/// columns against it.
+#[cfg(test)]
+fn openapi() -> serde_json::Value {
+    let text =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
+            .expect("the schema is in the repository");
+    serde_json::from_str(&text).expect("the schema is JSON")
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

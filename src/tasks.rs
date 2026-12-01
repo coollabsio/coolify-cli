@@ -234,11 +234,7 @@ mod tests {
 
     #[test]
     fn columns_match_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         let item = |path: &str| {
             let schema = &spec["paths"][path]["get"]["responses"]["200"]["content"]["application/json"]
                 ["schema"]["items"];

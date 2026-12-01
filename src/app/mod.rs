@@ -7,7 +7,7 @@ mod previews;
 use crate::{
     ApiArgs,
     api::Client,
-    error::{Error, Result},
+    error::Result,
     resource::{self, Column, Noun, col, put},
     ui::Ui,
 };
@@ -544,9 +544,9 @@ fn rollback(command: Rollback, ui: Ui, json: bool) -> Result<()> {
                 outln!("{value}");
                 return Ok(());
             }
-            let images = value["images"].as_array().ok_or_else(|| {
-                Error::api(format!("{label} sent an answer this CLI can't read."))
-            })?;
+            let images = value["images"]
+                .as_array()
+                .ok_or_else(|| crate::resource::unreadable(&label))?;
             resource::table(
                 ui,
                 &label,
@@ -578,9 +578,9 @@ fn destinations(command: Destinations, ui: Ui, json: bool) -> Result<()> {
                 outln!("{value}");
                 return Ok(());
             }
-            let items = value.as_array().ok_or_else(|| {
-                Error::api(format!("{label} sent an answer this CLI can't read."))
-            })?;
+            let items = value
+                .as_array()
+                .ok_or_else(|| crate::resource::unreadable(&label))?;
             resource::auto_table(ui, &label, &Noun("destination", "destinations"), items);
             Ok(())
         }
@@ -647,7 +647,7 @@ pub(crate) fn logs(
         value["logs"]
             .as_str()
             .map(str::to_owned)
-            .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))
+            .ok_or_else(|| crate::resource::unreadable(label))
     };
     let mut last = fetch(client.clone())?;
     if json && !follow {
@@ -730,11 +730,7 @@ mod tests {
 
     #[test]
     fn columns_match_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         let app = &spec["components"]["schemas"]["Application"]["properties"];
         for c in COLUMNS.iter().chain(FIELDS) {
             assert!(!app[c.key].is_null(), "Application has no {}", c.key);

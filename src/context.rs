@@ -9,7 +9,7 @@ use crate::{
         prompt::{Field, Session},
     },
 };
-use std::{io::Read, net::IpAddr, path::Path, sync::Arc};
+use std::{net::IpAddr, path::Path, sync::Arc};
 use ureq::http::Uri;
 
 /// The longest token that `--token -` reads from stdin.
@@ -567,15 +567,9 @@ fn verify_token(url: &str, token: &str) -> Result<(String, Option<String>)> {
 }
 
 fn read_stdin_token() -> Result<String> {
-    let mut token = String::new();
-    std::io::stdin()
-        .take(TOKEN_LIMIT + 1)
-        .read_to_string(&mut token)
-        .map_err(|e| Error::config("Couldn't read the token from stdin.").cause(e.to_string()))?;
-    if token.len() as u64 > TOKEN_LIMIT {
-        return Err(Error::config("The token on stdin is too long."));
-    }
-    Ok(token.trim().to_owned())
+    Ok(crate::resource::read_text("-", TOKEN_LIMIT)?
+        .trim()
+        .to_owned())
 }
 
 #[cfg(test)]

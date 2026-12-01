@@ -9,7 +9,7 @@ use crate::{
     ui::Ui,
 };
 use serde_json::{Map, Value};
-use std::io::{IsTerminal, Read};
+use std::io::IsTerminal;
 use ureq::http::Method;
 
 /// The largest request body that `--input` reads.
@@ -101,19 +101,8 @@ fn split_field(input: &str) -> std::result::Result<(String, &str), String> {
 /// (a file, or `-` for stdin). `None` without either.
 pub fn body(fields: Vec<(String, Value)>, input: Option<&str>) -> Result<Option<Vec<u8>>> {
     if let Some(input) = input {
-        let mut bytes = Vec::new();
-        let read = if input == "-" {
-            std::io::stdin()
-                .take(INPUT_LIMIT + 1)
-                .read_to_end(&mut bytes)
-        } else {
-            std::fs::File::open(input).and_then(|f| f.take(INPUT_LIMIT + 1).read_to_end(&mut bytes))
-        };
+        let bytes = resource::read_bytes(input, INPUT_LIMIT)?;
         let source = if input == "-" { "stdin" } else { input };
-        read.map_err(|e| Error::config(format!("Couldn't read {source}.")).cause(e.to_string()))?;
-        if bytes.len() as u64 > INPUT_LIMIT {
-            return Err(Error::config(format!("The body in {source} is too large.")));
-        }
         serde_json::from_slice::<Value>(&bytes).map_err(|e| {
             Error::config(format!("The body in {source} isn't valid JSON.")).cause(format!(
                 "{:?} error at line {}, column {}",

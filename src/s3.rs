@@ -313,21 +313,8 @@ const SCRIPT_COLUMNS: &[Column] = &[
 fn cloud_init_list(api: &ApiArgs, ui: Ui, json: bool) -> Result<()> {
     let noun = Noun("script", "scripts");
     let (client, label) = crate::client(api)?;
-    let value = resource::fetch(
-        client,
-        ui,
-        &format!("Looking up scripts on {label}…"),
-        "/cloud-init-scripts".into(),
-    )?;
-    if json {
-        outln!("{value}");
-        return Ok(());
-    }
-    let items = value
-        .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
-    resource::table(ui, &label, &noun, items, SCRIPT_COLUMNS);
-    Ok(())
+    let path = "/cloud-init-scripts";
+    resource::list(client, &label, ui, json, &noun, path, SCRIPT_COLUMNS)
 }
 
 pub fn cloud_init(command: CloudInit, ui: Ui, json: bool) -> Result<()> {
@@ -428,11 +415,7 @@ mod tests {
 
     #[test]
     fn columns_match_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         let schema = &spec["paths"]["/s3-storages"]["get"]["responses"]["200"]["content"]["application/json"]
             ["schema"]["items"];
         let schema = match schema["$ref"].as_str() {

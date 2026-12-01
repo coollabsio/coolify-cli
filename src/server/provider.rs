@@ -57,8 +57,8 @@ fn create(
         &format!("Creating the server at {provider}…"),
         move || client.send_slow(Method::POST, &path, Some(sent)),
     )?;
-    let mut answer: Value = serde_json::from_slice(&answer)
-        .map_err(|_| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
+    let mut answer: Value =
+        serde_json::from_slice(&answer).map_err(|_| crate::resource::unreadable(label))?;
     if !ui.sensitive() {
         resource::redact(&mut answer);
     }
@@ -661,9 +661,9 @@ pub fn hostinger(command: Hostinger, ui: Ui, json: bool) -> Result<()> {
             );
             let value =
                 resource::fetch(client, ui, &format!("Looking up plans on {label}…"), path)?;
-            let items = value.as_array().ok_or_else(|| {
-                Error::api(format!("{label} sent an answer this CLI can't read."))
-            })?;
+            let items = value
+                .as_array()
+                .ok_or_else(|| crate::resource::unreadable(&label))?;
             if json {
                 outln!("{value}");
             } else {
@@ -736,11 +736,7 @@ mod tests {
     /// The Hetzner tables read only keys that the pinned API schema has.
     #[test]
     fn hetzner_columns_match_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         for (area, columns) in [
             ("locations", HETZNER_LOCATIONS),
             ("server-types", HETZNER_TYPES),

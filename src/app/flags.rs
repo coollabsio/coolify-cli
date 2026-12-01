@@ -586,11 +586,7 @@ mod tests {
     use serde_json::Value;
 
     fn body(path: &str, method: &str) -> Value {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         spec["paths"][path][method]["requestBody"]["content"]["application/json"]["schema"]
             ["properties"]
             .clone()
@@ -625,11 +621,7 @@ mod tests {
             Ok(("is_static".into(), json!(true)))
         );
         // The list is the number fields of the spec, no more and no less.
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         let mut numbers = std::collections::BTreeSet::new();
         for (path, item) in spec["paths"].as_object().unwrap() {
             if !["/applications", "/services", "/databases"]

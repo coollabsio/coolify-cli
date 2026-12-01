@@ -191,9 +191,9 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
                 outln!("{value}");
                 return Ok(());
             }
-            let items = value.as_array().ok_or_else(|| {
-                Error::api(format!("{label} sent an answer this CLI can't read."))
-            })?;
+            let items = value
+                .as_array()
+                .ok_or_else(|| crate::resource::unreadable(&label))?;
             resource::table(
                 ui,
                 &label,

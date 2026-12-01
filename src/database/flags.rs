@@ -687,11 +687,7 @@ mod tests {
     /// public port fields except for SQLite).
     #[test]
     fn keys_match_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         let engines = [
             "postgresql",
             "clickhouse",

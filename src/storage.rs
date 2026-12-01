@@ -3,7 +3,7 @@
 //! and `database storage`.
 
 use crate::{
-    error::{Error, Result},
+    error::Result,
     resource::{self, Column, Noun, Owner, Target, col, put},
     ui::Ui,
 };
@@ -284,9 +284,7 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui, json: bool) -> Result<()> {
                 outln!("{value}");
                 return Ok(());
             }
-            let rows = rows(&value).ok_or_else(|| {
-                Error::api(format!("{label} sent an answer this CLI can't read."))
-            })?;
+            let rows = rows(&value).ok_or_else(|| crate::resource::unreadable(&label))?;
             resource::table(ui, &label, &NOUN, &rows, COLUMNS);
             Ok(())
         }

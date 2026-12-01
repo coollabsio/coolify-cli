@@ -100,7 +100,7 @@ fn print_items(
     }
     let items = value[key]
         .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
+        .ok_or_else(|| crate::resource::unreadable(label))?;
     match columns {
         Some(columns) => resource::table(ui, label, noun, items, columns),
         None => resource::auto_table(ui, label, noun, items),
@@ -630,7 +630,7 @@ fn dns_status(owner: &str, uuid: &str, api: &ApiArgs, ui: Ui, json: bool) -> Res
     let text = |value: &Value| resource::safe(value.as_str().unwrap_or_default());
     let rows: Vec<Vec<String>> = value["hostnames"]
         .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?
+        .ok_or_else(|| crate::resource::unreadable(&label))?
         .iter()
         .map(|host| {
             vec![

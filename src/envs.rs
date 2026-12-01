@@ -176,9 +176,7 @@ fn fetch(client: &Client, label: &str, ui: Ui, base: &str) -> Result<Vec<Value>>
     })?;
     match value {
         Value::Array(items) => Ok(items),
-        _ => Err(Error::api(format!(
-            "{label} sent an answer this CLI can't read."
-        ))),
+        _ => Err(crate::resource::unreadable(label)),
     }
 }
 
@@ -265,9 +263,7 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
                 &target.uuid,
             )?;
             let (Some(uuid), Some(key)) = (item["uuid"].as_str(), item["key"].as_str()) else {
-                return Err(Error::api(format!(
-                    "{label} sent an answer this CLI can't read."
-                )));
+                return Err(crate::resource::unreadable(&label));
             };
             let question = format!("Delete {key} from {} {}?", owner.command, target.uuid);
             resource::confirm(ui, yes, &format!("{} env delete", owner.command), &question)?;
@@ -581,11 +577,7 @@ mod tests {
 
     #[test]
     fn columns_match_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         let env = &spec["components"]["schemas"]["EnvironmentVariable"]["properties"];
         for c in COLUMNS.iter().chain(FIELDS) {
             assert!(

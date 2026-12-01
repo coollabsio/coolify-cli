@@ -3,7 +3,7 @@
 
 use crate::{
     app::{flags::Extra, lines, logs},
-    error::{Error, Result},
+    error::Result,
     resource::{self, Column, Noun, Target, col, put},
     ui::Ui,
 };
@@ -327,17 +327,8 @@ fn run(kind: &Kind, command: Part, ui: Ui, json: bool) -> Result<()> {
     match command {
         Part::List(target) => {
             let (client, label) = crate::client(&target.api)?;
-            let message = format!("Looking up {} on {label}…", kind.noun.1);
-            let value = resource::fetch(client, ui, &message, base(&target))?;
-            if json {
-                outln!("{value}");
-                return Ok(());
-            }
-            let items = value.as_array().ok_or_else(|| {
-                Error::api(format!("{label} sent an answer this CLI can't read."))
-            })?;
-            resource::table(ui, &label, &kind.noun, items, kind.columns);
-            Ok(())
+            let path = base(&target);
+            resource::list(client, &label, ui, json, &kind.noun, &path, kind.columns)
         }
         Part::Get { target, part } => {
             let (client, label) = crate::client(&target.api)?;

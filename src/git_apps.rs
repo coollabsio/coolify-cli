@@ -56,7 +56,7 @@ fn find(client: &Client, label: &str, ui: Ui, path: &str, app: &str) -> Result<V
     })?;
     let mut found = value
         .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?
+        .ok_or_else(|| crate::resource::unreadable(label))?
         .iter()
         .find(|item| {
             item["uuid"] == app || item["id"].as_u64().is_some_and(|id| id.to_string() == app)
@@ -251,7 +251,7 @@ fn github_repos(app: &App, ui: Ui, json: bool) -> Result<()> {
     }
     let items = value["repositories"]
         .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
+        .ok_or_else(|| crate::resource::unreadable(&label))?;
     resource::table(
         ui,
         &label,
@@ -358,7 +358,7 @@ fn print_list(
     }
     let items = value[key]
         .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
+        .ok_or_else(|| crate::resource::unreadable(label))?;
     resource::auto_table(ui, label, noun, items);
     Ok(())
 }
@@ -705,11 +705,7 @@ mod tests {
 
     #[test]
     fn columns_match_openapi() {
-        let spec: Value = serde_json::from_str(
-            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
-                .unwrap(),
-        )
-        .unwrap();
+        let spec: Value = crate::openapi();
         for (path, columns) in [
             ("/github-apps", GITHUB),
             ("/gitlab-apps", GITLAB),

@@ -96,9 +96,7 @@ pub fn run(owner: &Owner, command: Tag, ui: Ui, json: bool) -> Result<()> {
             let uuid = item["uuid"]
                 .as_str()
                 .and_then(|u| resource::uuid(u).ok())
-                .ok_or_else(|| {
-                    Error::api(format!("{label} sent an answer this CLI can't read."))
-                })?;
+                .ok_or_else(|| crate::resource::unreadable(&label))?;
             let name = item["name"].as_str().unwrap_or(&tag);
             let path = format!("{base}/{uuid}");
             let message = format!("Removed tag {name}.");
