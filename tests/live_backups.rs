@@ -141,6 +141,21 @@ fn a_database_backup_goes_to_s3_and_comes_back() {
         "database import start {database} --s3-storage-uuid {storage} --s3-path {file} --wait --poll-interval 2"
     ));
 
+    // The data volume of the database gets a backup schedule too.
+    let storages = live.json(format!("database storage list {database}"));
+    let volume = storages["persistent_storages"][0]["uuid"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{storages}"))
+        .to_owned();
+    live.ok(format!(
+        "database storage set-backup {database} {volume} --frequency daily --save-s3 --s3-storage-uuid {storage}"
+    ));
+    live.ok(format!("database storage run-backup {database} {volume}"));
+    live.ok(format!("database run-storage-backup {database} {volume}"));
+    live.ok(format!(
+        "database storage delete-backup {database} {volume} --yes"
+    ));
+
     // The schedule goes, with its files in S3.
     live.ok(format!(
         "database backup delete {database} {backup} --delete-s3 --yes"

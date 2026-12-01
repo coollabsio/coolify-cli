@@ -1,11 +1,6 @@
 app create gitea
 app create github
 app migrate
-app previews create
-app previews delete
-app previews get
-app previews logs
-app previews update
 app rollback run
 app secret-manager get
 app secret-manager import
@@ -20,16 +15,12 @@ completion
 context get
 context use
 database migrate
-database run-storage-backup
 database secret-manager get
 database secret-manager import
 database secret-manager keys
 database secret-manager reference
 database secret-manager set
 database secret-manager unset
-database storage delete-backup
-database storage run-backup
-database storage set-backup
 dns create
 dns get
 dns release

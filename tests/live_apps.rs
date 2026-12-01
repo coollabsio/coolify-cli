@@ -779,3 +779,76 @@ fn more_destinations() {
     });
     live.ok(format!("destination delete {second} --yes"));
 }
+
+/// The preview of a pull request of a Docker image application: it is
+/// made, changed, deployed with its own image tag, and deleted.
+#[test]
+fn a_preview_deployment() {
+    let Some(live) = Live::start() else { return };
+    live.usable_server();
+    let app = image_app(&live, "preview");
+    live.ok(format!("app update {app} --is-preview-deployments-enabled"));
+    assert_eq!(live.json(format!("app previews list {app}")), json!([]));
+    live.fails(format!("app previews get {app} 7"), 5);
+
+    live.ok(format!(
+        "app previews create {app} 7 --docker-tag stable-alpine --no-deploy"
+    ));
+    let previews = live.json(format!("app previews list {app}"));
+    assert_eq!(previews.as_array().unwrap().len(), 1, "{previews}");
+    assert_eq!(previews[0]["pull_request_id"], 7);
+    assert_eq!(
+        live.json(format!("app previews get {app} 7"))["pull_request_id"],
+        7
+    );
+    check_table(&live.ok(format!("app previews list {app}")));
+    // The same pull request again makes no second preview.
+    live.ok(format!(
+        "app previews create {app} 7 --docker-tag stable-alpine --no-deploy"
+    ));
+    assert_eq!(
+        live.json(format!("app previews list {app}"))
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    let domain = format!("https://{}.example.com", Live::name("pr7"));
+    live.ok(format!("app previews update {app} 7 --domains {domain}"));
+    assert_eq!(
+        live.json(format!("app previews get {app} 7"))["domains"],
+        domain.as_str()
+    );
+    live.fails(format!("app previews update {app} 7"), 2);
+    // A variable for previews only.
+    live.ok(format!(
+        "app env create {app} --key PREVIEW_ONLY --value yes --preview"
+    ));
+
+    // The preview deploys with its own tag, next to the application.
+    let deployment = live
+        .ok(format!(
+            "deploy uuid {app} --pull-request-id 7 --docker-tag stable-alpine"
+        ))
+        .trim()
+        .to_owned();
+    let log = live.ok(format!("app deployments logs {app} {deployment} --follow"));
+    assert_eq!(deployed(&live, &deployment), "finished", "{log}");
+    let started = live.json(format!("deploy get {deployment}"));
+    assert_eq!(started["pull_request_id"], 7, "{started}");
+    wait_for("log of the preview", 2, || {
+        live.run(format!("app previews logs {app} 7 --lines 20"))
+            .status
+            .success()
+            .then_some(())
+    });
+    // --pull-request-id 0 would be the application itself.
+    live.fails(format!("deploy uuid {app} --pull-request-id 0"), 2);
+
+    live.fails(format!("app previews delete {app} 7"), 2);
+    live.ok(format!("app previews delete {app} 7 --yes"));
+    wait_for("end of the preview", 2, || {
+        live.gone(format!("app previews get {app} 7")).then_some(())
+    });
+}

@@ -454,6 +454,91 @@ fn notification_settings_change() {
     );
 }
 
+/// Each of the six channels takes a change of a switch and of its secret,
+/// and shows the secret only when it is asked for.
+#[test]
+fn every_notification_channel_changes() {
+    let Some(live) = Live::start_throwaway() else {
+        return;
+    };
+    // The channel, and a secret setting of it with a value that it takes.
+    for (channel, secret, value) in [
+        ("email", "smtp_password", "clitest-secret-1"),
+        (
+            "discord",
+            "discord_webhook_url",
+            "https://discord.com/api/webhooks/1/clitest-secret-2",
+        ),
+        (
+            "slack",
+            "slack_webhook_url",
+            "https://hooks.slack.com/services/T0/B0/clitest-secret-3",
+        ),
+        ("telegram", "telegram_token", "123456:clitest-secret-4"),
+        ("pushover", "pushover_api_token", "clitest-secret-5"),
+        (
+            "webhook",
+            "webhook_url",
+            "https://example.com/clitest-secret-6",
+        ),
+    ] {
+        let before = live.json(format!("notification get {channel}"));
+        // A switch of the channel: one of its "…_notifications" settings.
+        let (switch, was) = before
+            .as_object()
+            .unwrap()
+            .iter()
+            .find_map(|(key, value)| {
+                let on = value.as_bool()?;
+                key.ends_with("_notifications").then(|| (key.clone(), on))
+            })
+            .unwrap_or_else(|| panic!("{channel} has no switch: {before}"));
+        live.ok_in(
+            format!("notification update {channel} --json -"),
+            &json!({ &switch: !was }).to_string(),
+        );
+        assert_eq!(
+            live.json(format!("notification get {channel}"))[&switch],
+            !was,
+            "{channel} {switch}"
+        );
+        live.ok_in(
+            format!("notification update {channel} --json -"),
+            &json!({ &switch: was }).to_string(),
+        );
+        assert_eq!(
+            live.json(format!("notification get {channel}"))[&switch],
+            was,
+            "{channel} {switch}"
+        );
+
+        live.ok_in(
+            format!("notification update {channel} --json -"),
+            &json!({ secret: value }).to_string(),
+        );
+        for hidden in [
+            format!("notification get {channel}"),
+            format!("notification get {channel} --format json"),
+        ] {
+            assert!(
+                !live.ok(hidden.as_str()).contains("clitest-secret"),
+                "{channel}: the secret shows"
+            );
+        }
+        let shown = live.json(format!("notification get {channel} --show-sensitive"));
+        assert_eq!(shown[secret], value, "{channel}");
+        // The answer of a change does not show the secret either.
+        let answer = live.ok_in(
+            format!("notification update {channel} --json - --format json"),
+            &json!({ &switch: was }).to_string(),
+        );
+        assert!(
+            !answer.contains("clitest-secret"),
+            "{channel}: the answer of a change shows the secret"
+        );
+    }
+}
+
 /// The switches of the whole instance: each is changed and put back.
 #[test]
 fn instance_switches() {
