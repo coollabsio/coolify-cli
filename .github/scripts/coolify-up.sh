@@ -111,7 +111,14 @@ sudo LATEST_IMAGE="${version#v}" docker compose --env-file "$env_file" \
 # root user: then create it here, as the seeder would.
 # shellcheck disable=SC2016 # PHP code: each $ is PHP's, not the shell's
 php='
-App\Models\InstanceSettings::findOrFail(0)->update(["is_api_enabled" => true]);
+$settings = App\Models\InstanceSettings::findOrFail(0);
+$settings->is_api_enabled = true;
+// Coolify refuses an endpoint at a private address (since v4.7). The S3 storage of the backup
+// tests has one: allow its name and the private networks.
+if (Illuminate\Support\Facades\Schema::hasColumn("instance_settings", "webhook_allowed_internal_hosts")) {
+    $settings->webhook_allowed_internal_hosts = ["clitest-s3", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
+}
+$settings->save();
 $team = App\Models\Team::findOrFail(0);
 $user = App\Models\User::find(0);
 if (! $user) {
