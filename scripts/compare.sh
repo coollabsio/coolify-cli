@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compares the Go CLI release with the Rust CLI and prints a Markdown table,
-# for the job summary of .github/workflows/compare.yml. Linux only (GNU date
+# for the job summary of the compare job in .github/workflows/ci.yml. Linux only (GNU date
 # and GNU time).
 #
 #   scripts/compare.sh GO_DIR RUST_BINARY
