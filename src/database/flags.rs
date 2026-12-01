@@ -682,6 +682,25 @@ mod tests {
             .clone()
     }
 
+    /// The `KEYS` lists are what `put` sends: with every flag given, the
+    /// body has exactly those fields.
+    #[test]
+    fn put_sends_exactly_the_listed_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("file.conf");
+        std::fs::write(&file, "x").unwrap();
+        let mut body = serde_json::Map::new();
+        crate::with_every_flag::<CreateFields>(&file)
+            .put(&mut body)
+            .unwrap();
+        assert_eq!(crate::body_keys(&body), crate::sorted(CreateFields::KEYS));
+        let mut body = serde_json::Map::new();
+        crate::with_every_flag::<UpdateFields>(&file)
+            .put(&mut body)
+            .unwrap();
+        assert_eq!(crate::body_keys(&body), crate::sorted(UpdateFields::KEYS));
+    }
+
     /// Every flag sets a field that its endpoint accepts: engine fields in
     /// their engine's create body, the others in every create body (the
     /// public port fields except for SQLite).

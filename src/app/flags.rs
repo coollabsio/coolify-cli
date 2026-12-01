@@ -600,6 +600,28 @@ mod tests {
         }
     }
 
+    /// The `KEYS` lists are what `put` sends: with every flag given, the
+    /// body has exactly those fields. The other tests check `KEYS` against
+    /// the API schema, so a wrong field name in `put` can't hide.
+    #[test]
+    fn put_sends_exactly_the_listed_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("file");
+        std::fs::write(&file, "x").unwrap();
+        let mut body = serde_json::Map::new();
+        crate::with_every_flag::<Fields>(&file).put(&mut body);
+        assert_eq!(crate::body_keys(&body), crate::sorted(Fields::KEYS));
+        let mut body = serde_json::Map::new();
+        crate::with_every_flag::<CreateFields>(&file).put(&mut body);
+        assert_eq!(crate::body_keys(&body), crate::sorted(CreateFields::KEYS));
+        let mut body = serde_json::Map::new();
+        crate::with_every_flag::<BuildFields>(&file).put(&mut body);
+        assert_eq!(crate::body_keys(&body), crate::sorted(BuildFields::KEYS));
+        let mut body = serde_json::Map::new();
+        crate::with_every_flag::<Settings>(&file).put(&mut body);
+        assert_eq!(crate::body_keys(&body), crate::sorted(Settings::KEYS));
+    }
+
     /// Every flag sets a field that its endpoint accepts.
     #[test]
     fn set_keeps_numbers_only_for_number_fields() {

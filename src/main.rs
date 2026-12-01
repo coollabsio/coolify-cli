@@ -640,6 +640,54 @@ fn missing(command: &str, what: &str) -> ! {
     needs(command, &format!("{what} when it can't ask for it"))
 }
 
+/// A `T` with every one of its flags given, for the tests that check which
+/// API fields a set of flags really sends. A flag that reads a file (its
+/// value is named FILE) gets `file`.
+#[cfg(test)]
+fn with_every_flag<T: clap::Args>(file: &std::path::Path) -> T {
+    let command = T::augment_args(clap::Command::new("test").no_binary_name(true));
+    let mut argv = Vec::new();
+    for arg in command.get_arguments() {
+        let Some(long) = arg.get_long() else { continue };
+        let takes_value = arg.get_action().takes_values();
+        let reads_file = arg
+            .get_value_names()
+            .is_some_and(|names| names.iter().any(|name| name == "FILE"));
+        if !takes_value {
+            argv.push(format!("--{long}"));
+        } else if arg.is_require_equals_set() {
+            argv.push(format!("--{long}=true"));
+        } else {
+            let value = match arg.get_possible_values().first() {
+                Some(choice) => choice.get_name().to_owned(),
+                None if reads_file => file.display().to_string(),
+                None => "1".to_owned(),
+            };
+            argv.extend([format!("--{long}"), value]);
+        }
+    }
+    let matches = command
+        .try_get_matches_from(&argv)
+        .unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+    T::from_arg_matches(&matches).expect("every flag has a valid value")
+}
+
+/// A list of field names, sorted, to compare with `body_keys`.
+#[cfg(test)]
+fn sorted(keys: &[&'static str]) -> Vec<&'static str> {
+    let mut keys = keys.to_vec();
+    keys.sort_unstable();
+    keys
+}
+
+/// The keys of a request body, sorted.
+#[cfg(test)]
+fn body_keys(body: &serde_json::Map<String, serde_json::Value>) -> Vec<&str> {
+    let mut keys: Vec<&str> = body.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    keys
+}
+
 /// The pinned API schema, for the tests that check the CLI's fields and
 /// columns against it.
 #[cfg(test)]
