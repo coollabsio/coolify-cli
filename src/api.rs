@@ -211,13 +211,19 @@ fn field_errors(body: &[u8]) -> Option<String> {
             let named = message
                 .to_lowercase()
                 .contains(&field.replace('_', " ").to_lowercase());
-            if message.is_empty() {
+            let mut text = if message.is_empty() {
                 field.clone()
             } else if named {
                 message.to_owned()
             } else {
                 format!("{field}: {message}")
+            };
+            // Some messages end in a list of characters; a period keeps
+            // the next message apart.
+            if !text.ends_with(['.', '!', '?']) {
+                text.push('.');
             }
+            text
         })
         .collect::<Vec<_>>()
         .join(" ");
