@@ -364,10 +364,29 @@ pub fn write_private(path: &Path, value: &impl Serialize) -> Result<()> {
     tmp.write_all(b"\n")
         .and_then(|()| tmp.as_file().sync_all())
         .map_err(|e| Error::config("Couldn't save the config.").cause(e.to_string()))?;
-    tmp.persist(path).map_err(|e| {
-        Error::config("Couldn't replace the config file.").cause(e.error.to_string())
-    })?;
-    Ok(())
+    // Windows refuses to replace a file while another program has it open:
+    // a second `coolify` that reads it, or a virus scanner. That lasts
+    // milliseconds, so try again for up to a second.
+    let mut tries = 0;
+    loop {
+        match tmp.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(e)
+                if cfg!(windows)
+                    && e.error.kind() == io::ErrorKind::PermissionDenied
+                    && tries < 50 =>
+            {
+                tries += 1;
+                tmp = e.file;
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            Err(e) => {
+                return Err(
+                    Error::config("Couldn't replace the config file.").cause(e.error.to_string())
+                );
+            }
+        }
+    }
 }
 
 /// Creates the config folder, readable only by the user on Unix.
