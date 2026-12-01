@@ -180,12 +180,13 @@ fn parts_and_shared_commands() {
         &["service", "application", "list", "v1"],
         "",
         "200 OK",
-        r#"[{"uuid":"c1","name":"ghost","status":"running"}]"#,
+        // Fields of a real Coolify 4.7.9 answer (shortened).
+        r#"[{"uuid":"c1","name":"ghost","image":"ghost:5","status":"running","fqdn":null,"deleted_at":null}]"#,
     );
     assert_eq!(line, "GET /api/v1/services/v1/applications");
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "UUID\tNAME\tSTATUS\nc1\tghost\trunning\n"
+        "UUID\tNAME\tIMAGE\tSTATUS\tDOMAINS\nc1\tghost\tghost:5\trunning\t\n"
     );
     let (_, line, sent) = call(
         &[

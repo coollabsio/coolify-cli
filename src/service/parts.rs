@@ -4,7 +4,7 @@
 use crate::{
     app::{flags::Extra, lines, logs},
     error::{Error, Result},
-    resource::{self, Noun, Target, put},
+    resource::{self, Column, Noun, Target, col, put},
     ui::Ui,
 };
 use clap::{Args, Subcommand, ValueEnum};
@@ -17,18 +17,34 @@ pub struct Kind {
     path: &'static str,
     noun: Noun,
     command: &'static str,
+    /// The columns of `list`; `--format json` has all fields.
+    columns: &'static [Column],
 }
 
 pub const APPLICATIONS: &Kind = &Kind {
     path: "applications",
     noun: Noun("application", "applications"),
     command: "service application",
+    columns: &[
+        col("UUID", "uuid"),
+        col("NAME", "name"),
+        col("IMAGE", "image"),
+        col("STATUS", "status"),
+        col("DOMAINS", "fqdn"),
+    ],
 };
 
 pub const DATABASES: &Kind = &Kind {
     path: "databases",
     noun: Noun("database", "databases"),
     command: "service database",
+    columns: &[
+        col("UUID", "uuid"),
+        col("NAME", "name"),
+        col("IMAGE", "image"),
+        col("STATUS", "status"),
+        col("PUBLIC", "is_public"),
+    ],
 };
 
 /// The commands that applications and databases of a service share.
@@ -298,7 +314,7 @@ fn run(kind: &Kind, command: Part, ui: Ui, json: bool) -> Result<()> {
             let items = value.as_array().ok_or_else(|| {
                 Error::api(format!("{label} sent an answer this CLI can't read."))
             })?;
-            resource::auto_table(ui, &label, &kind.noun, items);
+            resource::table(ui, &label, &kind.noun, items, kind.columns);
             Ok(())
         }
         Part::Get { target, part } => {
