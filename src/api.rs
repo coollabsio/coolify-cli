@@ -394,6 +394,13 @@ impl Client {
 
     /// Posts a large body of any type, such as one chunk of a file upload,
     /// with a timeout long enough for a slow connection.
+    /// Like `send`, for the few requests that Coolify answers only after
+    /// work at another service.
+    pub fn send_slow(&self, method: Method, path: &str, body: Option<Vec<u8>>) -> Result<Vec<u8>> {
+        let body = body.map(|body| ("application/json", body));
+        self.request(method, path, "application/json", body, UPLOAD_TIMEOUT)
+    }
+
     pub fn upload(&self, path: &str, content_type: &str, body: Vec<u8>) -> Result<Vec<u8>> {
         let body = Some((content_type, body));
         self.request(Method::POST, path, "application/json", body, UPLOAD_TIMEOUT)

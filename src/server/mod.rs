@@ -185,6 +185,14 @@ Examples:
         /// `DigitalOcean`).
         #[arg(long)]
         delete_from_provider: bool,
+        /// With --force: delete the resources only from Coolify, and leave
+        /// their containers, volumes, and files on the server.
+        #[arg(long, requires = "force")]
+        keep_resources_on_server: bool,
+        /// Remove the key that Coolify connects with from the server's
+        /// `authorized_keys` file first. The server must have no resources.
+        #[arg(long)]
+        remove_ssh_key: bool,
         /// Don't ask. Needed without a terminal.
         #[arg(long, short)]
         yes: bool,
@@ -245,7 +253,7 @@ pub struct AddArgs {
     "name", "description", "ip", "port", "user", "private_key_uuid", "role", "proxy_type",
     "instant_validate", "concurrent_builds", "dynamic_timeout", "deployment_queue_limit",
     "connection_timeout", "disk_usage_notification_threshold", "disk_usage_check_frequency",
-    "wildcard_domain", "timezone",
+    "wildcard_domain", "timezone", "public_ipv4", "public_ipv6",
 ])))]
 pub struct UpdateArgs {
     #[arg(value_parser = resource::uuid)]
@@ -295,6 +303,13 @@ pub struct UpdateArgs {
     /// The time zone, for example Europe/Berlin.
     #[arg(long)]
     timezone: Option<String>,
+    /// The public IPv4 address for DNS checks and records, when Coolify
+    /// reaches the server over a private network. Empty removes it.
+    #[arg(long)]
+    public_ipv4: Option<String>,
+    /// The public IPv6 address, as --public-ipv4.
+    #[arg(long)]
+    public_ipv6: Option<String>,
     #[command(flatten)]
     api: ApiArgs,
 }
@@ -367,11 +382,16 @@ fn run_core(command: Core, ui: Ui, json: bool) -> Result<()> {
             uuid,
             force,
             delete_from_provider,
+            keep_resources_on_server,
+            remove_ssh_key,
             yes,
             ..
         } => {
             let mut question = format!("Remove server {uuid} from {label}?");
-            if force {
+            if force && keep_resources_on_server {
+                question
+                    .push_str(" Its resources are deleted from Coolify, but stay on the server.");
+            } else if force {
                 question.push_str(" Its resources are deleted too.");
             }
             if delete_from_provider {
@@ -381,6 +401,8 @@ fn run_core(command: Core, ui: Ui, json: bool) -> Result<()> {
             let query: Vec<&str> = [
                 force.then_some("force=true"),
                 delete_from_provider.then_some("delete_from_provider=true"),
+                keep_resources_on_server.then_some("remove_resources_from_server=false"),
+                remove_ssh_key.then_some("remove_ssh_key=true"),
             ]
             .into_iter()
             .flatten()
@@ -459,6 +481,20 @@ fn update(client: Client, label: &str, ui: Ui, json: bool, args: UpdateArgs) -> 
         args.deployment_queue_limit,
     );
     put(&mut body, "connection_timeout", args.connection_timeout);
+    // An empty address removes the saved one (null in the API).
+    for (key, address) in [
+        ("public_ipv4", args.public_ipv4),
+        ("public_ipv6", args.public_ipv6),
+    ] {
+        if let Some(address) = address {
+            let value = if address.is_empty() {
+                Value::Null
+            } else {
+                Value::String(address)
+            };
+            body.insert(key.to_owned(), value);
+        }
+    }
     put(
         &mut body,
         "server_disk_usage_notification_threshold",

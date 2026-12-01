@@ -3671,7 +3671,7 @@ Usage: coolify server add [OPTIONS] <NAME> <IP> <PRIVATE_KEY_UUID>
 
 Change a server. Only the given values change
 
-Usage: coolify server update [OPTIONS] <--name <NAME>|--description <DESCRIPTION>|--ip <IP>|--port <PORT>|--user <USER>|--private-key-uuid <PRIVATE_KEY_UUID>|--role <ROLE>|--proxy-type <PROXY_TYPE>|--instant-validate|--concurrent-builds <CONCURRENT_BUILDS>|--dynamic-timeout <DYNAMIC_TIMEOUT>|--deployment-queue-limit <DEPLOYMENT_QUEUE_LIMIT>|--connection-timeout <CONNECTION_TIMEOUT>|--disk-usage-notification-threshold <DISK_USAGE_NOTIFICATION_THRESHOLD>|--disk-usage-check-frequency <DISK_USAGE_CHECK_FREQUENCY>|--wildcard-domain <WILDCARD_DOMAIN>|--timezone <TIMEZONE>> <UUID>
+Usage: coolify server update [OPTIONS] <--name <NAME>|--description <DESCRIPTION>|--ip <IP>|--port <PORT>|--user <USER>|--private-key-uuid <PRIVATE_KEY_UUID>|--role <ROLE>|--proxy-type <PROXY_TYPE>|--instant-validate|--concurrent-builds <CONCURRENT_BUILDS>|--dynamic-timeout <DYNAMIC_TIMEOUT>|--deployment-queue-limit <DEPLOYMENT_QUEUE_LIMIT>|--connection-timeout <CONNECTION_TIMEOUT>|--disk-usage-notification-threshold <DISK_USAGE_NOTIFICATION_THRESHOLD>|--disk-usage-check-frequency <DISK_USAGE_CHECK_FREQUENCY>|--wildcard-domain <WILDCARD_DOMAIN>|--timezone <TIMEZONE>|--public-ipv4 <PUBLIC_IPV4>|--public-ipv6 <PUBLIC_IPV6>> <UUID>
 
   <UUID>  (required)
   --name <NAME>  
@@ -3691,6 +3691,8 @@ Usage: coolify server update [OPTIONS] <--name <NAME>|--description <DESCRIPTION
   --disk-usage-check-frequency <DISK_USAGE_CHECK_FREQUENCY>  When to check the disk, as a cron expression
   --wildcard-domain <WILDCARD_DOMAIN>  The wildcard domain for new resources, for example `https://example.com`
   --timezone <TIMEZONE>  The time zone, for example Europe/Berlin
+  --public-ipv4 <PUBLIC_IPV4>  The public IPv4 address for DNS checks and records, when Coolify reaches the server over a private network. Empty removes it
+  --public-ipv6 <PUBLIC_IPV6>  The public IPv6 address, as --public-ipv4
 
 ## coolify server remove
 
@@ -3701,6 +3703,8 @@ Usage: coolify server remove [OPTIONS] <UUID>
   <UUID>  (required)
   --force  Also delete the resources on the server
   --delete-from-provider  Also delete the server at its cloud provider (Hetzner, Vultr, or `DigitalOcean`)
+  --keep-resources-on-server  With --force: delete the resources only from Coolify, and leave their containers, volumes, and files on the server
+  --remove-ssh-key  Remove the key that Coolify connects with from the server's `authorized_keys` file first. The server must have no resources
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify server validate

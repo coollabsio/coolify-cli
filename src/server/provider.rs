@@ -63,12 +63,19 @@ fn create(
     body: Map<String, Value>,
 ) -> Result<Value> {
     let path = format!("/servers/{}", provider.to_ascii_lowercase());
-    let answer = resource::send(
-        client,
-        label,
-        ui,
-        (Method::POST, path, Some(Value::Object(body))),
+    // Coolify waits for the provider (up to 30 s for an IP address), so
+    // this request gets the long timeout: a timeout would look like a
+    // failure while the paid machine exists.
+    let sent = serde_json::to_vec(&Value::Object(body)).expect("bodies serialize to JSON");
+    let answer = ui.check(
+        &format!("Creating the server at {provider}…"),
+        move || client.send_slow(Method::POST, &path, Some(sent)),
     )?;
+    let mut answer: Value = serde_json::from_slice(&answer)
+        .map_err(|_| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
+    if !ui.sensitive() {
+        resource::redact(&mut answer);
+    }
     if answer["uuid"].as_str().is_none() {
         let message = answer["message"].as_str().unwrap_or("no server was added");
         return Err(Error::api(format!(

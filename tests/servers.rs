@@ -181,3 +181,54 @@ fn bad_input_fails_before_the_network() {
     assert_eq!(out.status.code(), Some(5));
     assert_eq!(json_error(&out).0, "not_found");
 }
+
+#[test]
+fn remove_and_update_send_the_newer_options() {
+    let (_, line, _) = run(
+        &[
+            "server",
+            "remove",
+            "s1",
+            "-y",
+            "--force",
+            "--keep-resources-on-server",
+            "--remove-ssh-key",
+        ],
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(
+        line,
+        "DELETE /api/v1/servers/s1?force=true&remove_resources_from_server=false&remove_ssh_key=true HTTP/1.1"
+    );
+    // Keeping the resources is an option of --force.
+    let f = Fixture::new("http://127.0.0.1:1");
+    let out = f.run(&[
+        "server",
+        "remove",
+        "s1",
+        "-y",
+        "--keep-resources-on-server",
+        "--context",
+        "second",
+    ]);
+    assert_eq!(out.status.code(), Some(2));
+
+    let (_, _, sent) = run(
+        &[
+            "server",
+            "update",
+            "s1",
+            "--public-ipv4",
+            "203.0.113.9",
+            "--public-ipv6",
+            "",
+        ],
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap(),
+        json!({"public_ipv4": "203.0.113.9", "public_ipv6": null})
+    );
+}
