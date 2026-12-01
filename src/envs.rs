@@ -1,5 +1,5 @@
 //! Environment variables of an application, service, or database:
-//! `coolify app env`, and later `service env` and `database env`. The
+//! `coolify app env`, `service env`, and `database env`. The
 //! commands are the same; only the base path changes.
 
 use crate::{
@@ -479,9 +479,6 @@ fn read_file(path: &str) -> Result<String> {
     resource::read_text(path, 1 << 20)
 }
 
-/// Parses a .env file: `KEY=value`, `KEY="value"`, `KEY='value'`, quoted
-/// values over more lines, `export KEY=value`, comments, and empty lines.
-/// Like the Go CLI, it doesn't expand `$VARIABLES` or escapes.
 /// The text before the closing quote `q`: the line ends with it, or a
 /// comment follows it (`"value" # note`).
 fn closing(text: &str, q: char) -> Option<&str> {
@@ -494,6 +491,9 @@ fn closing(text: &str, q: char) -> Option<&str> {
         .map(|(i, _)| &text[..i])
 }
 
+/// Parses a .env file: `KEY=value`, `KEY="value"`, `KEY='value'`, quoted
+/// values over more lines, `export KEY=value`, comments, and empty lines.
+/// Like the Go CLI, it doesn't expand `$VARIABLES` or escapes.
 fn parse_env(text: &str) -> Result<Vec<(String, String)>> {
     let mut out = Vec::new();
     let mut lines = text.lines().enumerate();

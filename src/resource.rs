@@ -182,7 +182,7 @@ pub use crate::ui::safe;
 
 /// One table cell. Text is made `safe`; an object shows its name when it
 /// has one (a resource that uses something), else its JSON.
-fn cell(value: &Value) -> String {
+pub fn cell(value: &Value) -> String {
     match value {
         Value::Null => String::new(),
         Value::String(text) => safe(text),
@@ -394,6 +394,7 @@ pub fn segment(value: &str) -> Result<String> {
     Ok(encode(value))
 }
 
+/// Percent-encodes a value for a query or one part of a path.
 pub fn encode(value: &str) -> String {
     value
         .bytes()

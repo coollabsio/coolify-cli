@@ -62,7 +62,7 @@ Examples:
     #[command(subcommand, aliases = ["app", "applications", "apps"])]
     Application(parts::Application),
     /// The databases of a service.
-    #[command(subcommand, aliases = ["db", "databases"])]
+    #[command(subcommand, aliases = ["db", "dbs", "databases"])]
     Database(parts::Database),
     /// The environment variables of a service.
     #[command(subcommand, aliases = ["envs", "environment"])]

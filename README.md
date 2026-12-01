@@ -1,6 +1,6 @@
 # Coolify CLI
 
-Coolify CLI v2 is a rewrite in Rust and is in early development. The Go CLI (v1) is on the `legacy` branch. Coming from v1? [MIGRATING.md](MIGRATING.md) lists every change in behavior.
+Coolify CLI v2 is a rewrite in Rust. It is in its pre-release phase: it has every command of the Go CLI (v1) and of the released Coolify API, but output and flags can still change before 2.0. The Go CLI is on the `legacy` branch. Coming from v1? [MIGRATING.md](MIGRATING.md) lists every change in behavior.
 
 ## Install
 

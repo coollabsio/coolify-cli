@@ -3,9 +3,8 @@
 //! false with `=`: `--is-gzip-enabled=false`.
 //!
 //! The flag lists follow the Go CLI. `--set key=value` and `--json` reach
-//! every other field of the API. This file is written from one table of
-//! flags, API keys, and help texts; the tests check every key against the
-//! pinned API schema.
+//! every other field of the API. Each struct has a `KEYS` list of the API
+//! fields it sends; the tests check every key against the pinned API schema.
 
 use crate::{
     error::{Error, Result},

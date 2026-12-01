@@ -58,7 +58,7 @@ Items marked **Breaking** can stop a script that works with v1.
 
 ## Deleting
 
-v2 asks before every delete and every change that can't be undone. Without a terminal it needs `--yes` (`-y`), so a script can't delete by accident. Where v1 asked too (for example `app delete`), its `-f` and `--force` still work. **Breaking:** where v1 deleted without asking (for example `server remove` and `destination delete`), scripts must add `--yes`:
+v2 asks before every delete and every change that can't be undone. Without a terminal it needs `--yes` (`-y`), so a script can't delete by accident. Three commands that are easy to undo don't ask: `tag remove` on a resource (it only takes the tag off), `server host-key reset`, and `mcp disable`. Where v1 asked too (for example `app delete`), its `-f` and `--force` still work. **Breaking:** where v1 deleted without asking (for example `server remove` and `destination delete`), scripts must add `--yes`:
 
 ```sh
 coolify server remove UUID --yes
@@ -68,7 +68,7 @@ coolify server remove UUID --yes
 
 | v1 | v2 |
 | --- | --- |
-| `context add NAME URL TOKEN` | **Breaking:** `context add --name NAME --url URL --token -` (the token from stdin). At a terminal, `context add` asks for each value and checks the address and the token first. |
+| `context add NAME URL TOKEN` | **Breaking:** `context add --name NAME --url URL --token -` (the token from stdin). At a terminal, `context add` asks for each value and checks the address and the token first. The new context always becomes the active one, so `--default` (`-d`) is gone. A name that exists is an error, so `--force` (`-f`) is gone too: use `context update` or `context delete` first. |
 | `context set-token NAME TOKEN` | **Breaking:** `context set-token NAME --token -`, or no `--token` at a terminal to type it hidden. v2 checks the new token before it saves it. |
 | `context delete NAME` | **Breaking:** it asks first, because the saved token is deleted too. Without a terminal it needs `--yes`. |
 | `context update NAME --name --url --token` | Same flags. `--token -` reads stdin. Short flags (`-n`, `-u`, `-t`) are not available. |
@@ -133,7 +133,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app` (also `apps`, `application`, `applications`) keeps `list`, `get`, `update`, `delete`, `start` (also `deploy`), `stop`, `restart`, `logs`, `move`, `clone`, `rollback images` / `run`, and `destinations list` / `add` / `remove`, with the same arguments and flags.
 - `app update` keeps v1's flags (`--name`, `--domains`, `--compose-domain`, `--git-branch`, the build and settings flags, and the others). Set a flag to false with `=`: `--is-gzip-enabled=false`. New: `--set key=value` and `--json` change any other field of the API.
 - `app delete` asks first, like v1; `-f` and `--force` still skip the question. New: `--keep-volumes`, `--keep-configurations`, `--keep-networks`, `--no-docker-cleanup`, and `--delete-backups`.
-- `app start` and `app restart` print `Deploying application UUID.` and then the deployment UUID on its own line.
+- `app start` prints `Deploying application UUID.` and `app restart` prints `Restarting application UUID.`, each followed by the deployment UUID on its own line.
 - `app logs` keeps `-n`, `-f`, `--show-timestamps`, and `--service`; `-n all` returns all lines. With `--follow`, v2 prints only the new lines; v1 printed the whole window again when it moved. At a terminal, control characters in log lines are dropped. `--follow` tries again after a failed poll, as in v1, but stops with an error when the token is rejected or the application is gone; v1 then polled forever without output.
 - `app destinations remove` asks first. **Breaking:** without a terminal it needs `--yes`.
 - New: `app migrate` (move to another destination or server), and `app stop --no-docker-cleanup`. Coolify has the migrate endpoints only in development mode for now; on other instances `migrate` says so.
@@ -188,6 +188,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `deploy cancel` asks first, like v1; `-f` and `--force` skip the question.
 - **Breaking:** `deploy FOLDER` (upload a folder as a static site) is not available. It needs API endpoints that are not in a Coolify release yet; see [Coolify versions](#coolify-versions).
 - `deploy tag` lowercases the tag (Coolify saves tags in lowercase) and reads the deployments from the answer; v1 and earlier v2 builds printed none. **Breaking:** `deploy tag` refuses `--pull-request-id` and `--docker-tag` (Coolify refuses them for a tag), and `--pull-request-id 0` is a usage error (Coolify would deploy production). An entry that isn't a deployment (a service, or a preview that doesn't exist) and a UUID that Coolify skipped show as messages on stderr.
+- `app deployments logs --format json` prints `{"logs": …}`, the same shape as `app logs`, and `-n all` works as in the other log commands. `storage update` takes the storage as an argument (`storage update APP STORAGE`), as the other storage commands do; `--uuid` still works.
 - `app deployments list` adds `--take` and `--skip`. `app deployments logs` keeps `-n`, `-f`, and `--debuglogs`; with `--follow` it prints only new lines. **Breaking:** `--follow` ends when the deployment is finished, failed, or cancelled; v1 kept polling until Ctrl-C. It also stops with an error when the token is rejected or the deployment is gone.
 
 ## Cloud providers
@@ -213,13 +214,13 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (for example `server metrics`, `service traffic`, `deploy FOLDER`, and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
+v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (for example the `metrics` and `traffic` commands, `deploy FOLDER`, and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
 
 ## Not available yet
 
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
-- `server metrics`, `service traffic`, `deploy FOLDER`, and `config` (coolify.json): their API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
+- `server metrics`, `app metrics`, `database metrics`, `app traffic`, `service traffic`, `deploy FOLDER`, and `config` (coolify.json): their API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
 ## Not in v2
 
 v2 doesn't have v1's commands for Coolify v5:

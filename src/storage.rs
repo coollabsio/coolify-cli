@@ -1,6 +1,6 @@
 //! Storages (volumes and files) of an application, service, or database,
-//! and their backup schedules: `coolify app storage`, and later `service
-//! storage` and `database storage`.
+//! and their backup schedules: `coolify app storage`, `service storage`,
+//! and `database storage`.
 
 use crate::{
     error::{Error, Result},
@@ -103,8 +103,11 @@ pub struct UpdateArgs {
     #[command(flatten)]
     target: Target,
     /// The storage, from `storage list`.
-    #[arg(long = "uuid", value_parser = resource::uuid)]
-    storage: String,
+    #[arg(value_parser = resource::uuid, required_unless_present = "storage_flag")]
+    storage: Option<String>,
+    /// The storage, as in v1. The same as the STORAGE argument.
+    #[arg(long = "uuid", value_name = "STORAGE", value_parser = resource::uuid, conflicts_with = "storage")]
+    storage_flag: Option<String>,
     #[arg(long = "type", value_enum)]
     kind: Kind,
     /// Add a -pr-N suffix in preview deployments.
@@ -374,8 +377,10 @@ fn create(owner: &Owner, args: CreateArgs, ui: Ui, json: bool) -> Result<()> {
 }
 
 fn update(owner: &Owner, args: UpdateArgs, ui: Ui, json: bool) -> Result<()> {
+    // clap makes sure that one of the two forms is given.
+    let storage = args.storage.or(args.storage_flag).unwrap_or_default();
     let mut body = Map::new();
-    put(&mut body, "uuid", Some(&args.storage));
+    put(&mut body, "uuid", Some(&storage));
     put(&mut body, "type", Some(args.kind));
     put(
         &mut body,
@@ -385,7 +390,7 @@ fn update(owner: &Owner, args: UpdateArgs, ui: Ui, json: bool) -> Result<()> {
     put(&mut body, "name", args.name);
     put(&mut body, "mount_path", args.mount_path);
     put(&mut body, "content", content(args.content)?);
-    let message = format!("Updated storage {}.", args.storage);
+    let message = format!("Updated storage {storage}.");
     send(
         owner,
         &args.target,

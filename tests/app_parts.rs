@@ -258,3 +258,28 @@ fn tasks() {
         );
     }
 }
+
+#[test]
+fn storage_update_takes_the_storage_as_an_argument() {
+    // The storage is also an argument, as in the other storage commands.
+    let (_, _, sent) = call(
+        &[
+            "app",
+            "storage",
+            "update",
+            "a1",
+            "v1",
+            "--type",
+            "persistent",
+            "--name",
+            "data",
+        ],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(
+        json_body(&sent),
+        json!({"uuid": "v1", "type": "persistent", "name": "data"})
+    );
+}

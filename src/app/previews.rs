@@ -43,6 +43,7 @@ pub enum Previews {
         pr: u32,
     },
     /// Create the preview of a pull request, and deploy it.
+    #[command(aliases = ["open", "deploy"])]
     Create {
         #[command(flatten)]
         target: Target,

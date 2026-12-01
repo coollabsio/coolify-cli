@@ -358,3 +358,22 @@ fn deploy_refuses_what_coolify_would_misread() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("work only with `deploy uuid`"));
 }
+
+/// `--format json` gives the log as `{"logs": …}`, like `app logs`, and
+/// `-n all` works as in the other log commands.
+#[test]
+fn deployment_logs_match_the_other_log_commands() {
+    let body = deployment("finished", &["one", "two"]);
+    let (url, server) = serve_sequence(vec![body.clone(), body]);
+    let out = run(
+        &url,
+        &["app", "deployments", "logs", "a1", "d1", "--format", "json"],
+    );
+    assert_eq!(text(&out), "{\"logs\":\"one\\ntwo\\n\"}\n");
+    let out = run(
+        &url,
+        &["app", "deployments", "logs", "a1", "d1", "-n", "all"],
+    );
+    assert_eq!(text(&out), "one\ntwo\n");
+    server.join().unwrap();
+}

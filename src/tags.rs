@@ -1,5 +1,5 @@
-//! Tags of an application, service, or database: `coolify app tag`, and
-//! later `service tag` and `database tag`.
+//! Tags of an application, service, or database: `coolify app tag`,
+//! `service tag`, and `database tag`.
 
 use crate::{
     error::{Error, Result},

@@ -1,5 +1,5 @@
-//! Scheduled tasks of an application or service: `coolify app task`, and
-//! later `service task`.
+//! Scheduled tasks of an application or service: `coolify app task` and
+//! `service task`.
 
 use crate::{
     error::Result,

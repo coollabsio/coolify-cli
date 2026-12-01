@@ -53,6 +53,7 @@ The secret key in an argument shows up in shell history. Pipe it in:
         changes: Changes,
     },
     /// Delete a backup storage. It asks first; --yes skips the question.
+    #[command(alias = "remove")]
     Delete {
         #[command(flatten)]
         target: Target,

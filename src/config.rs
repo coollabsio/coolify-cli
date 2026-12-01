@@ -102,7 +102,7 @@ impl Config {
                 Error::config(format!("No contexts yet (nothing at {}).", path.display()))
                     .hint("Add one with coolify context add.")
             } else {
-                Error::config(format!("Cannot open Coolify config: {e}"))
+                Error::config(format!("Couldn't open {}.", path.display())).cause(e.to_string())
             }
         })?;
         // serde_json messages can quote values, such as a misplaced token.
@@ -292,9 +292,9 @@ pub fn lock(path: &Path) -> Result<(PathBuf, File)> {
         .ok_or_else(|| Error::config("The config folder is missing."))?;
     create_private_dir(dir)?;
     let path = match path.try_exists() {
-        Ok(true) => path
-            .canonicalize()
-            .map_err(|e| Error::config(format!("Cannot open {}: {e}", path.display())))?,
+        Ok(true) => path.canonicalize().map_err(|e| {
+            Error::config(format!("Couldn't open {}.", path.display())).cause(e.to_string())
+        })?,
         _ => path.to_owned(),
     };
     // Lock a stable sibling: replacing the file changes its identity. The
@@ -306,9 +306,9 @@ pub fn lock(path: &Path) -> Result<(PathBuf, File)> {
         .read(true)
         .write(true)
         .open(path.with_extension("json.lock"))
-        .map_err(|e| Error::config(format!("Cannot open config lock: {e}")))?;
+        .map_err(|e| Error::config("Couldn't open the config lock file.").cause(e.to_string()))?;
     lock.lock()
-        .map_err(|e| Error::config(format!("Cannot lock config: {e}")))?;
+        .map_err(|e| Error::config("Couldn't lock the config.").cause(e.to_string()))?;
     Ok((path, lock))
 }
 
@@ -320,14 +320,15 @@ pub fn write_private(path: &Path, value: &impl Serialize) -> Result<()> {
         .ok_or_else(|| Error::config("The config folder is missing."))?;
     create_private_dir(dir)?;
     let mut tmp = NamedTempFile::new_in(dir)
-        .map_err(|e| Error::config(format!("Cannot create private config file: {e}")))?;
+        .map_err(|e| Error::config("Couldn't create the config file.").cause(e.to_string()))?;
     serde_json::to_writer_pretty(&mut tmp, value)
-        .map_err(|_| Error::config("Cannot write config JSON"))?;
+        .map_err(|_| Error::config("Couldn't write the config."))?;
     tmp.write_all(b"\n")
         .and_then(|()| tmp.as_file().sync_all())
-        .map_err(|e| Error::config(format!("Cannot flush config: {e}")))?;
-    tmp.persist(path)
-        .map_err(|e| Error::config(format!("Cannot replace config: {}", e.error)))?;
+        .map_err(|e| Error::config("Couldn't save the config.").cause(e.to_string()))?;
+    tmp.persist(path).map_err(|e| {
+        Error::config("Couldn't replace the config file.").cause(e.error.to_string())
+    })?;
     Ok(())
 }
 
@@ -337,9 +338,9 @@ fn create_private_dir(dir: &Path) -> Result<()> {
     builder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder
-        .create(dir)
-        .map_err(|e| Error::config(format!("Cannot create {}: {e}", dir.display())))
+    builder.create(dir).map_err(|e| {
+        Error::config(format!("Couldn't create {}.", dir.display())).cause(e.to_string())
+    })
 }
 
 /// A context name must be visible text without control characters.

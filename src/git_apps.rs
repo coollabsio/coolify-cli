@@ -372,15 +372,7 @@ fn show(app: &App, base: &str, fields: &[Column], ui: Ui, json: bool) -> Result<
     }
     let rows: Vec<Vec<String>> = fields
         .iter()
-        .map(|c| {
-            vec![
-                c.header.to_owned(),
-                found[c.key].as_str().map_or_else(
-                    || found[c.key].to_string().replace("null", ""),
-                    crate::resource::safe,
-                ),
-            ]
-        })
+        .map(|c| vec![c.header.to_owned(), resource::cell(&found[c.key])])
         .collect();
     ui.table(&["FIELD", "VALUE"], &rows);
     Ok(())

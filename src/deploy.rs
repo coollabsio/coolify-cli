@@ -162,8 +162,8 @@ pub enum AppDeployments {
         /// The deployment. Without it, the newest one.
         #[arg(value_parser = resource::uuid)]
         deployment: Option<String>,
-        /// Only the last lines (0: all).
-        #[arg(long, short = 'n', default_value_t = 0)]
+        /// Only the last lines. `all` (the default) shows every line.
+        #[arg(long, short = 'n', default_value = "all", value_parser = log_lines)]
         lines: usize,
         /// Keep showing new lines until Ctrl+C.
         #[arg(long, short)]
@@ -453,7 +453,8 @@ pub fn run_app(command: AppDeployments, ui: Ui, json: bool) -> Result<()> {
             };
             let (mut last, mut done) = read(client.clone())?;
             if json {
-                outln!("{}", Value::String(last));
+                // The same shape as `app logs --format json`.
+                outln!("{}", serde_json::json!({ "logs": last }));
                 return Ok(());
             }
             crate::app::print_logs(&tail(&last, lines));
@@ -508,6 +509,16 @@ fn with_newlines(lines: &[&str]) -> String {
 }
 
 /// The last `lines` lines of `text`, or all of it for 0.
+/// The value of `--lines`: a number, or `all` (also 0, as in v1).
+fn log_lines(input: &str) -> std::result::Result<usize, String> {
+    if input == "all" {
+        return Ok(0);
+    }
+    input
+        .parse()
+        .map_err(|_| "give a number of lines or `all`".to_owned())
+}
+
 fn tail(text: &str, lines: usize) -> String {
     if lines == 0 {
         return text.to_owned();

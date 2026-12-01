@@ -53,6 +53,7 @@ pub enum Teams {
         api: ApiArgs,
     },
     /// Show the team of the token.
+    #[command(alias = "me")]
     Current(ApiArgs),
     /// The members of a team.
     #[command(subcommand, alias = "member")]

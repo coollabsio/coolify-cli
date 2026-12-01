@@ -102,13 +102,13 @@ pub enum Command {
     #[command(subcommand)]
     Sentinel(settings::JsonSettings),
     /// Whether Coolify reaches a server through a Cloudflare Tunnel.
-    #[command(subcommand)]
+    #[command(subcommand, alias = "cf-tunnel")]
     CloudflareTunnel(settings::CloudflareTunnel),
     /// The reverse proxy of a server.
     #[command(subcommand)]
     Proxy(settings::Proxy),
     /// Docker registry logins, so deployments can pull private images.
-    #[command(subcommand)]
+    #[command(subcommand, alias = "registries")]
     Registry(registry::Registry),
     /// The trusted SSH host key of a server.
     #[command(subcommand)]
@@ -176,6 +176,7 @@ Examples:
     Update(UpdateArgs),
     /// Remove a server from Coolify. It asks first; --yes skips the
     /// question.
+    #[command(alias = "delete")]
     Remove {
         #[arg(value_parser = resource::uuid)]
         uuid: String,
@@ -211,6 +212,7 @@ Examples:
         api: ApiArgs,
     },
     /// List the domains of the resources on a server.
+    #[command(alias = "domain")]
     Domains {
         #[arg(value_parser = resource::uuid)]
         uuid: String,

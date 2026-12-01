@@ -88,7 +88,7 @@ pub enum Command {
     Backup(backups::Backup),
     /// Restore a backup into a database: from a local file, S3, or a file
     /// on the server.
-    #[command(subcommand)]
+    #[command(subcommand, alias = "imports")]
     Import(imports::Import),
     /// The environment variables of a database.
     #[command(subcommand, aliases = ["envs", "environment"])]

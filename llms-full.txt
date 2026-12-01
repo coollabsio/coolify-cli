@@ -845,10 +845,11 @@ Usage: coolify app storage create [OPTIONS] --type <KIND> --mount-path <MOUNT_PA
 
 Change a storage. Only the given values change
 
-Usage: coolify app storage update [OPTIONS] --uuid <STORAGE> --type <KIND> <UUID>
+Usage: coolify app storage update [OPTIONS] --type <KIND> <UUID> [STORAGE]
 
   <UUID>  The UUID, from `list` (required)
-  --uuid <STORAGE>  The storage, from `storage list` (required)
+  <STORAGE>  The storage, from `storage list`
+  --uuid <STORAGE>  The storage, as in v1. The same as the STORAGE argument
   --type <KIND>  (required; values: persistent, file)
   --is-preview-suffix-enabled[=<BOOL>]  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
@@ -1119,7 +1120,7 @@ Usage: coolify app deployments logs [OPTIONS] <UUID> [DEPLOYMENT]
 
   <UUID>  The UUID, from `list` (required)
   <DEPLOYMENT>  The deployment. Without it, the newest one
-  -n, --lines <LINES>  Only the last lines (0: all) (default: 0)
+  -n, --lines <LINES>  Only the last lines. `all` (the default) shows every line (default: all)
   -f, --follow  Keep showing new lines until Ctrl+C
   --debuglogs  Also show the hidden lines: commands and internal steps
 
@@ -1799,10 +1800,11 @@ Usage: coolify service storage create [OPTIONS] --type <KIND> --mount-path <MOUN
 
 Change a storage. Only the given values change
 
-Usage: coolify service storage update [OPTIONS] --uuid <STORAGE> --type <KIND> <UUID>
+Usage: coolify service storage update [OPTIONS] --type <KIND> <UUID> [STORAGE]
 
   <UUID>  The UUID, from `list` (required)
-  --uuid <STORAGE>  The storage, from `storage list` (required)
+  <STORAGE>  The storage, from `storage list`
+  --uuid <STORAGE>  The storage, as in v1. The same as the STORAGE argument
   --type <KIND>  (required; values: persistent, file)
   --is-preview-suffix-enabled[=<BOOL>]  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
@@ -2529,10 +2531,11 @@ Usage: coolify database storage create [OPTIONS] --type <KIND> --mount-path <MOU
 
 Change a storage. Only the given values change
 
-Usage: coolify database storage update [OPTIONS] --uuid <STORAGE> --type <KIND> <UUID>
+Usage: coolify database storage update [OPTIONS] --type <KIND> <UUID> [STORAGE]
 
   <UUID>  The UUID, from `list` (required)
-  --uuid <STORAGE>  The storage, from `storage list` (required)
+  <STORAGE>  The storage, from `storage list`
+  --uuid <STORAGE>  The storage, as in v1. The same as the STORAGE argument
   --type <KIND>  (required; values: persistent, file)
   --is-preview-suffix-enabled[=<BOOL>]  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)

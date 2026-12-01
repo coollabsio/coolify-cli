@@ -192,8 +192,6 @@ pub fn network_error(host: &str, error: &ureq::Error) -> Error {
     Error::network(message).hint(hint).cause(error.to_string())
 }
 
-/// Explains an unsuccessful HTTP status in plain words. Coolify puts the
-/// reason for a 403 in the `message` field of a JSON body.
 /// The field errors of a Coolify validation answer (`{"errors": {"name":
 /// ["The name field is required."]}}`) as one line, without control
 /// characters and cut short, so server text cannot take over a terminal.
@@ -231,6 +229,8 @@ fn field_errors(body: &[u8]) -> Option<String> {
     (!text.trim().is_empty()).then_some(text)
 }
 
+/// Explains an unsuccessful HTTP status in plain words, with Coolify's own
+/// reason from the `message` field of a JSON body.
 pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
     let parsed = serde_json::from_slice::<Value>(body).unwrap_or(Value::Null);
     let reason = parsed["message"].as_str().unwrap_or_default().to_owned();

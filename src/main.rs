@@ -107,7 +107,7 @@ enum Command {
     #[command(subcommand, aliases = ["services", "svc"])]
     Service(service::Command),
     /// Manage standalone databases.
-    #[command(subcommand, aliases = ["databases", "db"])]
+    #[command(subcommand, aliases = ["databases", "db", "dbs"])]
     Database(database::Command),
     /// List every resource: applications, services, and databases.
     #[command(subcommand, alias = "resources")]
@@ -130,7 +130,7 @@ enum Command {
     #[command(subcommand, aliases = ["s3-storage", "s3-storages"])]
     S3(s3::S3),
     /// Manage cloud-init scripts for new cloud servers.
-    #[command(subcommand, alias = "cloud-init-scripts")]
+    #[command(subcommand, aliases = ["cloud-init-scripts", "cloud-init-script", "cloudinit"])]
     CloudInit(s3::CloudInit),
     /// Manage the GitHub Apps that read private repositories.
     #[command(subcommand, aliases = ["gh", "github-app", "github-apps"])]
@@ -156,7 +156,7 @@ enum Command {
     #[command(subcommand)]
     Settings(misc::Settings),
     /// Show the team's audit log.
-    #[command(subcommand)]
+    #[command(subcommand, aliases = ["audit-events", "audit-log"])]
     Audit(misc::Audit),
     /// Turn the MCP server of the instance on or off.
     #[command(subcommand)]
@@ -168,7 +168,7 @@ enum Command {
     #[command(subcommand)]
     Dns(misc::Dns),
     /// Manage the servers that Coolify deploys to.
-    #[command(subcommand)]
+    #[command(subcommand, alias = "servers")]
     Server(server::Command),
     /// Manage destinations: the Docker networks that resources deploy into.
     #[command(subcommand, alias = "destinations")]

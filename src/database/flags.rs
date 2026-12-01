@@ -4,8 +4,8 @@
 //! `create` checks that before it sends anything. Without a password flag,
 //! Coolify generates the password.
 //!
-//! This file is written from one table of flags, API keys, and help texts;
-//! the tests check every key against the pinned API schema.
+//! Each struct has a `KEYS` list of the API fields it sends; the tests check
+//! every key against the pinned API schema.
 
 // The help texts name products (MariaDB, ClickHouse); backticks would show in --help.
 // `put` is one line per field, so its length is the length of the table.

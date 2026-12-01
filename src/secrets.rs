@@ -1,6 +1,6 @@
 //! The external secret manager (Doppler, Infisical, Vault) of an
-//! application, service, or database: `coolify app secret-manager`, and
-//! later `service secret-manager` and `database secret-manager`.
+//! application, service, or database: `coolify app secret-manager`,
+//! `service secret-manager`, and `database secret-manager`.
 
 use crate::{
     error::{Error, Result},
