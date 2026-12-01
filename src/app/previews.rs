@@ -123,16 +123,8 @@ fn send(
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
-    let (client, label) = crate::client(&target.api)?;
     let path = format!("/applications/{}/previews{suffix}", target.uuid);
-    resource::change(
-        client,
-        &label,
-        ui,
-        json,
-        (method, path, body.map(Value::Object)),
-        message,
-    )
+    resource::change_at(&target.api, ui, json, (method, path, body), message)
 }
 
 pub fn run(command: Previews, ui: Ui, json: bool) -> Result<()> {

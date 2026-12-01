@@ -59,16 +59,8 @@ pub fn run(owner: &Owner, command: SecretManager, ui: Ui, json: bool) -> Result<
     let send =
         |target: &Target, request: (Method, &str, Option<Map<String, Value>>), message: &str| {
             let (method, suffix, body) = request;
-            let (client, label) = crate::client(&target.api)?;
             let path = format!("{}/secret-manager{suffix}", owner.base(&target.uuid));
-            resource::change(
-                client,
-                &label,
-                ui,
-                json,
-                (method, path, body.map(Value::Object)),
-                message,
-            )
+            resource::change_at(&target.api, ui, json, (method, path, body), message)
         };
     match command {
         SecretManager::Get(target) => {

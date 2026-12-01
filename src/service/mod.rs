@@ -57,7 +57,7 @@ Examples:
     #[command(flatten)]
     Lifecycle(Lifecycle),
     #[command(flatten)]
-    Relocate(Relocate),
+    Relocate(crate::relocate::Relocate),
     /// The applications (containers) of a service.
     #[command(subcommand, aliases = ["app", "applications", "apps"])]
     Application(parts::Application),
@@ -151,44 +151,6 @@ pub enum Lifecycle {
         /// Add a timestamp to each line.
         #[arg(long)]
         show_timestamps: bool,
-    },
-}
-
-#[derive(Subcommand)]
-pub enum Relocate {
-    /// Move a service to another project or environment.
-    Move {
-        #[command(flatten)]
-        target: Target,
-        #[arg(long, value_parser = resource::uuid)]
-        environment_uuid: String,
-    },
-    /// Move a service to another destination or server. It stops the
-    /// service first, so it asks; --yes skips the question.
-    /// Coolify has this only in development mode for now.
-    Migrate {
-        #[command(flatten)]
-        target: Target,
-        #[arg(long, value_parser = resource::uuid)]
-        destination: String,
-        /// Also copy the data of the volumes.
-        #[arg(long)]
-        migrate_volumes: bool,
-        /// Don't ask. Needed without a terminal.
-        #[arg(long, short)]
-        yes: bool,
-    },
-    /// Copy a service to a destination.
-    Clone {
-        #[command(flatten)]
-        target: Target,
-        #[arg(long, value_parser = resource::uuid)]
-        destination: String,
-        #[arg(long)]
-        name: Option<String>,
-        /// Also copy the data of the volumes.
-        #[arg(long)]
-        clone_volumes: bool,
     },
 }
 
@@ -326,16 +288,8 @@ fn send(
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
-    let (client, label) = crate::client(&target.api)?;
     let path = format!("/services/{}{suffix}", target.uuid);
-    resource::change(
-        client,
-        &label,
-        ui,
-        json,
-        (method, path, body.map(Value::Object)),
-        message,
-    )
+    resource::change_at(&target.api, ui, json, (method, path, body), message)
 }
 
 pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
@@ -359,7 +313,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
         Command::Create(args) => create(&args, ui, json),
         Command::Update(args) => update(&args, ui, json),
         Command::Lifecycle(command) => lifecycle(command, ui, json),
-        Command::Relocate(command) => relocate(command, ui, json),
+        Command::Relocate(command) => crate::relocate::run(&OWNER, command, ui, json),
         Command::Application(command) => parts::application(command, ui, json),
         Command::Database(command) => parts::database(command, ui, json),
         Command::Env(command) => crate::envs::run(&OWNER, command, ui, json),
@@ -456,84 +410,6 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
                 path.push_str("&show_timestamps=true");
             }
             logs(&client, &label, ui, json, &path, follow)
-        }
-    }
-}
-
-fn relocate(command: Relocate, ui: Ui, json: bool) -> Result<()> {
-    match command {
-        Relocate::Move {
-            target,
-            environment_uuid,
-        } => {
-            let mut body = Map::new();
-            put(&mut body, "environment_uuid", Some(&environment_uuid));
-            let message = format!(
-                "Moved service {} to environment {environment_uuid}.",
-                target.uuid
-            );
-            send(
-                &target,
-                ui,
-                json,
-                (Method::POST, "/move", Some(body)),
-                &message,
-            )?;
-            Ok(())
-        }
-        Relocate::Migrate {
-            target,
-            destination,
-            migrate_volumes,
-            yes,
-        } => {
-            let question = format!(
-                "Move service {} to destination {destination}? It stops first.",
-                target.uuid
-            );
-            resource::confirm(ui, yes, "service migrate", &question)?;
-            let mut body = Map::new();
-            put(&mut body, "destination_uuid", Some(&destination));
-            put(
-                &mut body,
-                "migrate_volumes",
-                // Always sent: without it, Coolify copies the volumes.
-                Some(migrate_volumes),
-            );
-            let message = format!(
-                "Started moving service {} to destination {destination}.",
-                target.uuid
-            );
-            send(
-                &target,
-                ui,
-                json,
-                (Method::POST, "/migrate", Some(body)),
-                &message,
-            )
-            .map_err(resource::migrate_error)?;
-            Ok(())
-        }
-        Relocate::Clone {
-            target,
-            destination,
-            name,
-            clone_volumes,
-        } => {
-            let mut body = Map::new();
-            put(&mut body, "destination_uuid", Some(&destination));
-            put(&mut body, "name", name);
-            put(&mut body, "clone_volumes", clone_volumes.then_some(true));
-            let message = format!("Copied service {}.", target.uuid);
-            let answer = send(
-                &target,
-                ui,
-                json,
-                (Method::POST, "/clone", Some(body)),
-                &message,
-            )?;
-            print_uuid(ui, json, &answer["uuid"], "The copy");
-            Ok(())
         }
     }
 }

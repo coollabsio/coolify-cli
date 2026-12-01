@@ -234,16 +234,8 @@ fn send(
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
-    let (client, label) = crate::client(&target.api)?;
     let path = format!("{}/storages{suffix}", owner.base(&target.uuid));
-    resource::change(
-        client,
-        &label,
-        ui,
-        json,
-        (method, path, body.map(Value::Object)),
-        message,
-    )
+    resource::change_at(&target.api, ui, json, (method, path, body), message)
 }
 
 /// File content from a flag, or from stdin for `-`.

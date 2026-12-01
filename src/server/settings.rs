@@ -29,17 +29,9 @@ fn send(
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
-    let (client, label) = crate::client(&target.api)?;
     let (method, area, body) = request;
     let path = format!("/servers/{}/{area}", target.uuid);
-    resource::change(
-        client,
-        &label,
-        ui,
-        json,
-        (method, path, body.map(Value::Object)),
-        message,
-    )
+    resource::change_at(&target.api, ui, json, (method, path, body), message)
 }
 
 fn patch(target: &Target, ui: Ui, json: bool, area: &str, body: Map<String, Value>) -> Result<()> {

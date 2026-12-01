@@ -617,6 +617,21 @@ pub fn change(
     Ok(value)
 }
 
+/// `change` for a command that has no client yet: it makes the client of
+/// `api`, sends the request with a JSON object as its body, and reports it.
+pub fn change_at(
+    api: &crate::ApiArgs,
+    ui: Ui,
+    json: bool,
+    request: (ureq::http::Method, String, Option<Map<String, Value>>),
+    message: &str,
+) -> Result<Value> {
+    let (method, path, body) = request;
+    let (client, label) = crate::client(api)?;
+    let request = (method, path, body.map(Value::Object));
+    change(client, &label, ui, json, request, message)
+}
+
 /// Sends a change and returns the API's answer (`{}` when it is empty),
 /// without printing it.
 pub fn send(

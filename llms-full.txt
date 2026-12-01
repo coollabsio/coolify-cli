@@ -225,7 +225,7 @@ Show an application
 
 Usage: coolify app get [OPTIONS] <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify app create
 
@@ -595,7 +595,7 @@ Change an application. Only the given values change
 
 Usage: coolify app update [OPTIONS] <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --name <NAME>  The name
   --description <DESCRIPTION>  The description
   --git-repository <GIT_REPOSITORY>  The Git repository URL
@@ -649,7 +649,7 @@ Delete an application. It asks first; --yes skips the question
 
 Usage: coolify app delete [OPTIONS] <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --keep-configurations  Keep the configuration files on the server
   --keep-volumes  Keep the volumes
   --keep-networks  Keep the Docker networks that the application connects to
@@ -663,7 +663,7 @@ Deploy an application
 
 Usage: coolify app start [OPTIONS] <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --force  Rebuild without the build cache
   --instant-deploy  Deploy now instead of waiting in the queue
 
@@ -673,7 +673,7 @@ Stop an application
 
 Usage: coolify app stop [OPTIONS] <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --no-docker-cleanup  Don't run a Docker cleanup afterwards
 
 ## coolify app restart
@@ -682,7 +682,7 @@ Restart an application
 
 Usage: coolify app restart [OPTIONS] <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify app logs
 
@@ -690,7 +690,7 @@ Show the logs of an application
 
 Usage: coolify app logs [OPTIONS] <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   -n, --lines <LINES>  How many lines from the end, or `all` (default: 100)
   -f, --follow  Keep showing new lines until Ctrl+C
   --show-timestamps  Add a timestamp to each line
@@ -698,31 +698,31 @@ Usage: coolify app logs [OPTIONS] <UUID>
 
 ## coolify app move
 
-Move an application to another project or environment. Running containers don't change
+Move the resource to another project or environment. Running containers don't change
 
 Usage: coolify app move [OPTIONS] --environment-uuid <ENVIRONMENT_UUID> <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --environment-uuid <ENVIRONMENT_UUID>  The environment to move to (required)
 
 ## coolify app migrate
 
-Move an application to another destination or server. It stops the application first, so it asks; --yes skips the question. Coolify has this only in development mode for now
+Move the resource to another destination or server. It stops first, so it asks; --yes skips the question. Coolify has this only in development mode for now
 
 Usage: coolify app migrate [OPTIONS] --destination <DESTINATION> <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --destination <DESTINATION>  The destination to move to (required)
   --migrate-volumes  Also copy the data of the persistent volumes
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify app clone
 
-Copy an application to a destination
+Copy the resource to a destination
 
 Usage: coolify app clone [OPTIONS] --destination <DESTINATION> <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --destination <DESTINATION>  The destination of the copy (required)
   --name <NAME>  A name for the copy
   --clone-volumes  Also copy the data of the volumes
@@ -1194,7 +1194,7 @@ List the images you can go back to
 
 Usage: coolify app rollback images [OPTIONS] <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify app rollback run
 
@@ -1202,7 +1202,7 @@ Deploy an earlier image
 
 Usage: coolify app rollback run [OPTIONS] --commit <COMMIT> <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --commit <COMMIT>  The commit or tag of the image, from `rollback images` (required)
 
 ## coolify app destinations
@@ -1217,7 +1217,7 @@ List the destinations of an application
 
 Usage: coolify app destinations list [OPTIONS] <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify app destinations add
 
@@ -1225,7 +1225,7 @@ Also deploy the application to another destination
 
 Usage: coolify app destinations add [OPTIONS] --destination <DESTINATION> <UUID>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --destination <DESTINATION>  (required)
 
 ## coolify app destinations remove
@@ -1234,7 +1234,7 @@ Stop deploying to a destination and remove the application there. It asks first;
 
 Usage: coolify app destinations remove [OPTIONS] <UUID> <DESTINATION>
 
-  <UUID>  The application's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   <DESTINATION>  (required)
   -y, --yes  Don't ask. Needed without a terminal
 
@@ -1435,33 +1435,33 @@ Usage: coolify service logs [OPTIONS] --sub-service-name <SUB_SERVICE_NAME> <UUI
 
 ## coolify service move
 
-Move a service to another project or environment
+Move the resource to another project or environment. Running containers don't change
 
 Usage: coolify service move [OPTIONS] --environment-uuid <ENVIRONMENT_UUID> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --environment-uuid <ENVIRONMENT_UUID>  (required)
+  --environment-uuid <ENVIRONMENT_UUID>  The environment to move to (required)
 
 ## coolify service migrate
 
-Move a service to another destination or server. It stops the service first, so it asks; --yes skips the question. Coolify has this only in development mode for now
+Move the resource to another destination or server. It stops first, so it asks; --yes skips the question. Coolify has this only in development mode for now
 
 Usage: coolify service migrate [OPTIONS] --destination <DESTINATION> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --destination <DESTINATION>  (required)
-  --migrate-volumes  Also copy the data of the volumes
+  --destination <DESTINATION>  The destination to move to (required)
+  --migrate-volumes  Also copy the data of the persistent volumes
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify service clone
 
-Copy a service to a destination
+Copy the resource to a destination
 
 Usage: coolify service clone [OPTIONS] --destination <DESTINATION> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --destination <DESTINATION>  (required)
-  --name <NAME>  
+  --destination <DESTINATION>  The destination of the copy (required)
+  --name <NAME>  A name for the copy
   --clone-volumes  Also copy the data of the volumes
 
 ## coolify service application
@@ -2231,33 +2231,33 @@ Usage: coolify database logs [OPTIONS] <UUID>
 
 ## coolify database move
 
-Move a database to another project or environment
+Move the resource to another project or environment. Running containers don't change
 
 Usage: coolify database move [OPTIONS] --environment-uuid <ENVIRONMENT_UUID> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --environment-uuid <ENVIRONMENT_UUID>  (required)
+  --environment-uuid <ENVIRONMENT_UUID>  The environment to move to (required)
 
 ## coolify database migrate
 
-Move a database to another destination or server. It stops the database first, so it asks; --yes skips the question. Coolify has this only in development mode for now
+Move the resource to another destination or server. It stops first, so it asks; --yes skips the question. Coolify has this only in development mode for now
 
 Usage: coolify database migrate [OPTIONS] --destination <DESTINATION> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --destination <DESTINATION>  (required)
-  --migrate-volumes  Also copy the data of the volumes
+  --destination <DESTINATION>  The destination to move to (required)
+  --migrate-volumes  Also copy the data of the persistent volumes
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify database clone
 
-Copy a database to a destination
+Copy the resource to a destination
 
 Usage: coolify database clone [OPTIONS] --destination <DESTINATION> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --destination <DESTINATION>  (required)
-  --name <NAME>  
+  --destination <DESTINATION>  The destination of the copy (required)
+  --name <NAME>  A name for the copy
   --clone-volumes  Also copy the data of the volumes
 
 ## coolify database backup
@@ -3748,7 +3748,7 @@ Show the Docker cleanup settings
 
 Usage: coolify server docker-cleanup get [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server docker-cleanup update
 
@@ -3756,7 +3756,7 @@ Change the Docker cleanup settings. Only the given values change
 
 Usage: coolify server docker-cleanup update [OPTIONS] <--frequency <FREQUENCY>|--threshold <THRESHOLD>|--force[=<BOOL>]|--delete-unused-volumes[=<BOOL>]|--delete-unused-networks[=<BOOL>]|--disable-image-retention[=<BOOL>]> <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --frequency <FREQUENCY>  When to clean up, as a cron expression or a word such as daily
   --threshold <THRESHOLD>  Clean up when the disk is this full, in percent
   --force[=<BOOL>]  Also remove images and containers that are in use
@@ -3770,7 +3770,7 @@ Run a Docker cleanup now. It deletes unused volumes and networks only with the f
 
 Usage: coolify server docker-cleanup run [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --delete-unused-volumes  Also delete unused volumes, which include the volumes of stopped resources. It asks first; --yes skips the question
   --delete-unused-networks  Also delete unused networks
   -y, --yes  Don't ask. Needed without a terminal with --delete-unused-volumes
@@ -3781,7 +3781,7 @@ List past Docker cleanups
 
 Usage: coolify server docker-cleanup executions [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server image-scanning
 
@@ -3795,7 +3795,7 @@ Show the image scanning settings and the scanner state
 
 Usage: coolify server image-scanning get [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server image-scanning update
 
@@ -3803,7 +3803,7 @@ Change the image scanning settings. Only the given values change
 
 Usage: coolify server image-scanning update [OPTIONS] <--enabled[=<BOOL>]|--memory-mb <MEMORY_MB>|--syft-timeout <SYFT_TIMEOUT>|--grype-timeout <GRYPE_TIMEOUT>|--cpus <CPUS>> <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --enabled[=<BOOL>]  Scan images for vulnerabilities
   --memory-mb <MEMORY_MB>  Memory for the scanner: 1024, 2048, 4096, or 8192 MB
   --syft-timeout <SYFT_TIMEOUT>  Syft timeout in seconds: 300, 600, 1200, 1800, or 3600
@@ -3822,7 +3822,7 @@ Show the settings
 
 Usage: coolify server log-drains get [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server log-drains update
 
@@ -3830,7 +3830,7 @@ Change the settings with a JSON object of the fields to change
 
 Usage: coolify server log-drains update [OPTIONS] --json <JSON> <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --json <JSON>  The fields to change, as a JSON object, or `-` to read it from stdin (required)
 
 ## coolify server sentinel
@@ -3845,7 +3845,7 @@ Show the settings
 
 Usage: coolify server sentinel get [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server sentinel update
 
@@ -3853,7 +3853,7 @@ Change the settings with a JSON object of the fields to change
 
 Usage: coolify server sentinel update [OPTIONS] --json <JSON> <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --json <JSON>  The fields to change, as a JSON object, or `-` to read it from stdin (required)
 
 ## coolify server cloudflare-tunnel
@@ -3868,7 +3868,7 @@ Show whether the server is reached through a Cloudflare Tunnel
 
 Usage: coolify server cloudflare-tunnel get [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server cloudflare-tunnel enable
 
@@ -3876,7 +3876,7 @@ Mark the server as reached through a Cloudflare Tunnel that you set up
 
 Usage: coolify server cloudflare-tunnel enable [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server cloudflare-tunnel disable
 
@@ -3884,7 +3884,7 @@ Stop using the Cloudflare Tunnel for the server
 
 Usage: coolify server cloudflare-tunnel disable [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server cloudflare-tunnel update
 
@@ -3892,7 +3892,7 @@ Set whether the server is reached through a Cloudflare Tunnel
 
 Usage: coolify server cloudflare-tunnel update [OPTIONS] --enabled[=<BOOL>] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --enabled[=<BOOL>]  true or false (required)
 
 ## coolify server proxy
@@ -3907,7 +3907,7 @@ Show the proxy settings, status, and configuration
 
 Usage: coolify server proxy get [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server proxy update
 
@@ -3915,7 +3915,7 @@ Change the proxy settings. Only the given values change
 
 Usage: coolify server proxy update [OPTIONS] <--redirect-enabled[=<BOOL>]|--redirect-url <REDIRECT_URL>|--error-page <ERROR_PAGE>|--generate-exact-labels[=<BOOL>]|--certificate-resolver <CERTIFICATE_RESOLVER>|--proxy-type <PROXY_TYPE>> <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --redirect-enabled[=<BOOL>]  Redirect requests for unknown domains to --redirect-url
   --redirect-url <REDIRECT_URL>  Where requests for unknown domains go
   --error-page <ERROR_PAGE>  The page to show for errors
@@ -3929,7 +3929,7 @@ Replace the proxy configuration (docker-compose YAML)
 
 Usage: coolify server proxy set-config [OPTIONS] <--configuration <CONFIGURATION>|--configuration-file <CONFIGURATION_FILE>> <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --configuration <CONFIGURATION>  The configuration
   --configuration-file <CONFIGURATION_FILE>  A file with the configuration, or `-` for stdin
 
@@ -3939,7 +3939,7 @@ Restart the proxy. Sites on the server are down for a moment
 
 Usage: coolify server proxy restart [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server registry
 
@@ -3953,7 +3953,7 @@ List the registry logins of a server
 
 Usage: coolify server registry list [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server registry login
 
@@ -3972,7 +3972,7 @@ Check that the saved login of a server still works
 
 Usage: coolify server registry check [OPTIONS] <UUID> <REGISTRY>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   <REGISTRY>  (required)
 
 ## coolify server registry logout
@@ -3981,7 +3981,7 @@ Log out from a registry on a server. It asks first; --yes skips the question
 
 Usage: coolify server registry logout [OPTIONS] <UUID> <REGISTRY>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   <REGISTRY>  (required)
   -y, --yes  Don't ask. Needed without a terminal
 
@@ -3997,7 +3997,7 @@ Forget the trusted SSH host key of a server, or trust a given key. Without a key
 
 Usage: coolify server host-key reset [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --key <KEY>  The host key to trust: a public key line from the server's host key file, or a `known_hosts` line
   --key-file <KEY_FILE>  A file with the host key, or `-` for stdin
 
@@ -4007,7 +4007,7 @@ Move a server to another Coolify instance. All its secrets go to the target. It 
 
 Usage: coolify server migrate [OPTIONS] --target-url <TARGET_URL> <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --target-url <TARGET_URL>  The address of the Coolify instance to move to (https) (required)
   --target-token-stdin  Read the API token of the target instance from stdin
   -y, --yes  Don't ask. Needed without a terminal
@@ -4024,7 +4024,7 @@ Show the transfer state of a server: an import here, or a move to another instan
 
 Usage: coolify server transfer status [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
 
 ## coolify server transfer complete
 
@@ -4032,7 +4032,7 @@ Recovery step: stop managing a server here when the target instance already mana
 
 Usage: coolify server transfer complete [OPTIONS] <UUID>
 
-  <UUID>  The server's UUID (required)
+  <UUID>  The UUID, from `list` (required)
   --export-id <EXPORT_ID>  The export ID of the transfer
   --target-url <TARGET_URL>  The address of the instance that manages the server now
   -y, --yes  Don't ask. Needed without a terminal

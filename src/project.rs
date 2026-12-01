@@ -125,16 +125,8 @@ fn send(
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
-    let (client, label) = crate::client(&target.api)?;
     let path = format!("/projects/{}{suffix}", target.uuid);
-    resource::change(
-        client,
-        &label,
-        ui,
-        json,
-        (method, path, body.map(Value::Object)),
-        message,
-    )
+    resource::change_at(&target.api, ui, json, (method, path, body), message)
 }
 
 fn name_and_description(name: Option<String>, description: Option<String>) -> Map<String, Value> {

@@ -595,15 +595,7 @@ fn send(
     json: bool,
 ) -> Result<()> {
     let (method, path, body) = request;
-    let (client, label) = crate::client(api)?;
-    resource::change(
-        client,
-        &label,
-        ui,
-        json,
-        (method, path, body.map(Value::Object)),
-        message,
-    )?;
+    resource::change_at(api, ui, json, (method, path, body), message)?;
     Ok(())
 }
 

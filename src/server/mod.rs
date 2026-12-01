@@ -74,15 +74,8 @@ mod registry;
 mod settings;
 mod transfer;
 
-/// A server: its UUID, and where to find it.
-#[derive(Args)]
-pub struct Target {
-    /// The server's UUID.
-    #[arg(value_parser = resource::uuid)]
-    pub uuid: String,
-    #[command(flatten)]
-    pub api: ApiArgs,
-}
+/// The UUID of the resource, and where to find it.
+pub use crate::resource::Target;
 
 #[derive(Subcommand)]
 pub enum Command {

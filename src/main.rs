@@ -32,6 +32,7 @@ mod keys;
 mod misc;
 mod prefs;
 mod project;
+mod relocate;
 mod resource;
 mod s3;
 mod secrets;

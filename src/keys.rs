@@ -53,15 +53,7 @@ fn send(
     message: &str,
 ) -> Result<Value> {
     let (method, path, body) = request;
-    let (client, label) = crate::client(api)?;
-    resource::change(
-        client,
-        &label,
-        ui,
-        json,
-        (method, path, body.map(Value::Object)),
-        message,
-    )
+    resource::change_at(api, ui, json, (method, path, body), message)
 }
 
 /// Asks, then deletes `path`.
