@@ -223,6 +223,10 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
         .ok()
         .and_then(|v| v["message"].as_str().map(str::to_owned))
         .unwrap_or_default();
+    // Coolify's own reason, short. `Error::new` drops control characters.
+    let said: Option<String> = Some(reason.trim())
+        .filter(|r| !r.is_empty())
+        .map(|r| r.chars().take(300).collect());
     let error = match status {
         401 => Error::auth("That token didn't work.")
             .hint("Create a new one in Coolify under Keys & Tokens."),
@@ -255,9 +259,10 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
         404 => Error::not_found(format!("{host} doesn't have that (404).")),
         400 | 422 => {
             let error = Error::api(format!("{host} turned the request down ({status})."));
-            match field_errors(body) {
-                Some(fields) => error.hint(fields),
-                None => error.hint("Check the values against the API reference."),
+            match (field_errors(body), said) {
+                (Some(fields), _) => error.hint(fields),
+                (None, Some(said)) => error.hint(said),
+                (None, None) => error.hint("Check the values against the API reference."),
             }
         }
         300..=399 => Error::api(format!("{host} redirected the request ({status})."))
@@ -265,7 +270,11 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
         500..=599 => {
             Error::api(format!("{host} had a problem ({status}).")).hint("Try again in a moment.")
         }
-        _ => Error::api(format!("{host} answered with {status}.")),
+        // 409: it exists already, or it is busy; Coolify says which.
+        _ => match said {
+            Some(said) => Error::api(format!("{host} answered with {status}: {said}")),
+            None => Error::api(format!("{host} answered with {status}.")),
+        },
     };
     error.cause(format!("HTTP {status}"))
 }
@@ -555,5 +564,15 @@ mod tests {
         assert_eq!(status_error(404, b"", host).kind(), Kind::NotFound);
         assert!(status_error(302, b"", host).message().contains("302"));
         assert_eq!(status_error(500, b"", host).raw_cause(), Some("HTTP 500"));
+        // A conflict says Coolify's reason, without control characters.
+        let e = status_error(
+            409,
+            b"{\"message\":\"Environment variable already exists.\\u001b[2J\"}",
+            host,
+        );
+        assert_eq!(
+            e.message(),
+            "coolify.example.com answered with 409: Environment variable already exists. [2J"
+        );
     }
 }

@@ -211,21 +211,7 @@ pub fn run(owner: &Owner, command: Env, ui: Ui, json: bool) -> Result<()> {
             key,
             value: text,
             options,
-        } => {
-            let mut body = Map::new();
-            put(&mut body, "key", Some(&key));
-            put(&mut body, "value", Some(resource::value_or_stdin(&text)?));
-            options.put(&mut body);
-            let message = format!("Added {key}.");
-            send(
-                crate::client(&target.api)?,
-                &format!("/{}/{}", owner.path, target.uuid),
-                ui,
-                json,
-                (Method::POST, "", Some(body)),
-                &message,
-            )
-        }
+        } => create(owner, &target, &key, &text, &options, ui, json),
         Env::Update {
             target,
             key,
@@ -348,6 +334,44 @@ fn cell(value: &Value) -> String {
         Value::String(text) => resource::safe(text),
         other => other.to_string(),
     }
+}
+
+/// Adds a variable. A key that exists already gets a hint to update it.
+fn create(
+    owner: &Owner,
+    target: &Target,
+    key: &str,
+    text: &str,
+    options: &Options,
+    ui: Ui,
+    json: bool,
+) -> Result<()> {
+    let mut body = Map::new();
+    put(&mut body, "key", Some(key));
+    put(&mut body, "value", Some(resource::value_or_stdin(text)?));
+    options.put(&mut body);
+    let message = format!("Added {key}.");
+    send(
+        crate::client(&target.api)?,
+        &format!("/{}/{}", owner.path, target.uuid),
+        ui,
+        json,
+        (Method::POST, "", Some(body)),
+        &message,
+    )
+    .map_err(|e| {
+        // Coolify answers 409 when the key exists (it also makes a
+        // preview copy of each new variable by itself).
+        if e.raw_cause() == Some("HTTP 409") {
+            let command = format!(
+                "coolify {} env update {} {key} --value …",
+                owner.command, target.uuid
+            );
+            e.hint(format!("Change it with {command}"))
+        } else {
+            e
+        }
+    })
 }
 
 /// Sends a change to `{base}/envs{suffix}` and reports it.

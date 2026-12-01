@@ -310,3 +310,28 @@ fn app_only_options_are_refused_elsewhere() {
         assert!(String::from_utf8_lossy(&out.stderr).contains("for application variables"));
     }
 }
+
+/// A key that exists already (409) gets Coolify's reason and a hint to
+/// update it instead.
+#[test]
+fn creating_an_existing_key_says_how_to_update_it() {
+    let body =
+        br#"{"message":"Environment variable already exists. Use PATCH request to update it."}"#;
+    let (url, server) = serve_body(response("409 Conflict", body));
+    let out = run(
+        &Fixture::new(&url),
+        &["app", "env", "create", "a1", "--key", "A", "--value", "1"],
+        "",
+    );
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("answered with 409: Environment variable already exists."),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("coolify app env update a1 A --value"),
+        "{stderr}"
+    );
+}
