@@ -4,12 +4,20 @@
 use crate::{
     ApiArgs,
     error::{Error, Result},
-    resource::{self, Noun, put},
+    resource::{self, Column, Noun, col, put},
     ui::Ui,
 };
 use clap::{Args, Subcommand};
 use serde_json::{Map, Value};
 use ureq::http::Method;
+
+/// The columns of `list`; `--format json` has all fields.
+const COLUMNS: &[Column] = &[
+    col("ID", "id"),
+    col("KEY", "key"),
+    col("VALUE", "value"),
+    col("COMMENT", "comment"),
+];
 
 /// The values of a shared variable; one that isn't given keeps its value.
 #[derive(Args)]
@@ -186,11 +194,12 @@ fn act(path: &str, scope: &str, action: Action, api: &ApiArgs, ui: Ui, json: boo
             let items = value.as_array().ok_or_else(|| {
                 Error::api(format!("{label} sent an answer this CLI can't read."))
             })?;
-            resource::auto_table(
+            resource::table(
                 ui,
                 &label,
                 &Noun("shared variable", "shared variables"),
                 items,
+                COLUMNS,
             );
             Ok(())
         }

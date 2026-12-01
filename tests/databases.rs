@@ -186,12 +186,13 @@ fn scheduled_backups() {
         &["database", "backup", "list", "d1"],
         "",
         "200 OK",
-        r#"[{"uuid":"b1","frequency":"daily","enabled":true}]"#,
+        // Fields of a real Coolify 4.7.9 answer (shortened).
+        r#"[{"uuid":"b1","frequency":"0 3 * * *","enabled":false,"save_s3":false,"databases_to_backup":"postgres","last_execution_at":null,"database_backup_retention_amount_locally":2}]"#,
     );
     assert_eq!(line, "GET /api/v1/databases/d1/backups");
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "UUID\tENABLED\tFREQUENCY\nb1\ttrue\tdaily\n"
+        "UUID\tFREQUENCY\tENABLED\tS3\tDATABASES\tLAST RUN\nb1\t0 3 * * *\tfalse\tfalse\tpostgres\t\n"
     );
     let (out, line, sent) = call(
         &[

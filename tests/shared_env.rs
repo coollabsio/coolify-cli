@@ -40,7 +40,7 @@ fn every_scope_has_its_path() {
         assert_eq!(line, format!("GET {path}"), "{args:?}");
         assert_eq!(
             String::from_utf8(out.stdout).unwrap(),
-            "ID\tCOMMENT\tKEY\tVALUE\n3\t\tAPI_URL\t********\n"
+            "ID\tKEY\tVALUE\tCOMMENT\n3\tAPI_URL\t********\t\n"
         );
     }
 }

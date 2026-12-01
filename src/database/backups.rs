@@ -348,14 +348,25 @@ fn list(target: &Target, ui: Ui, json: bool) -> Result<()> {
     let items = value
         .as_array()
         .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
-    resource::auto_table(
+    resource::table(
         ui,
         &label,
         &Noun("scheduled backup", "scheduled backups"),
         items,
+        BACKUP_COLUMNS,
     );
     Ok(())
 }
+
+/// What a scheduled backup does; `--format json` has all its fields.
+const BACKUP_COLUMNS: &[Column] = &[
+    col("UUID", "uuid"),
+    col("FREQUENCY", "frequency"),
+    col("ENABLED", "enabled"),
+    col("S3", "save_s3"),
+    col("DATABASES", "databases_to_backup"),
+    col("LAST RUN", "last_execution_at"),
+];
 
 fn executions(target: &Target, backup: &str, ui: Ui, json: bool) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;

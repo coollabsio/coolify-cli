@@ -4,7 +4,7 @@
 use crate::{
     ApiArgs,
     error::{Error, Result},
-    resource::{self, Noun, put},
+    resource::{self, Column, Noun, col, put},
     ui::Ui,
 };
 use clap::{Args, Subcommand, ValueEnum};
@@ -54,14 +54,24 @@ impl Kind {
     }
 }
 
-/// Prints `value[key]` as a table with columns from the data.
+/// The columns of the audit log; `--format json` has all fields.
+const AUDIT_COLUMNS: &[Column] = &[
+    col("ID", "id"),
+    col("TIME", "created_at"),
+    col("EVENT", "event"),
+    col("ACTOR", "actor_name"),
+    col("RESOURCE", "resource_name"),
+    col("DESCRIPTION", "description"),
+];
+
+/// Prints `value[key]` as a table: with `columns`, or with columns from
+/// the data.
 fn print_items(
     value: &Value,
     key: &str,
-    ui: Ui,
-    label: &str,
-    json: bool,
+    (ui, label, json): (Ui, &str, bool),
     noun: &Noun,
+    columns: Option<&[Column]>,
 ) -> Result<()> {
     if json {
         outln!("{value}");
@@ -70,7 +80,10 @@ fn print_items(
     let items = value[key]
         .as_array()
         .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
-    resource::auto_table(ui, label, noun, items);
+    match columns {
+        Some(columns) => resource::table(ui, label, noun, items, columns),
+        None => resource::auto_table(ui, label, noun, items),
+    }
     Ok(())
 }
 
@@ -271,7 +284,14 @@ pub fn audit(command: Audit, ui: Ui, json: bool) -> Result<()> {
         &format!("Looking up audit events on {label}…"),
         path,
     )?;
-    print_items(&value, "data", ui, &label, json, &Noun("event", "events"))?;
+    let noun = Noun("event", "events");
+    print_items(
+        &value,
+        "data",
+        (ui, &label, json),
+        &noun,
+        Some(AUDIT_COLUMNS),
+    )?;
     if !json
         && ui.rich()
         && let (Some(page), Some(last)) =
@@ -359,14 +379,8 @@ pub fn vulnerabilities(command: Vulnerabilities, ui: Ui, json: bool) -> Result<(
                 &format!("Looking up security status on {label}…"),
                 path,
             )?;
-            print_items(
-                &value,
-                "resources",
-                ui,
-                &label,
-                json,
-                &Noun("resource", "resources"),
-            )
+            let noun = Noun("resource", "resources");
+            print_items(&value, "resources", (ui, &label, json), &noun, None)
         }
         Vulnerabilities::Show {
             kind,
@@ -401,14 +415,8 @@ pub fn vulnerabilities(command: Vulnerabilities, ui: Ui, json: bool) -> Result<(
                 &format!("Looking up vulnerabilities on {label}…"),
                 path,
             )?;
-            print_items(
-                &value,
-                "findings",
-                ui,
-                &label,
-                json,
-                &Noun("finding", "findings"),
-            )
+            let noun = Noun("finding", "findings");
+            print_items(&value, "findings", (ui, &label, json), &noun, None)
         }
     }
 }

@@ -59,8 +59,8 @@ fn notifications_and_settings() {
 
 #[test]
 fn audit_mcp_and_vulnerabilities() {
-    let page =
-        r#"{"current_page":1,"last_page":1,"data":[{"id":1,"action":"deleted","source":"api"}]}"#;
+    // An event as a real Coolify 4.7.9 sends it (shortened).
+    let page = r#"{"current_page":1,"last_page":1,"data":[{"id":310,"created_at":"2026-12-01T08:46:46Z","event":"api.shared_environment_variable.created","action":"created","source":"api","actor_name":"Admin","resource_name":"API_URL","description":"API_URL Created"}]}"#;
     let (out, line, _) = call(
         &[
             "audit",
@@ -81,7 +81,7 @@ fn audit_mcp_and_vulnerabilities() {
     );
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "ID\tACTION\tSOURCE\n1\tdeleted\tapi\n"
+        "ID\tTIME\tEVENT\tACTOR\tRESOURCE\tDESCRIPTION\n310\t2026-12-01T08:46:46Z\tapi.shared_environment_variable.created\tAdmin\tAPI_URL\tAPI_URL Created\n"
     );
     let (_, line, _) = call(&["mcp", "enable"], "", r#"{"message":"ok"}"#);
     assert_eq!(line, "POST /api/v1/mcp/enable");
