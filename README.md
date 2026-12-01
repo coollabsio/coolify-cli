@@ -52,14 +52,38 @@ Use `cargo test --locked` to run the tests. Use `cargo build --release --locked`
 
 ### Tests against a real Coolify
 
-`tests/live.rs` runs the CLI against a real Coolify: projects, keys, tags, shared variables, databases with backups, services, an application that it deploys, and a server that it adds. Each test makes its own `clitest-…` resources and deletes them. The tests are skipped unless `COOLIFY_LIVE=1` is set:
+The `tests/live_*.rs` files run the CLI against a real Coolify. Each file is one group:
+
+| Group | What it does |
+|---|---|
+| `live_core` | Contexts, projects and environments, keys, tags, shared variables of every scope, cloud-init scripts, teams, notifications, the audit log, GitHub Apps, `api`, and every list in each format |
+| `live_apps` | Applications from an image, a Dockerfile, and a public repository; settings, variables (also for previews), storages, scheduled tasks, tags; a deployment by UUID, name, tag, and batch, with `--follow`, cancel, restart, and stop; move and clone |
+| `live_databases` | Every engine, settings, variables, scheduled backups, storages, tags, a database that runs and makes a backup, move and clone |
+| `live_services` | A Docker Compose service with its parts, a one-click service, variables, tasks, tags, and a service that runs |
+| `live_servers` | The views of a server, destinations, tokens and storages that a provider refuses, and a server that is added, checked, and removed |
+| `live_inputs` | Strange and random text as names, identifiers, values, `.env` files, and field values: what Coolify takes must come back as it went in, and no output may break a table or a terminal |
+
+Each test makes its own `clitest-…` resources and deletes them, also when it fails. The tests are skipped unless `COOLIFY_LIVE=1` is set:
 
 ```sh
 COOLIFY_LIVE=1 COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=… \
-  cargo test --locked --test live -- --test-threads=1
+  cargo test --locked --test 'live_*' -- --test-threads=1
 ```
 
-The token needs the `root` ability. In CI, the `Live tests` job starts a throwaway Coolify on its own runner with [`.github/scripts/coolify-up.sh`](.github/scripts/coolify-up.sh), so it needs no secret. The Coolify release is set in the matrix of that job in [`ci.yml`](.github/workflows/ci.yml).
+The token needs the `root` ability. The tests that change the settings of the whole instance run only with `COOLIFY_LIVE_THROWAWAY=1`, and the server test needs the SSH key that the CI script makes. `LIVE_RANDOM` sets how many random texts each input test adds.
+
+In CI, each group is one `Live tests` job with a throwaway Coolify of its own, started by [`.github/scripts/coolify-up.sh`](.github/scripts/coolify-up.sh), so the groups run at the same time and need no secret. The Coolify release is set in the matrix of that job in [`ci.yml`](.github/workflows/ci.yml).
+
+### Fuzz tests
+
+`tests/fuzz.rs` needs no Coolify. It runs every command of the CLI with random flags and values against a server that gives random answers (wrong types, cut-off JSON, HTML, any status), and it feeds random `.env` and config files. Whatever comes in, the CLI must end with one of its exit codes, never crash or hang, and print nothing that takes over a terminal.
+
+```sh
+cargo test --locked --test fuzz                              # a short run
+FUZZ_RUNS=3000 cargo test --locked --test fuzz -- --nocapture  # as the Fuzz job in CI
+```
+
+Each test prints its `FUZZ_SEED`. Set that variable to repeat a failed run.
 
 ### Workflow rules
 

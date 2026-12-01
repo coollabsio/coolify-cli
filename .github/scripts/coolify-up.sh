@@ -79,8 +79,8 @@ set_env PUSHER_APP_KEY "$(openssl rand -hex 32)"
 set_env PUSHER_APP_SECRET "$(openssl rand -hex 32)"
 set_env PUSHER_BACKEND_PORT 6001
 set_env AUTOUPDATE false
-# The live tests send more than the default 200 requests per minute (config/api.php).
-set_env API_RATE_LIMIT 2000
+# The live tests send far more than the default 200 requests per minute (config/api.php).
+set_env API_RATE_LIMIT 1000000
 # The root user (RootUserSeeder): the password needs upper and lower case, a digit and a
 # symbol, and must not be in a known breach list, so it is random.
 # Quoted as install.sh quotes them (dotenv).

@@ -86,24 +86,31 @@ jobs:
           --severity=style scripts/compare.sh .github/scripts/coolify-up.sh
 
   live:
-    name: Live tests (Coolify ${{ matrix.coolify }})
+    name: Live tests (${{ matrix.group }}, Coolify ${{ matrix.coolify }})
     # Not after the tests of every system: those can wait long for a macOS runner.
     needs: check
     permissions:
       contents: read
     strategy:
+      # Each group has its own job with its own Coolify, so the groups run at the same time
+      # and one that fails doesn't stop the others.
+      fail-fast: false
       matrix:
-        # The Coolify release that the live tests run on, and its commit. To move to a newer
-        # release, change both.
+        # One group for each tests/live_<group>.rs.
+        group: [core, apps, databases, services, servers, inputs]
+        coolify: [v4.7.10]
+        # The commit of the Coolify release. To move to a newer release, change both.
         include:
           - {coolify: v4.7.10, commit: f55221789d0f39a1157de2e4728b5538cb916d33}
     runs-on: ubuntu-26.04
     timeout-minutes: 45
+    env:
+      GROUP: ${{ matrix.group }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: cargo build --locked --tests
+      - run: cargo test --locked --test "live_$GROUP" --no-run
       # A throwaway Coolify on this runner. The job uses no secret, so pull requests from
       # forks run it too.
       - name: Start Coolify
@@ -114,14 +121,37 @@ jobs:
           output="$(.github/scripts/coolify-up.sh "$VERSION" "$COMMIT")"
           echo "::add-mask::$(sed -n 's/^COOLIFY_TOKEN=//p' <<< "$output")"
           echo "$output" >> "$GITHUB_ENV"
-      # One test at a time: the tests share the one Coolify.
+      # One test at a time: the tests of a group share its Coolify. This Coolify is only
+      # for the tests, so the tests that change instance settings run too, and the tests
+      # with random input use more of it. A failed run prints FUZZ_SEED to repeat it.
       - name: Run the live tests
         env:
           COOLIFY_LIVE: "1"
-        run: cargo test --locked --test live -- --test-threads=1
+          COOLIFY_LIVE_THROWAWAY: "1"
+          LIVE_RANDOM: "40"
+        run: cargo test --locked --test "live_$GROUP" -- --test-threads=1
       - name: Show the Coolify logs
         if: ${{ failure() }}
         run: sudo docker logs --tail 300 coolify
+
+  # Random arguments, server answers, .env files, and config files, without a Coolify. The
+  # test jobs run the same tests with fewer cases on every system; this job runs many.
+  fuzz:
+    name: Fuzz
+    needs: check
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # Each run has a new seed. A failed run prints FUZZ_SEED to repeat it.
+      - name: Run the fuzz tests
+        env:
+          FUZZ_RUNS: "3000"
+        run: cargo test --locked --test fuzz -- --nocapture
 
   installers:
     name: Install script (${{ matrix.os }})
