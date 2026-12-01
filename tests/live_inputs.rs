@@ -100,13 +100,37 @@ fn strange_identifiers_are_not_found() {
 /// Checks that Coolify saved the value that was sent. Coolify changes two
 /// things itself: an empty value is saved as none, and a value of one line
 /// loses the line breaks around it (a paste often adds them). A value of
-/// more lines, such as a private key, is kept as it is. A Coolify before
-/// 4.7 (`trims`) removes every space and line break at the ends.
+/// more lines, such as a private key, is kept as it is.
+///
+/// A Coolify before 4.7 (`trims`) removes more: every space and every
+/// invisible character at the two ends of a value. There the check is that
+/// nothing else is gone, and nothing in the middle.
 fn same_value(sent: &str, saved: &Value, what: &str, trims: bool) {
+    if trims {
+        let saved = saved.as_str().unwrap_or_default();
+        let at = sent
+            .find(saved)
+            .unwrap_or_else(|| panic!("{what}: {saved:?} is not a part of what was sent"));
+        let removed = [&sent[..at], &sent[at + saved.len()..]].concat();
+        let invisible = |c: char| {
+            c.is_whitespace()
+                || c.is_control()
+                || matches!(c, '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}'
+                    | '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{feff}')
+        };
+        assert!(
+            removed.chars().all(invisible),
+            "{what}: {removed:?} was removed"
+        );
+        assert_eq!(
+            saved,
+            saved.trim_matches(' '),
+            "{what}: a space stayed at an end"
+        );
+        return;
+    }
     let one_line = sent.trim_matches(['\r', '\n']);
-    let sent = if trims {
-        sent.trim_matches([' ', '\t', '\n', '\r', '\0', '\u{b}'])
-    } else if one_line.contains('\n') {
+    let sent = if one_line.contains('\n') {
         sent
     } else {
         one_line
