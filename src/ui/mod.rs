@@ -519,11 +519,44 @@ static RAW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(f
 fn raw() -> io::Result<()> {
     terminal::enable_raw_mode()?;
     RAW.store(true, std::sync::atomic::Ordering::Relaxed);
+    #[cfg(unix)]
+    end_when_the_terminal_is_gone();
     let mut out = io::stdout();
     let _ = execute!(out, cursor::Hide);
     // Not every Windows console supports bracketed paste.
     let _ = execute!(out, EnableBracketedPaste);
     Ok(())
+}
+
+/// A terminal can go away without a hangup signal: the CLI ran under
+/// `nohup`, in `docker exec`, or in a session without a controlling
+/// terminal. The key reader of crossterm (0.29.0) then reads "end of
+/// input" in a loop without a wait, at 100% CPU, and never returns, so
+/// nothing in the thread that called it can stop it. This thread looks at
+/// the terminal four times a second while a prompt or an animation runs,
+/// and ends the process as a hangup signal would.
+#[cfg(unix)]
+fn end_when_the_terminal_is_gone() {
+    use std::os::fd::AsFd;
+    static WATCH: std::sync::Once = std::sync::Once::new();
+    WATCH.call_once(|| {
+        // A write of nothing shows no text, and fails when the terminal is
+        // gone. (Linux also stops calling it a terminal then; macOS doesn't.)
+        let Ok(terminal) = io::stdout().as_fd().try_clone_to_owned() else {
+            return;
+        };
+        let mut terminal = std::fs::File::from(terminal);
+        thread::spawn(move || {
+            loop {
+                thread::sleep(Duration::from_millis(250));
+                let raw = RAW.load(std::sync::atomic::Ordering::Relaxed);
+                if raw && (terminal.write(&[]).is_err() || !io::stdin().is_terminal()) {
+                    // 128 + SIGHUP. There is no terminal to put back.
+                    std::process::exit(129);
+                }
+            }
+        });
+    });
 }
 
 /// True for Ctrl+Z.

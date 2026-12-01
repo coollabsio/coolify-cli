@@ -91,6 +91,13 @@ fn config(home: &Path) -> Value {
 /// Runs the CLI at a terminal of `columns` and plays the steps (see the
 /// driver). Returns what the driver saw.
 fn terminal(home: &Path, args: &[&str], columns: u16, steps: &Value) -> Value {
+    play(home, args, columns, steps, false)
+}
+
+/// `terminal`. With `detached`, the CLI has no controlling terminal, as
+/// under `nohup` or in `docker exec`: no hangup signal tells it that the
+/// terminal is gone.
+fn play(home: &Path, args: &[&str], columns: u16, steps: &Value, detached: bool) -> Value {
     let mut all = vec![env!("CARGO_BIN_EXE_coolify")];
     all.extend(args);
     let spec = json!({
@@ -98,6 +105,7 @@ fn terminal(home: &Path, args: &[&str], columns: u16, steps: &Value) -> Value {
         "env": {"HOME": home, "TERM": "xterm-256color", "COOLIFY_STYLE": "minimal", "LANG": "en_US.UTF-8"},
         "columns": columns,
         "steps": steps,
+        "detached": detached,
     });
     let driver = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/terminal/driver.py");
     let mut child = Command::new("python3")
@@ -453,4 +461,32 @@ fn a_signal_ends_the_cli_while_its_output_waits() {
         shown < 20_000,
         "the whole list was printed before the signal took effect"
     );
+}
+
+/// The terminal goes away and no hangup signal comes. The CLI must end by
+/// itself, and not wait for a key at full CPU load.
+#[test]
+fn the_cli_ends_when_the_terminal_goes_away() {
+    let url = coolify();
+    for (args, first) in [
+        (&["context", "add"][..], URL_QUESTION),
+        (&["context", "use"][..], "second"),
+    ] {
+        let home = home(&url);
+        let result = play(
+            home.path(),
+            args,
+            80,
+            &json!([{"expect": first}, {"send": "ab"}, {"wait": 0.3}, {"hangup": true, "for": 3}]),
+            true,
+        );
+        assert_eq!(result["ended"], true, "{args:?} runs on without a terminal");
+        // The exit code of a hangup.
+        assert_eq!(result["exit"], 129, "{args:?}");
+        let cpu = result["cpu_after_hangup"].as_f64().unwrap();
+        assert!(
+            cpu < 1.0,
+            "{args:?} used {cpu} CPU seconds after the terminal was gone"
+        );
+    }
 }
