@@ -22,7 +22,6 @@ use ureq::http::Method;
 const CHUNK: u64 = 10_000_000;
 /// The largest backup that Coolify takes (10 GiB).
 const MAX_FILE: u64 = 10 * 1024 * 1024 * 1024;
-const BOUNDARY: &str = "coolify-cli-upload-boundary-7f3a";
 
 /// `coolify database import`.
 #[derive(Subcommand)]
@@ -227,7 +226,7 @@ fn upload_and_print(api: &ApiArgs, base: &str, file: &str, ui: Ui, json: bool) -
             ui.say(Face::Happy, &format!("Uploaded {file}."));
             ui.note(&format!("Import it with --upload-id {id}."));
         } else {
-            outln!("{id}");
+            crate::ui::line(id);
         }
     }
     Ok(())
@@ -256,6 +255,7 @@ fn upload(client: &Client, label: &str, base: &str, path: &str, ui: Ui) -> Resul
         .filter(|c| !c.is_control() && *c != '"')
         .collect();
     let id = upload_id();
+    let boundary = boundary()?;
     let chunks = size.div_ceil(CHUNK);
     let mut answer = Value::Null;
     for index in 0..chunks {
@@ -282,20 +282,15 @@ fn upload(client: &Client, label: &str, base: &str, path: &str, ui: Ui) -> Resul
             ("dzchunksize", CHUNK.to_string()),
             ("dzchunkbyteoffset", offset.to_string()),
         ];
-        let body = multipart(&fields, &name, &chunk);
+        let body = multipart(&boundary, &fields, &name, &chunk);
         let client = client.clone();
+        let content_type = format!("multipart/form-data; boundary={boundary}");
         let path = format!("{base}/uploads");
         let message = format!(
             "Uploading {name} to {label}: part {} of {chunks}…",
             index + 1
         );
-        let reply = ui.check(&message, move || {
-            client.upload(
-                &path,
-                &format!("multipart/form-data; boundary={BOUNDARY}"),
-                body,
-            )
-        })?;
+        let reply = ui.check(&message, move || client.upload(&path, &content_type, body))?;
         answer = serde_json::from_slice(&reply).unwrap_or(Value::Null);
     }
     if answer["filename"].as_str().is_none_or(str::is_empty) {
@@ -333,24 +328,38 @@ fn upload_id() -> String {
 }
 
 /// A multipart/form-data body with text fields and one file part.
-fn multipart(fields: &[(&str, String)], file_name: &str, content: &[u8]) -> Vec<u8> {
+/// The multipart boundary of one upload: random, so content that someone
+/// planted in the backup file can't end the file part and add form fields.
+fn boundary() -> Result<String> {
+    let mut bytes = [0u8; 16];
+    ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut bytes)
+        .map_err(|_| Error::config("The system gave no random numbers for the upload."))?;
+    Ok(format!("coolify-cli-{:032x}", u128::from_be_bytes(bytes)))
+}
+
+fn multipart(
+    boundary: &str,
+    fields: &[(&str, String)],
+    file_name: &str,
+    content: &[u8],
+) -> Vec<u8> {
     let mut body = Vec::with_capacity(content.len() + 1024);
     for (name, value) in fields {
         body.extend_from_slice(
             format!(
-                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
             )
             .as_bytes(),
         );
     }
     body.extend_from_slice(
         format!(
-            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{file_name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{file_name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
         )
         .as_bytes(),
     );
     body.extend_from_slice(content);
-    body.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
     body
 }
 
@@ -462,7 +471,7 @@ fn follow(
 
 #[cfg(test)]
 mod tests {
-    use super::{BOUNDARY, multipart, seconds, upload_id};
+    use super::{boundary, multipart, seconds, upload_id};
 
     #[test]
     fn poll_intervals_take_go_durations() {
@@ -482,14 +491,22 @@ mod tests {
 
     #[test]
     fn multipart_bodies_end_with_the_boundary() {
-        let body = multipart(&[("upload_id", "u1".into())], "dump.sql", b"DATA");
+        let boundary = boundary().unwrap();
+        assert_eq!(boundary.len(), "coolify-cli-".len() + 32);
+        assert_ne!(super::boundary().unwrap(), boundary);
+        let body = multipart(
+            &boundary,
+            &[("upload_id", "u1".into())],
+            "dump.sql",
+            b"DATA",
+        );
         let text = String::from_utf8(body).unwrap();
         assert!(text.starts_with(&format!(
-            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"upload_id\"\r\n\r\nu1\r\n"
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"upload_id\"\r\n\r\nu1\r\n"
         )));
         assert!(text.contains(
             "filename=\"dump.sql\"\r\nContent-Type: application/octet-stream\r\n\r\nDATA\r\n"
         ));
-        assert!(text.ends_with(&format!("--{BOUNDARY}--\r\n")));
+        assert!(text.ends_with(&format!("--{boundary}--\r\n")));
     }
 }

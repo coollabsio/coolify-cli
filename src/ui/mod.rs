@@ -155,7 +155,8 @@ impl Ui {
     /// The mascot with a message. Rich only.
     pub fn say(self, face: Face, message: &str) {
         if self.rich() {
-            outln!("{}", style::say(self.style, self, face, message));
+            let message = safe_lines(message);
+            outln!("{}", style::say(self.style, self, face, &message));
         }
     }
 
@@ -165,7 +166,7 @@ impl Ui {
             outln!(
                 "{}{}",
                 " ".repeat(self.style.column()),
-                paint(text, Tone::Dim)
+                paint(&safe_lines(text), Tone::Dim)
             );
         }
     }
@@ -283,8 +284,57 @@ impl Ui {
     }
 }
 
+/// Server text made safe for one line of a terminal or a table: control
+/// characters and bidi overrides become escapes (`\t`, `\n`, `\u{1b}`),
+/// so text can't break a row or control the terminal. Everything else,
+/// quotes and backslashes too, stays as it is.
+pub fn safe(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        let bidi = matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+        if c.is_control() || bidi {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Prints one plain line on stdout (a result line, or a UUID for scripts),
+/// with server text made safe.
+pub fn line(text: &str) {
+    outln!("{}", safe_lines(text));
+}
+
+/// Each line of a message made `safe`. Result lines and notes hold server
+/// text (a name, a UUID), and every one of them is printed through here.
+fn safe_lines(text: &str) -> String {
+    text.split('\n').map(safe).collect::<Vec<_>>().join("\n")
+}
+
 /// Set by `--format pretty`: JSON output is indented.
 static PRETTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Set when JSON goes to a terminal: see `json_escaped`.
+static JSON_TERMINAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Escapes terminal control characters in JSON output from now on. Call
+/// it when `--format json` or `pretty` writes to a terminal.
+pub fn set_json_terminal() {
+    JSON_TERMINAL.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The `Ui` of this run, for the few places that have no `Ui` argument.
+static CURRENT: std::sync::OnceLock<Ui> = std::sync::OnceLock::new();
+
+pub fn set_current(ui: Ui) {
+    let _ = CURRENT.set(ui);
+}
+
+pub fn current() -> Option<Ui> {
+    CURRENT.get().copied()
+}
 
 /// Indents every JSON text that is written from now on (`--format pretty`).
 pub fn set_pretty() {
@@ -295,11 +345,36 @@ pub fn set_pretty() {
 /// a pipe is gone (`coolify … | head`), the CLI stops quietly with exit
 /// code 0, like ripgrep and fd. Other write errors end it with code 1.
 pub fn write_out(args: std::fmt::Arguments) {
-    if PRETTY.load(std::sync::atomic::Ordering::Relaxed) {
-        write_text(&pretty(&args.to_string()));
-    } else {
+    let indent = PRETTY.load(std::sync::atomic::Ordering::Relaxed);
+    let terminal = JSON_TERMINAL.load(std::sync::atomic::Ordering::Relaxed);
+    if !indent && !terminal {
         emit(|stdout| stdout.write_fmt(args));
+        return;
     }
+    let mut text = args.to_string();
+    if indent {
+        text = pretty(&text);
+    }
+    if terminal {
+        text = json_escaped(&text);
+    }
+    write_text(&text);
+}
+
+/// JSON text with the characters that JSON leaves as they are, but a
+/// terminal acts on (DEL, the C1 controls, bidi overrides), written as
+/// `\u` escapes. The JSON stays valid and means the same.
+fn json_escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        let bidi = matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+        if (c.is_control() && c != '\n') || bidi {
+            let _ = std::fmt::Write::write_fmt(&mut out, format_args!("\\u{:04x}", u32::from(c)));
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// Writes text to stdout as it is, also with `--format pretty`: log lines
@@ -366,6 +441,11 @@ fn pretty(text: &str) -> String {
                     out.push(close);
                 } else {
                     depth += 1;
+                    // Indenting costs depth² bytes; JSON this deep isn't a
+                    // real answer, so it stays as it is.
+                    if depth > 128 {
+                        return text.to_owned();
+                    }
                     newline(&mut out, depth);
                 }
             }
@@ -724,6 +804,12 @@ mod tests {
         for text in ["plain text\n", "42\n", "\"s\"\n", "{broken\n", ""] {
             assert_eq!(super::pretty(text), text);
         }
+        let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+        assert_eq!(super::pretty(&deep), deep);
+        assert_eq!(
+            super::json_escaped("{\"a\":\"x\u{9b}2J\u{202e}\u{7f}\"}\n"),
+            "{\"a\":\"x\\u009b2J\\u202e\\u007f\"}\n"
+        );
         // Only whitespace changes: order, duplicate keys, numbers, and
         // escapes stay as sent.
         let raw =

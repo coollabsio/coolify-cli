@@ -163,3 +163,24 @@ fn a_mirror_needs_a_version() {
     assert_eq!(out.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&out.stderr).contains("nine is not a version."));
 }
+
+/// A mirror must be HTTPS (plain HTTP only on this machine) and carry no
+/// credentials, which would show in messages.
+#[test]
+fn unsafe_mirrors_are_refused() {
+    let (dir, exe, _) = setup("9.9.9");
+    for url in [
+        "http://203.0.113.7/x",
+        "https://user:pw@mirror.example/x",
+        "ftp://mirror.example",
+    ] {
+        let out = update(dir.path(), &exe, url, &["update", "9.9.9"]);
+        assert_eq!(out.status.code(), Some(3), "{url}");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("isn't a usable mirror address"),
+            "{url}: {stderr}"
+        );
+        assert!(!stderr.contains("pw@"), "{stderr}");
+    }
+}

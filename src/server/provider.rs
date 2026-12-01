@@ -83,15 +83,18 @@ fn create(
     );
     if !json && let Some(uuid) = answer["uuid"].as_str() {
         if ui.rich() {
+            // While the provider still makes the machine, the IP is a
+            // placeholder.
             let ip = answer["ip"]
                 .as_str()
+                .filter(|_| answer["provisioning"] != true)
                 .map(|ip| format!(" at {ip}"))
                 .unwrap_or_default();
             ui.note(&format!(
                 "Its UUID is {uuid}{ip}. Coolify sets it up in the background."
             ));
         } else {
-            outln!("{uuid}");
+            crate::ui::line(uuid);
         }
     }
     Ok(answer)

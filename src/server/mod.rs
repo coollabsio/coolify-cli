@@ -432,13 +432,7 @@ fn add(client: Client, label: &str, ui: Ui, json: bool, args: AddArgs) -> Result
     );
     let message = format!("Added server {}.", args.name);
     let answer = resource::change(client, label, ui, json, request, &message)?;
-    if !json && let Some(uuid) = answer["uuid"].as_str() {
-        if ui.rich() {
-            ui.note(&format!("Its UUID is {uuid}."));
-        } else {
-            outln!("{uuid}");
-        }
-    }
+    resource::print_uuid(ui, json, &answer["uuid"], "Its UUID");
     Ok(())
 }
 

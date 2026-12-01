@@ -153,7 +153,7 @@ pub fn add(ui: Ui, json: bool, args: AddArgs) -> Result<()> {
 }
 
 /// A reminder after saving a plain-HTTP address for a remote host.
-fn warn_unencrypted(ui: Ui) {
+pub fn warn_unencrypted(ui: Ui) {
     ui.warn(
         &Error::config("This context sends its token over plain HTTP, unencrypted.")
             .hint("Put Coolify behind HTTPS when you can."),

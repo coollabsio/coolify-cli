@@ -34,11 +34,40 @@ pub fn parse_path(input: &str) -> std::result::Result<String, String> {
     if path
         .chars()
         .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '#' | '\\'))
-        || path.split(['/', '?']).any(|part| part == "..")
+        || dot_segment(&path)
     {
         return Err("that isn't a valid API path".into());
     }
     Ok(path)
+}
+
+/// True if the path, before the query, has a `.` or `..` part, also when
+/// it is percent-encoded (`%2e%2e`, or a `/` written as `%2F`): a proxy
+/// that decodes the path would resolve it to another endpoint.
+fn dot_segment(path: &str) -> bool {
+    let path = path.split('?').next().unwrap_or(path).as_bytes();
+    let mut decoded = Vec::with_capacity(path.len());
+    let mut i = 0;
+    while i < path.len() {
+        let hex = |b: u8| char::from(b).to_digit(16);
+        match (
+            path[i],
+            path.get(i + 1).copied().and_then(hex),
+            path.get(i + 2).copied().and_then(hex),
+        ) {
+            (b'%', Some(high), Some(low)) => {
+                decoded.push(u8::try_from(high * 16 + low).unwrap_or(b'%'));
+                i += 3;
+            }
+            (byte, ..) => {
+                decoded.push(byte);
+                i += 1;
+            }
+        }
+    }
+    decoded
+        .split(|b| matches!(b, b'/' | b'\\'))
+        .any(|part| part == b"." || part == b"..")
 }
 
 /// `key=value` with a JSON value: `true`, `false`, `null`, and numbers keep
@@ -125,12 +154,9 @@ pub fn run(
     let mut parsed = serde_json::from_slice::<Value>(&answer).ok();
     if !ui.sensitive()
         && let Some(value) = &mut parsed
+        && resource::redact(value)
     {
-        let before = value.clone();
-        resource::redact(value);
-        if *value != before {
-            text = value.to_string();
-        }
+        text = value.to_string();
     }
     if ui.rich()
         && let Some(value) = &parsed
@@ -154,6 +180,22 @@ pub fn run(
 mod tests {
     use super::{parse_path, raw_field, typed_field};
     use serde_json::json;
+
+    #[test]
+    fn encoded_dot_segments_are_refused() {
+        for bad in [
+            "/servers/%2e%2e/x",
+            "/servers/%2E./health",
+            "/a/./b",
+            "/servers%2F..%2Fx",
+            "/a/.%2e",
+        ] {
+            assert!(parse_path(bad).is_err(), "{bad}");
+        }
+        for good in ["/servers?x=..", "/tags/v1.2", "/a/...", "/x%20y", "/a%2"] {
+            assert!(parse_path(good).is_ok(), "{good}");
+        }
+    }
 
     #[test]
     fn paths_stay_under_the_api() {

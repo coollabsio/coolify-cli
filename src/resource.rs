@@ -139,20 +139,37 @@ pub fn hide_variables(ui: Ui, value: &mut Value) {
     }
 }
 
-/// Replaces the value of every secret key, at any depth.
-pub fn redact(value: &mut Value) {
+/// Replaces the value of every secret key, at any depth, and the `value`
+/// and `real_value` of every variable (an object with a `key`). Returns
+/// true if it changed something.
+pub fn redact(value: &mut Value) -> bool {
     match value {
         Value::Object(map) => {
+            let variable = map.get("key").is_some_and(Value::is_string);
+            let mut changed = false;
             for (key, child) in map.iter_mut() {
-                if is_secret(key) && !matches!(child, Value::Null | Value::Bool(_)) {
+                let secret =
+                    is_secret(key) || (variable && matches!(key.as_str(), "value" | "real_value"));
+                if !secret {
+                    changed |= redact(child);
+                } else if !matches!(child, Value::Null | Value::Bool(_))
+                    && child.as_str() != Some(HIDDEN)
+                {
                     *child = Value::String(HIDDEN.to_owned());
-                } else {
-                    redact(child);
+                    changed = true;
                 }
             }
+            changed
         }
-        Value::Array(items) => items.iter_mut().for_each(redact),
-        _ => {}
+        Value::Array(items) => {
+            // Every item, also after the first change.
+            let mut changed = false;
+            for item in items {
+                changed |= redact(item);
+            }
+            changed
+        }
+        _ => false,
     }
 }
 
@@ -160,22 +177,7 @@ fn lookup<'a>(value: &'a Value, key: &str) -> &'a Value {
     key.split('.').fold(value, |value, part| &value[part])
 }
 
-/// Server text made safe for one line of a terminal or a table: control
-/// characters and bidi overrides become escapes (`\t`, `\n`, `\u{1b}`),
-/// so text can't break a row or control the terminal. Everything else,
-/// quotes and backslashes too, stays as it is.
-pub fn safe(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        let bidi = matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
-        if c.is_control() || bidi {
-            out.extend(c.escape_default());
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
+pub use crate::ui::safe;
 
 /// One table cell. Text is made `safe`; an object shows its name when it
 /// has one (a resource that uses something), else its JSON.
@@ -584,7 +586,22 @@ pub fn report(ui: Ui, json: bool, value: &Value, message: &str) {
     } else if ui.rich() {
         ui.say(Face::Happy, message);
     } else {
-        outln!("{message}");
+        crate::ui::line(message);
+    }
+}
+
+/// Prints the UUID of something new: a note for people, the bare UUID on
+/// its own line for scripts. JSON output has it in the answer already.
+pub fn print_uuid(ui: Ui, json: bool, uuid: &Value, what: &str) {
+    if json {
+        return;
+    }
+    if let Some(uuid) = uuid.as_str() {
+        if ui.rich() {
+            ui.note(&format!("{what} is {uuid}."));
+        } else {
+            crate::ui::line(uuid);
+        }
     }
 }
 

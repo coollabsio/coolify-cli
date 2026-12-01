@@ -42,6 +42,15 @@ pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
     let mirror = std::env::var("COOLIFY_DOWNLOAD_URL")
         .ok()
         .filter(|url| !url.is_empty());
+    if let Some(url) = &mirror {
+        // No credentials in the address (they would show in messages), and
+        // plain HTTP only for this machine: anyone on the network path could
+        // swap both the archive and its checksums.
+        if crate::config::check_url(url).is_err() || crate::api::unencrypted(url) {
+            return Err(Error::config("COOLIFY_DOWNLOAD_URL isn't a usable mirror address.")
+                .hint("Use an https:// address without a user name, query, or fragment. Plain http:// works only for localhost."));
+        }
+    }
     let agent = agent(mirror.as_deref());
     let pinned = args.target.is_some();
     let target = match args.target {

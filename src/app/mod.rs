@@ -618,20 +618,7 @@ fn destinations(command: Destinations, ui: Ui, json: bool) -> Result<()> {
     }
 }
 
-/// Prints a UUID from an answer: as a note at a terminal, alone on a line
-/// for scripts.
-pub(crate) fn print_uuid(ui: Ui, json: bool, uuid: &Value, what: &str) {
-    if json {
-        return;
-    }
-    if let Some(uuid) = uuid.as_str() {
-        if ui.rich() {
-            ui.note(&format!("{what} is {uuid}."));
-        } else {
-            outln!("{uuid}");
-        }
-    }
-}
+pub(crate) use crate::resource::print_uuid;
 
 /// Prints the logs at `path`, and with `follow`, the new lines every two
 /// seconds until Ctrl+C.

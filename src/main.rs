@@ -354,6 +354,10 @@ fn main() -> ExitCode {
     let (current, style_warning) = styles::resolve(cli.style);
     let ui =
         ui::Ui::new(json, cli.quiet, cli.verbose, current.style).with_sensitive(cli.show_sensitive);
+    ui::set_current(ui);
+    if json && std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+        ui::set_json_terminal();
+    }
     if let (Some(warning), true) = (&style_warning, ui.rich()) {
         ui.warn(warning);
     }
@@ -444,8 +448,14 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
     }
     let cfg = config::Config::load(&config::path()?)?;
     let row = cfg.select(args.context.as_deref())?;
-    // A saved http:// address was the user's choice: `context add` saves
-    // one for a remote host only with --insecure.
+    // A saved http:// address keeps working (`context add` saves one for a
+    // remote host only with --insecure, and v1 saved them too), but every
+    // command says that the token goes out unencrypted.
+    if api::unencrypted(&row.fqdn)
+        && let Some(ui) = ui::current()
+    {
+        context::warn_unencrypted(ui);
+    }
     let client = api::Client::new(&row.fqdn, row.token.as_deref(), true)?;
     Ok((client, row.name.clone()))
 }

@@ -304,3 +304,73 @@ fn json_warnings_are_not_errors() {
     assert!(line["warning"]["message"].is_string(), "{stderr}");
     assert!(line.get("error").is_none(), "{stderr}");
 }
+
+/// Result lines and printed UUIDs hold server text; escape codes in it
+/// never reach the output raw.
+#[test]
+fn result_lines_escape_server_text() {
+    let evil = "abc\u{1b}]0;TITLE\u{7}\u{1b}[2J";
+    let (out, _, _) = call(
+        &["project", "create", "--name", "x"],
+        "",
+        &json!({ "uuid": evil }).to_string(),
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        !text.contains('\u{1b}') && !text.contains('\u{7}'),
+        "{text:?}"
+    );
+    assert!(text.contains("abc\\u{1b}]0;TITLE"), "{text:?}");
+
+    let tags = json!([{ "uuid": "t1", "name": format!("web{evil}") }]).to_string();
+    let (url, server) = common::serve_requests(
+        vec![
+            (
+                "GET /api/v1/applications/a1/tags",
+                response("200 OK", tags.as_bytes()),
+            ),
+            (
+                "DELETE /api/v1/applications/a1/tags/t1",
+                response("200 OK", b"{}"),
+            ),
+        ],
+        2,
+    );
+    let out = Fixture::new(&url).run(&["app", "tag", "remove", "a1", "t1", "--context", "second"]);
+    server.join().unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.starts_with("Removed tag web"), "{text:?}");
+    assert!(!text.contains('\u{1b}'), "{text:?}");
+}
+
+/// `coolify api` hides the values of variables too, not only keys with a
+/// secret name.
+#[test]
+fn api_hides_variable_values() {
+    let body = r#"[{"key":"A","value":"plain","real_value":"plain"},{"name":"n","value":"kept"}]"#;
+    let (out, _, _) = call(&["api", "/applications/a1/envs"], "", body);
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap().trim(),
+        r#"[{"key":"A","real_value":"********","value":"********"},{"name":"n","value":"kept"}]"#
+    );
+}
+
+/// A saved http:// context for a remote host still works, but every
+/// command warns that the token goes out unencrypted.
+#[test]
+fn saved_plain_http_contexts_warn() {
+    let (url, server) = serve_body(response("200 OK", b"[]"));
+    // An IPv4-mapped address reaches the local server but isn't loopback
+    // for the CLI.
+    let port = url.rsplit(':').next().unwrap();
+    let f = Fixture::new(&format!("http://[::ffff:127.0.0.1]:{port}"));
+    let out = f.run(&["server", "list", "--context", "second"]);
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    if out.status.success() {
+        server.join().unwrap();
+    }
+    assert!(
+        stderr.contains("sends its token over plain HTTP"),
+        "{stderr}"
+    );
+}

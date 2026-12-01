@@ -132,15 +132,10 @@ impl Input {
     }
 }
 
-/// `••••••••3f9a`: bullets and the last 4 characters. Short values show only
-/// bullets, so the mask never shows most of a secret.
+/// Only bullets, at most 12: a mask that showed the last characters would
+/// show every character once while it is typed.
 pub fn mask(value: &str, bullet: &str) -> String {
-    let chars: Vec<char> = value.chars().collect();
-    if chars.len() <= 8 {
-        return bullet.repeat(chars.len());
-    }
-    let tail: String = chars[chars.len() - 4..].iter().collect();
-    format!("{}{tail}", bullet.repeat(8))
+    bullet.repeat(value.chars().count().min(12))
 }
 
 impl Session {
@@ -404,9 +399,8 @@ mod tests {
     use crossterm::event::{KeyCode, KeyModifiers};
 
     #[test]
-    fn mask_shows_only_the_last_four() {
-        assert_eq!(mask("1|abcdefgh3f9a", "•"), "••••••••3f9a");
-        // Short values: bullets only.
+    fn mask_shows_no_character_of_the_secret() {
+        assert_eq!(mask("1|abcdefgh3f9a", "•"), "••••••••••••");
         assert_eq!(mask("abc", "•"), "•••");
         assert_eq!(mask("abcdefgh", "*"), "********");
     }

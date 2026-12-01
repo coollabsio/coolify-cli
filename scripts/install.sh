@@ -137,9 +137,12 @@ installed=$("$tmp/coolify" version 2>/dev/null) || die "cannot run the downloade
 mkdir -p "$dir" 2>/dev/null || die "cannot create $dir; choose another --dir"
 [ -w "$dir" ] || die "cannot write to $dir; choose another --dir, or run the script with sudo"
 # Copy next to the target, then rename: a running coolify is never half-written.
-cp "$tmp/coolify" "$dir/.coolify.new.$$"
-chmod 0755 "$dir/.coolify.new.$$"
-mv -f "$dir/.coolify.new.$$" "$dir/coolify"
+# The staged file gets a random name that mktemp creates: a predictable
+# name could be a symlink that someone else put in the folder.
+new=$(mktemp "$dir/.coolify.new.XXXXXX") || die "cannot write to $dir"
+cp "$tmp/coolify" "$new"
+chmod 0755 "$new"
+mv -f "$new" "$dir/coolify"
 
 say "Installed Coolify CLI $version to $dir/coolify"
 case ":$PATH:" in
