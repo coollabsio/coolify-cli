@@ -527,8 +527,13 @@ pub fn check_exit(args: &[String], out: &Output) -> i32 {
     assert!(!stderr.contains("panicked"), "coolify {args:?}: {stderr}");
     // Text from a server or from the arguments is made safe for a terminal.
     // JSON on a pipe is the data as it is: it escapes the ASCII control
-    // characters, and keeps the others. Only `api` prints an answer that is
-    // not JSON as it is, like curl.
+    // characters, and keeps the others. `api` prints an answer that is not
+    // JSON as it is, like curl. Log text on a pipe is the log as it is,
+    // like `docker logs`: the CLI drops its control characters only at a
+    // terminal (tests/terminal.rs).
+    let log_text = args.iter().take(3).any(|arg| arg == "logs")
+        || args.iter().any(|arg| arg == "--follow" || arg == "-f")
+        || args.starts_with(&["database".to_owned(), "import".to_owned()]);
     let json = args
         .windows(2)
         .any(|pair| pair[0] == "--format" && (pair[1] == "json" || pair[1] == "pretty"));
@@ -537,7 +542,9 @@ pub fn check_exit(args: &[String], out: &Output) -> i32 {
             // JSON escapes the characters below U+0020 and keeps DEL and
             // the control characters above ASCII.
             let allowed = |c: char| {
-                matches!(c, '\n' | '\t' | '\r') || (json && name == "stdout" && c >= '\u{7f}')
+                matches!(c, '\n' | '\t' | '\r')
+                    || (json && name == "stdout" && c >= '\u{7f}')
+                    || (log_text && name == "stdout")
             };
             let unsafe_char = text.chars().find(|&c| c.is_control() && !allowed(c));
             assert!(

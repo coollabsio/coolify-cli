@@ -60,6 +60,12 @@ fn coolify() -> String {
                     ])
                     .to_string(),
                 ),
+                // A log that tries the same.
+                _ if path.starts_with("/api/v1/applications/a1/logs") => (
+                    "200 OK",
+                    json!({"logs": "line one\n\u{1b}[31mred\u{1b}[2J\nline\u{90}three\u{9b}31m\rend\n"})
+                        .to_string(),
+                ),
                 _ => ("404 Not Found", r#"{"message":"Not found."}"#.to_owned()),
             };
             let answer = format!(
@@ -394,6 +400,39 @@ fn server_text_cannot_steer_the_terminal() {
                 "{format}: {what} from the server reached the terminal: {raw:?}"
             );
         }
+    }
+}
+
+/// A log line can't steer the terminal either. On a pipe, the log is
+/// printed as it is, like `docker logs`; at a terminal, its control
+/// characters are dropped.
+#[test]
+fn log_text_cannot_steer_the_terminal() {
+    let url = coolify();
+    let home = home(&url);
+    let result = terminal(
+        home.path(),
+        &["app", "logs", "a1"],
+        100,
+        &json!([{"wait": 0.3}]),
+    );
+    assert_eq!(result["exit"], 0, "{}", result["text"]);
+    restored(&result);
+    let raw = result["raw"].as_str().unwrap();
+    for text in ["line one", "red", "three", "end"] {
+        assert!(raw.contains(text), "{text} is not there: {raw:?}");
+    }
+    for (what, bytes) in [
+        ("a color escape", "\u{1b}[31mred"),
+        ("a clear-screen escape", "\u{1b}[2J"),
+        ("a device control string", "\u{90}"),
+        ("an 8-bit escape", "\u{9b}"),
+        ("a carriage return in a line", "31m\rend"),
+    ] {
+        assert!(
+            !raw.contains(bytes),
+            "{what} from the log reached the terminal: {raw:?}"
+        );
     }
 }
 
