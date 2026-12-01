@@ -403,9 +403,8 @@ fn server_text_cannot_steer_the_terminal() {
     }
 }
 
-/// A log line can't steer the terminal either. On a pipe, the log is
-/// printed as it is, like `docker logs`; at a terminal, its control
-/// characters are dropped.
+/// A log line can't steer the terminal either: its escape sequences and
+/// its other control characters are not printed.
 #[test]
 fn log_text_cannot_steer_the_terminal() {
     let url = coolify();
@@ -424,6 +423,7 @@ fn log_text_cannot_steer_the_terminal() {
     }
     for (what, bytes) in [
         ("a color escape", "\u{1b}[31mred"),
+        ("the rest of a color escape", "[31mred"),
         ("a clear-screen escape", "\u{1b}[2J"),
         ("a device control string", "\u{90}"),
         ("an 8-bit escape", "\u{9b}"),

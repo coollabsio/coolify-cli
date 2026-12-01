@@ -13,7 +13,7 @@ use crate::{
 };
 use clap::{Args, Subcommand};
 use serde_json::{Map, Value};
-use std::{io::IsTerminal, time::Duration};
+use std::time::Duration;
 use ureq::http::Method;
 
 const NOUN: Noun = Noun("application", "applications");
@@ -560,31 +560,67 @@ pub(crate) fn new_lines(before: &str, now: &str) -> String {
     out
 }
 
-/// Prints log text. At a terminal, control characters other than new
-/// lines and tabs are dropped, so a log line can't control the terminal.
+/// Prints log text without what can control a terminal: see `clean`. The
+/// output of a pipe often ends at a terminal too (`… | grep error`), so
+/// this is the same on a pipe. `--format json` has the text as it is.
 pub(crate) fn print_logs(text: &str) {
     if text.is_empty() {
         return;
     }
-    if std::io::stdout().is_terminal() {
-        let clean: String = text
-            .chars()
-            .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
-            .collect();
-        crate::ui::write_text(&clean);
-    } else {
-        crate::ui::write_text(text);
-    }
+    crate::ui::write_text(&clean(text));
     if !text.ends_with('\n') {
         crate::ui::write_text("\n");
     }
 }
 
+/// Log text without escape sequences (colors, cursor moves) and without
+/// any other control character, except new lines and tabs.
+///
+/// A sequence is the escape character and `[` (or the 8-bit form), its
+/// parameters, and one last character. Only those are taken out as a
+/// whole, so `\x1b[31m` leaves nothing behind. Of every other control
+/// character only the character goes: no text of a log line is hidden.
+fn clean(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let sequence = c == '\u{9b}' || (c == '\u{1b}' && chars.next_if_eq(&'[').is_some());
+        if sequence {
+            while chars.next_if(|c| matches!(c, ' '..='?')).is_some() {}
+            chars.next_if(|c| matches!(c, '@'..='~'));
+        } else if !c.is_control() || matches!(c, '\n' | '\t') {
+            out.push(c);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{COLUMNS, FIELDS, new_lines};
+    use super::{COLUMNS, FIELDS, clean, new_lines};
     use crate::resource::encode;
     use serde_json::Value;
+
+    #[test]
+    fn log_text_loses_what_controls_a_terminal() {
+        // Colors and cursor moves go as a whole, in both forms.
+        assert_eq!(
+            clean("\u{1b}[31mred\u{1b}[0m and \u{1b}[1;32mgreen"),
+            "red and green"
+        );
+        assert_eq!(clean("a\u{1b}[2Jb\u{1b}[?25lc\u{9b}31md"), "abcd");
+        // Other control characters go alone: the text after them stays.
+        assert_eq!(clean("\u{1b}]0;title\u{7}x\u{90}y\rz\u{7f}"), "]0;titlexyz");
+        // A sequence that is cut off takes nothing that is not its own.
+        assert_eq!(clean("end\u{1b}["), "end");
+        assert_eq!(clean("\u{1b}[31\nnext"), "\nnext");
+        assert_eq!(clean("\u{1b}"), "");
+        // New lines, tabs, and every other text stay.
+        assert_eq!(
+            clean("a\tb\n[31m] ünï 😀 \u{2029}\n"),
+            "a\tb\n[31m] ünï 😀 \u{2029}\n"
+        );
+    }
 
     #[test]
     fn follow_prints_only_new_lines() {

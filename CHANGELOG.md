@@ -1,5 +1,12 @@
 ## 0.1.0-alpha.4 (Unreleased)
 
+NOTES:
+
+* The logs commands, `--follow` of a deployment, and `database import` print log text without
+  escape sequences and other control characters on a pipe too, not only at a terminal, so
+  `coolify app logs … | grep error` can't send them to the terminal. A color escape is now
+  removed as a whole and leaves no `[31m` behind. `--format json` has the log as it is.
+
 BUG FIXES:
 
 * `env get`, `env update`, and `env delete`: a key that is there more than once is not

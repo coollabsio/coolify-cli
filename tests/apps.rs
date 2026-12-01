@@ -201,8 +201,17 @@ fn deploy_stop_and_logs() {
         line,
         "GET /api/v1/applications/a1/logs?lines=all&show_timestamps=true&service_name=web%20app HTTP/1.1"
     );
-    // Not a terminal: the text is printed as it is.
-    assert_eq!(text(&out), "line one\nline two\u{1b}[31m red\n");
+    // The color escape of the log is not printed, also on a pipe.
+    assert_eq!(text(&out), "line one\nline two red\n");
+    // JSON has the log as it is.
+    let (out, _, _) = call(
+        &["app", "logs", "a1", "--format", "json"],
+        "",
+        "200 OK",
+        logs,
+    );
+    let json: serde_json::Value = serde_json::from_str(&text(&out)).unwrap();
+    assert_eq!(json["logs"], "line one\nline two\u{1b}[31m red");
     fails_early(&["app", "logs", "a1", "-n", "lots"], 2);
 }
 
