@@ -247,7 +247,7 @@ fn teams_keep_their_resources_apart() {
     root.fails(format!("project get {theirs}"), 5);
     // A resource of the other team can't go onto a server of the root team.
     let onto = other.run(format!(
-        "app create dockerimage --server-uuid {server} --project-uuid {theirs} --environment-name production \\
+        "app create dockerimage --server-uuid {server} --project-uuid {theirs} --environment-name production \
          --docker-registry-image-name nginx --ports-exposes 80"
     ));
     assert!(matches!(onto.status.code(), Some(1 | 5)), "{onto:?}");

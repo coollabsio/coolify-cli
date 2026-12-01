@@ -145,7 +145,7 @@ if (! $own) {
 if (! $other->teams()->where("team_id", 0)->exists()) {
     $other->teams()->attach($team, ["role" => "member"]);
 }
-echo "OTHER=", $other->createToken("live-other", ["read", "write", "deploy", "read:sensitive"], null, $own->id)->plainTextToken, PHP_EOL;
+echo "OTHER=", $other->createToken("live-other", ["read", "write", "delete", "deploy", "read:sensitive"], null, $own->id)->plainTextToken, PHP_EOL;
 echo "OTHER_TEAM=", $own->id, PHP_EOL;
 '
 token=""
