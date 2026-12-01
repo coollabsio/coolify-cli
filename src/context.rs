@@ -269,8 +269,13 @@ fn token_field(ui: Ui, url: &str, initial: Option<String>) -> Field<Checked> {
 
 /// Deletes a saved context. If it was active, the first one left becomes
 /// active.
-pub fn delete(ui: Ui, json: bool, name: &str) -> Result<()> {
-    let active = Config::remove(&config::path()?, name)?;
+pub fn delete(ui: Ui, json: bool, name: &str, yes: bool) -> Result<()> {
+    let path = config::path()?;
+    // An unknown name is an error before any question.
+    Config::load(&path)?.select(Some(name))?;
+    let question = format!("Delete context {name}? Its saved token is deleted too.");
+    crate::resource::confirm(ui, yes, "context delete", &question)?;
+    let active = Config::remove(&path, name)?;
     if json {
         outln!(
             "{}",

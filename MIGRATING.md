@@ -70,9 +70,10 @@ coolify server remove UUID --yes
 | --- | --- |
 | `context add NAME URL TOKEN` | **Breaking:** `context add --name NAME --url URL --token -` (the token from stdin). At a terminal, `context add` asks for each value and checks the address and the token first. |
 | `context set-token NAME TOKEN` | **Breaking:** `context set-token NAME --token -`, or no `--token` at a terminal to type it hidden. v2 checks the new token before it saves it. |
+| `context delete NAME` | **Breaking:** it asks first, because the saved token is deleted too. Without a terminal it needs `--yes`. |
 | `context update NAME --name --url --token` | Same flags. `--token -` reads stdin. Short flags (`-n`, `-u`, `-t`) are not available. |
 | `context use`, `set-default` | Same. Without a name at a terminal, `use` lets you pick from a list. |
-| `context delete`, `get`, `list`, `verify`, `version` | Same. |
+| `context get`, `list`, `verify`, `version` | Same. |
 
 A new context address without a scheme gets `https://`, and a trailing slash is removed.
 
@@ -161,7 +162,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `service` (also `services`, `svc`) keeps `list`, `get`, `create`, `delete`, `start`, `stop`, `restart`, `logs`, `move`, `clone`, `run-storage-backup`, `env`, `storage`, `tag`, `task`, `application`, and `database`, with the same arguments and flags. The shared commands (`env`, `storage`, `tag`, `task`) work as described for applications.
 - `service create` fixes two v1 bugs: v1 sent `--environment-uuid` and `--docker-compose` under names the API ignores. v2 sends them as `environment_uuid` and `docker_compose_raw` (base64), so they now take effect. The type is optional with `--docker-compose`, and `--docker-compose -` reads the file from stdin. New: `--url SERVICE=URLS` and `--connect-to-docker-network`.
 - **Breaking:** `service create --list-types` is gone. v1 had a fixed list that went out of date; the types are at https://coolify.io/docs/services/all, and the API names a wrong type.
-- `service delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks` (set them to false with `=false`), and adds `--delete-backups`.
+- `service delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks` (set them to false with `=false`), and adds `--delete-backups`. `service delete` and `database delete` also take the flags of `app delete`: `--keep-volumes`, `--keep-configurations`, `--keep-networks`, and `--no-docker-cleanup`.
 - `service logs` keeps `--sub-service-name`, `-n`, and `--show-timestamps`, and adds `--follow`.
 - `service application` and `service database` (also `app`, `db`) keep `list`, `get`, `update`, `logs`, `start`, `restart`, and `stop`. `application update` adds `--force-https-enabled`, `--redirect`, and `--max-restart-count`.
 - New: `service update`, `service migrate`, `service stop --no-docker-cleanup`, `service restart --latest`, and `service secret-manager`.

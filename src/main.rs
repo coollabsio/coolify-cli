@@ -212,6 +212,11 @@ Examples:
     /// Print the CLI version.
     Version,
     /// Print a shell completion script.
+    #[command(after_help = "\
+Load it when your shell starts:
+  bash:  eval \"$(coolify completion bash)\"   in ~/.bashrc
+  zsh:   coolify completion zsh > ~/.zfunc/_coolify   (with ~/.zfunc in fpath, before compinit)
+  fish:  coolify completion fish > ~/.config/fish/completions/coolify.fish")]
     Completion {
         /// Shell to generate the script for.
         shell: clap_complete::Shell,
@@ -295,11 +300,14 @@ At a terminal it asks for the token, hidden. Elsewhere, pipe it in:
         #[arg(long)]
         token: Option<String>,
     },
-    /// Delete a context. If it was active, the first one left becomes
-    /// active.
+    /// Delete a context and its saved token. If it was active, the first
+    /// one left becomes active. It asks first; --yes skips the question.
     Delete {
         /// Context name.
         name: String,
+        /// Don't ask. Needed without a terminal.
+        #[arg(long, short)]
+        yes: bool,
     },
     /// Check that a context works: the address answers and the token is
     /// accepted.
@@ -342,7 +350,7 @@ enum HttpMethod {
 struct ApiArgs {
     /// Use this saved context instead of `COOLIFY_URL` and `COOLIFY_TOKEN` or
     /// the default context.
-    #[arg(long)]
+    #[arg(long, value_parser = resource::text)]
     context: Option<String>,
     /// Allow a plain http:// `COOLIFY_URL` on a remote host. The token is
     /// then sent unencrypted.
@@ -549,7 +557,7 @@ fn context(command: ContextCommand, ui: ui::Ui, json: bool) -> error::Result<()>
             }
             context::set_token(ui, json, &name, token)
         }
-        ContextCommand::Delete { name } => context::delete(ui, json, &name),
+        ContextCommand::Delete { name, yes } => context::delete(ui, json, &name, yes),
         ContextCommand::Verify(api) => {
             let (client, label) = client(&api)?;
             context::verify(client, &label, ui, json)

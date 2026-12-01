@@ -1,15 +1,10 @@
 use crate::{
     ApiArgs,
-    api::Client,
     error::Result,
     resource::{self, Column, Noun, Target, col, put},
-    ui::{
-        Face, Ui,
-        theme::{Tone, paint},
-    },
+    ui::Ui,
 };
 use clap::Subcommand;
-use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use ureq::http::Method;
 
@@ -153,7 +148,7 @@ pub fn run(command: Command, ui: Ui, json: bool) -> Result<()> {
     match command {
         Command::List(api) => {
             let (client, label) = crate::client(&api)?;
-            list(client, &label, ui, json)
+            resource::list(client, &label, ui, json, &NOUN, "/projects", COLUMNS)
         }
         Command::Get(target) => {
             let (client, label) = crate::client(&target.api)?;
@@ -314,67 +309,18 @@ fn environments(command: Environments, ui: Ui, json: bool) -> Result<()> {
     }
 }
 
-/// A project from `GET /projects` (API schema `Project`).
-#[derive(Deserialize, Serialize)]
-pub struct Project {
-    pub uuid: String,
-    pub name: String,
-    /// The schema says string, but Coolify returns null for an empty description.
-    pub description: Option<String>,
-    /// Other API fields, kept for JSON output.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
-}
+/// The columns of `project list`.
+const COLUMNS: &[Column] = &[
+    col("UUID", "uuid"),
+    col("NAME", "name"),
+    col("DESCRIPTION", "description"),
+];
 
-/// Lists the projects of the instance that `label` names.
-pub fn list(client: Client, label: &str, ui: Ui, json: bool) -> Result<()> {
-    let projects: Vec<Project> = ui
-        .check(&format!("Looking up projects on {label}…"), move || {
-            client.get("/projects")
-        })?;
-    if json {
-        outln!(
-            "{}",
-            serde_json::to_string(&projects).expect("projects serialize to JSON")
-        );
-        return Ok(());
-    }
-    if ui.rich() {
-        match projects.len() {
-            0 => {
-                ui.say(Face::Idle, &format!("No projects on {label} yet."));
-                return Ok(());
-            }
-            1 => ui.say(Face::Happy, &format!("1 project on {label}.")),
-            n => ui.say(Face::Happy, &format!("{n} projects on {label}.")),
-        }
-    }
-    let rows: Vec<_> = projects
-        .iter()
-        .map(|p| {
-            let safe = crate::resource::safe;
-            let (uuid, name) = (safe(&p.uuid), safe(&p.name));
-            let description = safe(p.description.as_deref().unwrap_or(""));
-            if ui.rich() {
-                vec![name, paint(&uuid, Tone::Dim), description]
-            } else {
-                vec![uuid, name, description]
-            }
-        })
-        .collect();
-    let header: &[&str] = if ui.rich() {
-        &["NAME", "UUID", "DESCRIPTION"]
-    } else {
-        &["UUID", "NAME", "DESCRIPTION"]
-    };
-    ui.table(header, &rows);
-    Ok(())
-}
 #[cfg(test)]
 mod tests {
     use serde_json::Value;
 
-    /// The fields that `Project` reads must exist in the pinned API schema.
+    /// The columns of `project list` must exist in the pinned API schema.
     #[test]
     fn project_matches_openapi() {
         let spec: Value = serde_json::from_str(

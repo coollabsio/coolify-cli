@@ -9,7 +9,7 @@ use std::fs;
 #[test]
 fn delete_moves_the_active_mark() {
     let f = Fixture::new("https://two.invalid");
-    let out = f.run(&["context", "delete", "first", "--format", "json"]);
+    let out = f.run(&["context", "delete", "first", "--yes", "--format", "json"]);
     assert!(out.status.success(), "{:?}", out.stderr);
     assert_eq!(
         serde_json::from_slice::<Value>(&out.stdout).unwrap(),
@@ -22,7 +22,11 @@ fn delete_moves_the_active_mark() {
     assert_eq!(cfg["future"], json!([1, 2]));
     assert_eq!(cfg["instances"][0]["extra"], json!({"enabled": true}));
 
+    // It asks first, so without a terminal it needs --yes.
     let out = f.run(&["context", "delete", "second"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--yes"));
+    let out = f.run(&["context", "delete", "second", "-y"]);
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
         "Context second deleted\n"

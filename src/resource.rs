@@ -49,6 +49,7 @@ impl Owner {
 /// A resource by UUID, and where to find it.
 #[derive(clap::Args)]
 pub struct Target {
+    /// The UUID, from `list`.
     #[arg(value_parser = uuid)]
     pub uuid: String,
     #[command(flatten)]
@@ -313,6 +314,66 @@ pub fn base64(bytes: &[u8]) -> String {
 }
 
 /// Percent-encodes a query value.
+/// What a delete leaves on the server: the flags of `app delete`, which
+/// `service delete` and `database delete` take beside their v1 forms
+/// (`--delete-volumes=false`).
+#[derive(clap::Args)]
+#[allow(clippy::struct_excessive_bools)] // Separate flags of one command.
+pub struct Leave {
+    /// Keep the volumes.
+    #[arg(long, conflicts_with = "delete_volumes")]
+    keep_volumes: bool,
+    /// Keep the configuration files on the server.
+    #[arg(long, conflicts_with = "delete_configurations")]
+    keep_configurations: bool,
+    /// Keep the Docker networks.
+    #[arg(long, conflicts_with = "delete_connected_networks")]
+    keep_networks: bool,
+    /// Don't run a Docker cleanup afterwards.
+    #[arg(long, conflicts_with = "docker_cleanup")]
+    no_docker_cleanup: bool,
+}
+
+impl Leave {
+    /// The query of a delete from its four options (configurations,
+    /// volumes, cleanup, networks) and `delete_backups`, and whether the
+    /// volumes are deleted. A keep flag sets its option to false.
+    pub fn query(&self, options: [Option<bool>; 4], delete_backups: bool) -> (String, bool) {
+        let keep = [
+            self.keep_configurations,
+            self.keep_volumes,
+            self.no_docker_cleanup,
+            self.keep_networks,
+        ];
+        let keys = [
+            "delete_configurations",
+            "delete_volumes",
+            "docker_cleanup",
+            "delete_connected_networks",
+        ];
+        let mut parts = Vec::new();
+        let mut volumes = true;
+        for i in 0..4 {
+            let value = if keep[i] { Some(false) } else { options[i] };
+            if let Some(value) = value {
+                parts.push(format!("{}={value}", keys[i]));
+            }
+            if keys[i] == "delete_volumes" {
+                volumes = value != Some(false);
+            }
+        }
+        if delete_backups {
+            parts.push("delete_backups=true".to_owned());
+        }
+        let query = if parts.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", parts.join("&"))
+        };
+        (query, volumes)
+    }
+}
+
 /// A value parser for a name or key that can't be empty.
 pub fn text(input: &str) -> std::result::Result<String, String> {
     if input.trim().is_empty() {

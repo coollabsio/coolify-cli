@@ -141,6 +141,8 @@ Example:
         /// Delete the Docker networks of the database. On by default.
         #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
         delete_connected_networks: Option<bool>,
+        #[command(flatten)]
+        keep: resource::Leave,
         /// Also delete the backups, on the server and on S3.
         #[arg(long)]
         delete_backups: bool,
@@ -349,29 +351,22 @@ fn core(command: Core, ui: Ui, json: bool) -> Result<()> {
             delete_volumes,
             docker_cleanup,
             delete_connected_networks,
+            keep,
             delete_backups,
             yes,
         } => {
+            let options = [
+                delete_configurations,
+                delete_volumes,
+                docker_cleanup,
+                delete_connected_networks,
+            ];
+            let (suffix, volumes) = keep.query(options, delete_backups);
             let mut question = format!("Delete database {}?", target.uuid);
-            if delete_volumes != Some(false) {
+            if volumes {
                 question.push_str(" Its data is deleted too.");
             }
             resource::confirm(ui, yes, "database delete", &question)?;
-            let query: Vec<String> = [
-                ("delete_configurations", delete_configurations),
-                ("delete_volumes", delete_volumes),
-                ("docker_cleanup", docker_cleanup),
-                ("delete_connected_networks", delete_connected_networks),
-                ("delete_backups", delete_backups.then_some(true)),
-            ]
-            .into_iter()
-            .filter_map(|(key, value)| value.map(|v| format!("{key}={v}")))
-            .collect();
-            let suffix = if query.is_empty() {
-                String::new()
-            } else {
-                format!("?{}", query.join("&"))
-            };
             send(
                 &target,
                 ui,

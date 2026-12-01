@@ -77,6 +77,7 @@ mod transfer;
 /// A server: its UUID, and where to find it.
 #[derive(Args)]
 pub struct Target {
+    /// The server's UUID.
     #[arg(value_parser = resource::uuid)]
     pub uuid: String,
     #[command(flatten)]

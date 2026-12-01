@@ -316,3 +316,27 @@ fn long_compose_on_stdin_is_refused() {
     assert_eq!(out.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&out.stderr).contains("Stdin has more than 1024 KB"));
 }
+
+/// `service delete` takes the keep flags of `app delete` beside its v1
+/// forms.
+#[test]
+fn delete_takes_the_keep_flags() {
+    let (_, line, _) = call(
+        &[
+            "service",
+            "delete",
+            "v1",
+            "-y",
+            "--keep-volumes",
+            "--no-docker-cleanup",
+            "--delete-configurations=false",
+        ],
+        "",
+        "200 OK",
+        "{}",
+    );
+    assert_eq!(
+        line,
+        "DELETE /api/v1/services/v1?delete_configurations=false&delete_volumes=false&docker_cleanup=false"
+    );
+}

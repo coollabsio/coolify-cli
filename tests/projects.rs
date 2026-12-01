@@ -13,7 +13,7 @@ fn project_list_contract() {
         ("302 Found", "second-secret", 1, "api"),
         ("500 Internal Server Error", "second-secret", 1, "api"),
         ("200 OK", "{}", 1, "api"),
-        ("200 OK", r#"[{"uuid":"second-secret"}]"#, 1, "api"),
+        ("200 OK", r#""second-secret""#, 1, "api"),
     ] {
         let (url, server) = serve(response(status, body.as_bytes()));
         let f = Fixture::new(&url);

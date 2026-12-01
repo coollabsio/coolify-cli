@@ -106,6 +106,8 @@ pub enum Lifecycle {
         /// Delete the Docker networks of the service. On by default.
         #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
         delete_connected_networks: Option<bool>,
+        #[command(flatten)]
+        keep: resource::Leave,
         /// Also delete the storage backups, on the server and on S3.
         #[arg(long)]
         delete_backups: bool,
@@ -379,29 +381,22 @@ fn lifecycle(command: Lifecycle, ui: Ui, json: bool) -> Result<()> {
             delete_volumes,
             docker_cleanup,
             delete_connected_networks,
+            keep,
             delete_backups,
             yes,
         } => {
+            let options = [
+                delete_configurations,
+                delete_volumes,
+                docker_cleanup,
+                delete_connected_networks,
+            ];
+            let (suffix, volumes) = keep.query(options, delete_backups);
             let mut question = format!("Delete service {}?", target.uuid);
-            if delete_volumes != Some(false) {
+            if volumes {
                 question.push_str(" Its volumes are deleted too.");
             }
             resource::confirm(ui, yes, "service delete", &question)?;
-            let query: Vec<String> = [
-                ("delete_configurations", delete_configurations),
-                ("delete_volumes", delete_volumes),
-                ("docker_cleanup", docker_cleanup),
-                ("delete_connected_networks", delete_connected_networks),
-                ("delete_backups", delete_backups.then_some(true)),
-            ]
-            .into_iter()
-            .filter_map(|(key, value)| value.map(|v| format!("{key}={v}")))
-            .collect();
-            let suffix = if query.is_empty() {
-                String::new()
-            } else {
-                format!("?{}", query.join("&"))
-            };
             let message = format!("Deleted service {}.", target.uuid);
             send(&target, ui, json, (Method::DELETE, &suffix, None), &message)?;
             Ok(())
