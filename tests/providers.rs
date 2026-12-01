@@ -67,7 +67,7 @@ fn lists_take_the_cloud_token() {
     );
     assert_eq!(
         text(&out),
-        "SLUG\tNAME\tAVAILABLE\nfra1\tFrankfurt 1\ttrue\n"
+        "SLUG\tNAME\nfra1\tFrankfurt 1\n"
     );
 }
 

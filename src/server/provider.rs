@@ -23,32 +23,18 @@ pub struct Token {
     api: ApiArgs,
 }
 
-/// Lists `/{area}?cloud_provider_token_uuid=…` as a table with `columns`,
-/// or with columns from the data when the API doesn't describe them.
+/// Lists `/{area}?cloud_provider_token_uuid=…` as a table with `columns`.
 fn options(
     token: &Token,
     ui: Ui,
     json: bool,
     area: &str,
     noun: &Noun,
-    columns: Option<&[Column]>,
+    columns: &[Column],
 ) -> Result<()> {
     let (client, label) = crate::client(&token.api)?;
     let path = format!("/{area}?cloud_provider_token_uuid={}", token.cloud_token);
-    if let Some(columns) = columns {
-        return resource::list(client, &label, ui, json, noun, &path, columns);
-    }
-    let message = format!("Looking up {} on {label}…", noun.1);
-    let value = resource::fetch(client, ui, &message, path)?;
-    let items = value
-        .as_array()
-        .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
-    if json {
-        outln!("{value}");
-    } else {
-        resource::auto_table(ui, &label, noun, items);
-    }
-    Ok(())
+    resource::list(client, &label, ui, json, noun, &path, columns)
 }
 
 /// Creates a server at a provider and prints its UUID (and IP). An answer
@@ -250,14 +236,7 @@ fn slug(input: &str) -> std::result::Result<String, String> {
 
 pub fn hetzner(command: Hetzner, ui: Ui, json: bool) -> Result<()> {
     let list = |token: &Token, area: &str, noun: Noun, columns: &[Column]| {
-        options(
-            token,
-            ui,
-            json,
-            &format!("hetzner/{area}"),
-            &noun,
-            Some(columns),
-        )
+        options(token, ui, json, &format!("hetzner/{area}"), &noun, columns)
     };
     match command {
         Hetzner::Locations(t) => list(
@@ -330,8 +309,48 @@ fn non_empty<T>(items: Vec<T>) -> Option<Vec<T>> {
     (!items.is_empty()).then_some(items)
 }
 
-// DigitalOcean and Vultr: the API doesn't describe their lists, so the
-// tables take their columns from the data.
+// DigitalOcean and Vultr: Coolify passes the providers' own objects on, so
+// the columns are fields of the providers' APIs. `--format json` has all.
+const DO_REGIONS: &[Column] = &[col("SLUG", "slug"), col("NAME", "name")];
+const DO_SIZES: &[Column] = &[
+    col("SLUG", "slug"),
+    col("VCPUS", "vcpus"),
+    col("MEMORY MB", "memory"),
+    col("DISK GB", "disk"),
+    col("USD/MONTH", "price_monthly"),
+    col("DESCRIPTION", "description"),
+];
+const DO_IMAGES: &[Column] = &[
+    col("ID", "id"),
+    col("SLUG", "slug"),
+    col("DISTRIBUTION", "distribution"),
+    col("NAME", "name"),
+];
+const VULTR_REGIONS: &[Column] = &[
+    col("ID", "id"),
+    col("CITY", "city"),
+    col("COUNTRY", "country"),
+    col("CONTINENT", "continent"),
+];
+const VULTR_PLANS: &[Column] = &[
+    col("ID", "id"),
+    col("VCPUS", "vcpu_count"),
+    col("MEMORY MB", "ram"),
+    col("DISK GB", "disk"),
+    col("USD/MONTH", "monthly_cost"),
+    col("TYPE", "type"),
+];
+const VULTR_OS: &[Column] = &[
+    col("ID", "id"),
+    col("NAME", "name"),
+    col("ARCH", "arch"),
+    col("FAMILY", "family"),
+];
+const VULTR_SSH_KEYS: &[Column] = &[
+    col("ID", "id"),
+    col("NAME", "name"),
+    col("CREATED", "date_created"),
+];
 
 #[derive(Subcommand)]
 pub enum DigitalOcean {
@@ -372,21 +391,21 @@ pub struct DigitalOceanCreate {
 }
 
 pub fn digitalocean(command: DigitalOcean, ui: Ui, json: bool) -> Result<()> {
-    let list = |token: &Token, area: &str, noun: Noun| {
+    let list = |token: &Token, area: &str, noun: Noun, columns: &[Column]| {
         options(
             token,
             ui,
             json,
             &format!("digitalocean/{area}"),
             &noun,
-            None,
+            columns,
         )
     };
     match command {
-        DigitalOcean::Regions(t) => list(&t, "regions", Noun("region", "regions")),
-        DigitalOcean::Sizes(t) => list(&t, "sizes", Noun("size", "sizes")),
-        DigitalOcean::Images(t) => list(&t, "images", Noun("image", "images")),
-        DigitalOcean::SshKeys(t) => list(&t, "ssh-keys", Noun("SSH key", "SSH keys")),
+        DigitalOcean::Regions(t) => list(&t, "regions", Noun("region", "regions"), DO_REGIONS),
+        DigitalOcean::Sizes(t) => list(&t, "sizes", Noun("size", "sizes"), DO_SIZES),
+        DigitalOcean::Images(t) => list(&t, "images", Noun("image", "images"), DO_IMAGES),
+        DigitalOcean::SshKeys(t) => list(&t, "ssh-keys", Noun("SSH key", "SSH keys"), SSH_KEYS),
         DigitalOcean::Create(args) => {
             let mut body = args.common.body();
             put(&mut body, "region", Some(&args.region));
@@ -445,14 +464,17 @@ pub struct VultrCreate {
 }
 
 pub fn vultr(command: Vultr, ui: Ui, json: bool) -> Result<()> {
-    let list = |token: &Token, area: &str, noun: Noun| {
-        options(token, ui, json, &format!("vultr/{area}"), &noun, None)
+    let list = |token: &Token, area: &str, noun: Noun, columns: &[Column]| {
+        options(token, ui, json, &format!("vultr/{area}"), &noun, columns)
     };
     match command {
-        Vultr::Regions(t) => list(&t, "regions", Noun("region", "regions")),
-        Vultr::Plans(t) => list(&t, "plans", Noun("plan", "plans")),
-        Vultr::Os(t) => list(&t, "os", Noun("operating system", "operating systems")),
-        Vultr::SshKeys(t) => list(&t, "ssh-keys", Noun("SSH key", "SSH keys")),
+        Vultr::Regions(t) => list(&t, "regions", Noun("region", "regions"), VULTR_REGIONS),
+        Vultr::Plans(t) => list(&t, "plans", Noun("plan", "plans"), VULTR_PLANS),
+        Vultr::Os(t) => {
+            let noun = Noun("operating system", "operating systems");
+            list(&t, "os", noun, VULTR_OS)
+        }
+        Vultr::SshKeys(t) => list(&t, "ssh-keys", Noun("SSH key", "SSH keys"), VULTR_SSH_KEYS),
         Vultr::Create(args) => {
             let mut body = args.common.body();
             put(&mut body, "region", Some(&args.region));
@@ -608,7 +630,7 @@ pub fn hostinger(command: Hostinger, ui: Ui, json: bool) -> Result<()> {
             json,
             &format!("hostinger/{area}"),
             &noun,
-            Some(columns),
+            columns,
         )
     };
     match command {
