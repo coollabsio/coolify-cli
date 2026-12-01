@@ -146,6 +146,7 @@ pub fn add(ui: Ui, args: AddArgs) -> Result<()> {
     } else {
         outln!("{}", added_line(&name, version, team.as_deref()));
     }
+    crate::versions::warn_if_too_old(ui, &host, version);
     if plain {
         warn_unencrypted(ui);
     }
@@ -226,6 +227,7 @@ fn add_guided(
     ));
     session.lines(&ui::next(ui, NEXT));
     session.celebrate(&format!("You're all set. {name} is live."));
+    crate::versions::warn_if_too_old(ui, &host, version);
     if plain {
         warn_unencrypted(ui);
     }
@@ -401,6 +403,7 @@ pub fn verify(client: api::Client, label: &str, ui: Ui) -> Result<()> {
         Ok((client.version()?, client.team()?))
     })?;
     let version = version.trim_start_matches('v');
+    crate::versions::warn_if_too_old(ui, label, version);
     if ui.json() {
         outln!(
             "{}",

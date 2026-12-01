@@ -46,6 +46,7 @@ mod tasks;
 mod teams;
 mod ui;
 mod update;
+mod versions;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 use std::{env, process::ExitCode};
@@ -482,6 +483,11 @@ fn main() -> ExitCode {
         Command::Project(command) => project::run(command, ui),
     };
     if let Err(error) = result {
+        // A command that the Coolify is too old for says so.
+        let error = versions::explain(error, arguments(env::args_os()), |api| {
+            let (client, host) = client(api).ok()?;
+            Some((host, client.version().ok()?))
+        });
         ui.error(&error);
         return ExitCode::from(error.exit_code());
     }

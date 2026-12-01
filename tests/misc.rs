@@ -485,3 +485,75 @@ fn a_403_without_a_reason_names_what_is_in_front() {
             .contains("refused that (403): Only the root team can do this.")
     );
 }
+
+/// A command that the Coolify is too old for fails with "not found". The
+/// CLI then reads the version once and says which version the command
+/// needs. On a Coolify that is new enough, the error stays as it is.
+#[test]
+fn a_command_for_a_newer_coolify_says_which_version_it_needs() {
+    let not_found = || response("404 Not Found", br#"{"message":"Not found."}"#);
+    for (version, explained) in [("4.6.0", true), ("4.7.10", false)] {
+        let version_answer: &'static [u8] = if explained { b"4.6.0" } else { b"4.7.10" };
+        let (url, server) = common::serve_requests(
+            vec![
+                ("GET /api/v1/gitea-apps", not_found()),
+                ("GET /api/v1/version", response("200 OK", version_answer)),
+            ],
+            2,
+        );
+        let out =
+            Fixture::new(&url).run(&["gitea", "list", "--context", "second", "--format", "json"]);
+        let requests = server.join().unwrap();
+        assert_eq!(requests.len(), 2);
+        let (kind, message) = common::json_error(&out);
+        if explained {
+            assert_eq!(out.status.code(), Some(1), "{version}");
+            assert_eq!(kind, "api");
+            assert!(
+                message.starts_with("`coolify gitea list` needs Coolify v4.7.0 or newer; ")
+                    && message.ends_with(" runs v4.6.0."),
+                "{message}"
+            );
+        } else {
+            assert_eq!(out.status.code(), Some(5), "{version}");
+            assert_eq!(kind, "not_found");
+        }
+    }
+
+    // A flag that an older Coolify refuses.
+    let (url, server) = common::serve_requests(
+        vec![
+            (
+                "PATCH /api/v1/team",
+                response("422 Unprocessable Entity", br#"{"message":"Validation failed.","errors":{"scan_images_on_new_servers":["This field is not allowed."]}}"#),
+            ),
+            ("GET /api/v1/version", response("200 OK", b"4.5.3")),
+        ],
+        2,
+    );
+    let out = Fixture::new(&url).run(&[
+        "teams",
+        "update",
+        "--scan-images-on-new-servers",
+        "--context",
+        "second",
+    ]);
+    server.join().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("--scan-images-on-new-servers needs Coolify v4.7.0 or newer"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("runs v4.5.3"), "{stderr}");
+
+    // A command that every supported Coolify has asks for no version: a
+    // second request would fail this server, which answers one.
+    let (out, line, _) = common::exchange(
+        &["project", "get", "p1"],
+        "",
+        "404 Not Found",
+        r#"{"message":"Project not found."}"#,
+    );
+    assert_eq!(out.status.code(), Some(5));
+    assert_eq!(line, "GET /api/v1/projects/p1 HTTP/1.1");
+}

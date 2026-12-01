@@ -68,7 +68,7 @@ fn plain_output_is_one_line() {
     assert_eq!(text(&out.stderr), "");
     assert_eq!(
         text(&out.stdout),
-        "Context prod added (Coolify 4.0.0-beta.460, Root Team)\n"
+        "Context prod added (Coolify 4.7.10, Root Team)\n"
     );
 }
 
@@ -104,10 +104,7 @@ fn a_scoped_token_has_no_team() {
     args.extend(["--token", "t"]);
     let out = f.run(&args);
     server.join().unwrap();
-    assert_eq!(
-        text(&out.stdout),
-        "Context scoped added (Coolify 4.0.0-beta.460)\n"
-    );
+    assert_eq!(text(&out.stdout), "Context scoped added (Coolify 4.7.10)\n");
 }
 
 #[test]
@@ -269,4 +266,34 @@ fn missing_config_points_to_context_add() {
     assert_eq!(out.status.code(), Some(3));
     let error: Value = serde_json::from_slice(&out.stderr).unwrap();
     assert_eq!(error["error"]["hint"], "Add one with coolify context add.");
+}
+
+/// A Coolify older than the oldest supported version is added, with a
+/// warning that names both versions.
+#[test]
+fn an_old_coolify_gets_a_warning() {
+    let routes = vec![
+        ("/api/health", common::response("200 OK", b"OK")),
+        ("/api/v1/version", common::response("200 OK", b"4.4.2\n")),
+        (
+            "/api/v1/teams/current",
+            common::response("200 OK", br#"{"id":0,"name":"Root Team"}"#),
+        ),
+    ];
+    let (url, server) = serve_routes(routes, 3);
+    let f = Fixture::new("https://two.invalid");
+    let mut args = add(&url, "old");
+    args.extend(["--token", "flag-secret"]);
+    let out = f.run(&args);
+    server.join().unwrap();
+    assert!(out.status.success());
+    assert_eq!(
+        text(&out.stdout),
+        "Context old added (Coolify 4.4.2, Root Team)\n"
+    );
+    let stderr = text(&out.stderr);
+    assert!(
+        stderr.contains("runs Coolify 4.4.2. This CLI supports Coolify v4.5.1 and newer."),
+        "{stderr}"
+    );
 }

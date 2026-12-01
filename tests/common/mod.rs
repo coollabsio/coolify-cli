@@ -273,7 +273,7 @@ pub fn serve_sequence(responses: Vec<Vec<u8>>) -> (String, thread::JoinHandle<Ve
 pub fn coolify_routes() -> Vec<(&'static str, Vec<u8>)> {
     vec![
         ("/api/health", response("200 OK", b"OK")),
-        ("/api/v1/version", response("200 OK", b"4.0.0-beta.460\n")),
+        ("/api/v1/version", response("200 OK", b"4.7.10\n")),
         (
             "/api/v1/teams/current",
             response("200 OK", br#"{"id":0,"name":"Root Team"}"#),

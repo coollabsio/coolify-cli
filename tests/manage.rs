@@ -114,7 +114,7 @@ fn set_token_checks_the_token_before_saving() {
     }));
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "Token updated for context second (Coolify 4.0.0-beta.460, Root Team)\n"
+        "Token updated for context second (Coolify 4.7.10, Root Team)\n"
     );
     assert_eq!(f.read()["instances"][1]["token"], "fresh");
 
@@ -156,10 +156,10 @@ fn verify_and_version_ask_the_instance() {
     assert!(out.status.success(), "{:?}", out.stderr);
     assert_eq!(
         serde_json::from_slice::<Value>(&out.stdout).unwrap(),
-        json!({"context": "second", "version": "4.0.0-beta.460", "team": "Root Team"})
+        json!({"context": "second", "version": "4.7.10", "team": "Root Team"})
     );
     let out = f.run(&["context", "version", "--context", "second"]);
-    assert_eq!(String::from_utf8(out.stdout).unwrap(), "4.0.0-beta.460\n");
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), "4.7.10\n");
     server.join().unwrap();
 }
 
