@@ -113,6 +113,13 @@ impl Live {
         let args = args.args();
         for _ in 0..10 {
             let out = self.run_once(&args, stdin);
+            // No command prints the API token.
+            for text in [&out.stdout, &out.stderr] {
+                assert!(
+                    !String::from_utf8_lossy(text).contains(&self.token),
+                    "coolify {args:?} printed the API token"
+                );
+            }
             if !String::from_utf8_lossy(&out.stderr).contains("answered with 429") {
                 return out;
             }

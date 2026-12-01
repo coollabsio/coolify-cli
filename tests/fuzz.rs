@@ -6,8 +6,10 @@
 //!
 //! Each test prints `FUZZ_SEED`; set it to repeat a run. `FUZZ_RUNS` sets
 //! the number of cases of each test (CI runs many more than the default).
+mod common;
 mod live;
 
+use common::{Cli, Flag, commands};
 use live::{Random, STRANGE, check_exit, check_output};
 use serde_json::{Value, json};
 use std::{
@@ -22,6 +24,13 @@ use std::{
 };
 use tempfile::{TempDir, tempdir};
 
+/// The API token of every run. No output may ever have it.
+const TOKEN: &str = "7|FuzzCanaryTokenZ9q";
+
+/// A secret value that the test server sends. It may show only with
+/// `--show-sensitive`.
+const SECRET: &str = "CanarySecretValue7Qx";
+
 fn runs() -> usize {
     env::var("FUZZ_RUNS")
         .ok()
@@ -34,6 +43,8 @@ fn runs() -> usize {
 struct Exchange {
     answer: Vec<u8>,
     request: String,
+    /// How many requests came in.
+    count: usize,
 }
 
 /// A server on a loopback port that gives every request the current
@@ -65,6 +76,7 @@ fn server() -> (String, Arc<Mutex<Exchange>>) {
             let answer = {
                 let mut exchange = shared.lock().unwrap();
                 exchange.request = String::from_utf8_lossy(&body).into_owned();
+                exchange.count += 1;
                 exchange.answer.clone()
             };
             let _ = (&stream).write_all(&answer);
@@ -99,9 +111,7 @@ fn run(home: &Path, url: Option<&str>, args: &[String], stdin: &str) -> Option<O
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     if let Some(url) = url {
-        command
-            .env("COOLIFY_URL", url)
-            .env("COOLIFY_TOKEN", "1|fuzz");
+        command.env("COOLIFY_URL", url).env("COOLIFY_TOKEN", TOKEN);
     }
     let mut child = command
         .spawn()
@@ -128,97 +138,19 @@ fn run(home: &Path, url: Option<&str>, args: &[String], stdin: &str) -> Option<O
         }
         thread::sleep(Duration::from_millis(2));
     };
-    Some(Output {
+    let out = Output {
         status,
         stdout: stdout.join().unwrap(),
         stderr: stderr.join().unwrap(),
-    })
-}
-
-/// One command of the CLI, from `llms-full.txt`.
-struct Cli {
-    path: Vec<String>,
-    /// The choices of each positional argument (empty: any text).
-    positionals: Vec<Vec<String>>,
-    flags: Vec<Flag>,
-}
-
-struct Flag {
-    name: String,
-    /// `--flag <VALUE>`.
-    takes_value: bool,
-    /// `--flag[=<BOOL>]`.
-    optional_value: bool,
-    /// The help says `(required)`.
-    required: bool,
-    choices: Vec<String>,
-}
-
-/// The choices in a help line: `(required; values: a, b)`.
-fn choices(line: &str) -> Vec<String> {
-    line.split_once("values: ")
-        .map_or_else(Vec::new, |(_, rest)| {
-            rest.trim_end_matches(')')
-                .split(", ")
-                .map(|choice| choice.trim_matches('`').to_owned())
-                .collect()
-        })
-}
-
-/// Every command that only talks to the Coolify of the test. `update`
-/// would download a release, and a context with a random address would
-/// look that address up.
-fn commands() -> Vec<Cli> {
-    let text = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/llms-full.txt")).unwrap();
-    let mut commands = Vec::new();
-    for section in text.split("\n## coolify ").skip(1) {
-        let mut lines = section.lines();
-        let path: Vec<String> = lines
-            .next()
-            .unwrap()
-            .split(' ')
-            .map(str::to_owned)
-            .collect();
-        let name = path.join(" ");
-        if [
-            "update",
-            "context add",
-            "context update",
-            "context set-token",
-        ]
-        .contains(&name.as_str())
-        {
-            continue;
-        }
-        let mut command = Cli {
-            path,
-            positionals: Vec::new(),
-            flags: Vec::new(),
-        };
-        for line in lines.filter(|line| line.starts_with("  ")) {
-            let line = line.trim_start();
-            if line.starts_with('<') {
-                command.positionals.push(choices(line));
-            } else if let Some(start) = line.find("--") {
-                let flag = line[start..].split("  ").next().unwrap();
-                let name = flag.split([' ', '[']).next().unwrap().to_owned();
-                command.flags.push(Flag {
-                    takes_value: flag.contains(" <"),
-                    optional_value: flag.contains("[="),
-                    required: line.contains("(required"),
-                    choices: choices(line),
-                    name,
-                });
-            }
-        }
-        commands.push(command);
+    };
+    // No command prints the token: not in an error, and not with --verbose.
+    for text in [&out.stdout, &out.stderr] {
+        assert!(
+            !String::from_utf8_lossy(text).contains(TOKEN),
+            "coolify {args:?} printed the API token"
+        );
     }
-    assert!(
-        commands.len() > 300,
-        "llms-full.txt has only {} commands",
-        commands.len()
-    );
-    commands
+    Some(out)
 }
 
 /// A value for an argument: mostly text that makes trouble.
@@ -330,6 +262,11 @@ fn any(random: &mut Random, depth: usize) -> Value {
 /// A random answer of a server: what Coolify sends, what it sends with
 /// every value replaced, and what no API should send.
 fn answer(random: &mut Random) -> Vec<u8> {
+    answer_with_status(random).1
+}
+
+/// `answer`, with the HTTP status when the answer is HTTP.
+fn answer_with_status(random: &mut Random) -> (Option<u16>, Vec<u8>) {
     let status = *random.pick(&[
         "200 OK",
         "200 OK",
@@ -368,9 +305,9 @@ fn answer(random: &mut Random) -> Vec<u8> {
     };
     if random.below(25) == 0 {
         // No HTTP at all.
-        return body;
+        return (None, body);
     }
-    http(status, &body)
+    (status[..3].parse().ok(), http(status, &body))
 }
 
 /// A home folder with a saved context for `url`.
@@ -383,7 +320,7 @@ fn home(url: &str) -> TempDir {
     };
     fs::create_dir_all(&folder).unwrap();
     let config =
-        json!({"instances": [{"name": "fuzz", "fqdn": url, "token": "1|fuzz", "default": true}]});
+        json!({"instances": [{"name": "fuzz", "fqdn": url, "token": TOKEN, "default": true}]});
     fs::write(folder.join("config.json"), config.to_string()).unwrap();
     home
 }
@@ -511,10 +448,34 @@ fn random_answers_for_read_commands() {
             2 => args.push("--show-sensitive".to_owned()),
             _ => {}
         }
-        exchange.lock().unwrap().answer = answer(&mut random);
+        let (status, bytes) = answer_with_status(&mut random);
+        let before = {
+            let mut exchange = exchange.lock().unwrap();
+            exchange.answer = bytes;
+            exchange.count
+        };
         let out = run(home.path(), Some(&url), &args, "")
             .unwrap_or_else(|| panic!("case {case}: coolify {args:?} did not end"));
-        check_output(&args, &out);
+        let code = check_output(&args, &out);
+        // Each status has its exit code, whatever the body is: a script
+        // can tell "not found" from "token refused" from "try again".
+        let expected = match status {
+            Some(401 | 403) => Some(4),
+            Some(404) => Some(5),
+            Some(400 | 409 | 422 | 429 | 500..=599) => Some(1),
+            _ => None,
+        };
+        // A command that sent no request (an argument error, or a command
+        // that only reads the config) has no status to go by.
+        let asked = exchange.lock().unwrap().count > before;
+        if let Some(expected) = expected.filter(|_| asked) {
+            assert_eq!(
+                code,
+                expected,
+                "case {case}: coolify {args:?} with status {status:?}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
         // A list in plain text is a table: every row has the cells of its header.
         if out.status.success() && args.last().is_some_and(|last| last == "list") {
             live::check_table(&String::from_utf8_lossy(&out.stdout));
@@ -685,5 +646,137 @@ fn random_config_files() {
             "case {case}: a read command changed {}",
             file.display()
         );
+    }
+}
+
+/// Puts secrets into an answer: under each kind of key that holds one, at
+/// every depth, and as the value of a variable.
+fn with_secrets(value: &mut Value, random: &mut Random) {
+    const KEYS: &[&str] = &[
+        "password",
+        "postgres_password",
+        "mysql_root_password",
+        "client_secret",
+        "webhook_secret",
+        "manual_webhook_secret_github",
+        "token",
+        "api_token",
+        "provider_token",
+        "private_key",
+        "internal_db_url",
+        "external_db_url",
+        "discord_webhook_url",
+        "smtp_password",
+        "passphrase",
+        "authorization",
+        "apiKey",
+        "license_key",
+        "pushover_user_key",
+    ];
+    match value {
+        Value::Object(object) => {
+            for child in object.values_mut() {
+                with_secrets(child, random);
+            }
+            let secret = match random.below(4) {
+                0 => json!({"nested": SECRET, "list": [SECRET]}),
+                1 => json!([SECRET, {"deep": SECRET}]),
+                _ => json!(SECRET),
+            };
+            object.insert((*random.pick(KEYS)).to_owned(), secret);
+            if random.below(3) == 0 {
+                object.insert("key".to_owned(), json!("API_KEY"));
+                object.insert("value".to_owned(), json!(SECRET));
+                object.insert("real_value".to_owned(), json!(SECRET));
+            }
+        }
+        Value::Array(items) => {
+            for item in items.iter_mut() {
+                with_secrets(item, random);
+            }
+            items.push(json!({"uuid": "a1", "name": "a1", "password": SECRET}));
+        }
+        other => *other = json!({"uuid": "a1", "token": SECRET, "was": other.clone()}),
+    }
+}
+
+/// An answer can have a secret in any place. Without --show-sensitive, no
+/// read command shows it, in any format.
+#[test]
+fn secrets_never_show_by_default() {
+    let mut random = Random::new();
+    let commands: Vec<Cli> = commands()
+        .into_iter()
+        .filter(|command| {
+            let last = command.path.last().unwrap().as_str();
+            [
+                "list",
+                "get",
+                "status",
+                "show",
+                "keys",
+                "current",
+                "executions",
+            ]
+            .contains(&last)
+                && command.positionals.iter().all(Vec::is_empty)
+        })
+        .collect();
+    let (url, exchange) = server();
+    let home = home(&url);
+
+    // The test can see a secret at all: with --show-sensitive it shows.
+    exchange.lock().unwrap().answer = http(
+        "200 OK",
+        json!({"uuid": "a1", "token": SECRET})
+            .to_string()
+            .as_bytes(),
+    );
+    let args: Vec<String> = "project get a1 --format json --show-sensitive"
+        .split(' ')
+        .map(str::to_owned)
+        .collect();
+    let out = run(home.path(), Some(&url), &args, "").unwrap();
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains(SECRET),
+        "{out:?}"
+    );
+
+    for case in 0..runs() * 4 {
+        let command = random.pick(&commands);
+        let mut args = command.path.clone();
+        args.extend(command.positionals.iter().map(|_| "a1".to_owned()));
+        match random.below(4) {
+            0 => args.extend(["--format".to_owned(), "json".to_owned()]),
+            1 => args.extend(["--format".to_owned(), "pretty".to_owned()]),
+            2 => args.push("--verbose".to_owned()),
+            _ => {}
+        }
+        let mut value = any(&mut random, 1);
+        with_secrets(&mut value, &mut random);
+        // The reason of an error is text of Coolify for the user, not data:
+        // it shows as it is.
+        if let Value::Object(object) = &mut value {
+            object.insert("message".to_owned(), json!("Refused."));
+            object.remove("errors");
+        }
+        let status = *random.pick(&[
+            "200 OK",
+            "200 OK",
+            "200 OK",
+            "400 Bad Request",
+            "422 Unprocessable Entity",
+            "500 Odd",
+        ]);
+        exchange.lock().unwrap().answer = http(status, value.to_string().as_bytes());
+        let out = run(home.path(), Some(&url), &args, "")
+            .unwrap_or_else(|| panic!("case {case}: coolify {args:?} did not end"));
+        check_exit(&args, &out);
+        for (name, text) in [("stdout", &out.stdout), ("stderr", &out.stderr)] {
+            assert!(
+                !String::from_utf8_lossy(text).contains(SECRET),
+                "case {case}: coolify {args:?} shows a secret on {name}. The answer: {value}"
+            );
+        }
     }
 }

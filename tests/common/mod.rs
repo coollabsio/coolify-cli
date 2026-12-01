@@ -289,3 +289,114 @@ pub fn json_error(output: &Output) -> (String, String) {
         error["error"]["message"].as_str().unwrap().to_owned(),
     )
 }
+
+/// One command of the CLI, from `llms-full.txt`.
+pub struct Cli {
+    pub path: Vec<String>,
+    /// The choices of each positional argument (empty: any text).
+    pub positionals: Vec<Vec<String>>,
+    /// The name of each positional argument: `UUID`, `FILE`.
+    pub positional_names: Vec<String>,
+    pub flags: Vec<Flag>,
+}
+
+pub struct Flag {
+    pub name: String,
+    /// `--flag <VALUE>`.
+    pub takes_value: bool,
+    /// `--flag[=<BOOL>]`.
+    pub optional_value: bool,
+    /// `FILE` in `--flag <FILE>`.
+    pub value_name: String,
+    /// The help says `(required)`.
+    pub required: bool,
+    pub choices: Vec<String>,
+}
+
+/// The choices in a help line: `(required; values: a, b)`.
+fn choices(line: &str) -> Vec<String> {
+    line.split_once("values: ")
+        .map_or_else(Vec::new, |(_, rest)| {
+            rest.trim_end_matches(')')
+                .split(", ")
+                .map(|choice| choice.trim_matches('`').to_owned())
+                .collect()
+        })
+}
+
+/// Every command that only talks to the Coolify of the test. `update`
+/// would download a release, and a context with a random address would
+/// look that address up.
+pub fn commands() -> Vec<Cli> {
+    let text = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/llms-full.txt")).unwrap();
+    let mut commands = Vec::new();
+    for section in text.split("\n## coolify ").skip(1) {
+        let mut lines = section.lines();
+        let path: Vec<String> = lines
+            .next()
+            .unwrap()
+            .split(' ')
+            .map(str::to_owned)
+            .collect();
+        let name = path.join(" ");
+        if [
+            "update",
+            "context add",
+            "context update",
+            "context set-token",
+        ]
+        .contains(&name.as_str())
+        {
+            continue;
+        }
+        // `<--name <NAME>|--description <DESCRIPTION>>` in the usage line:
+        // the command needs one of these flags. The first one is enough.
+        let usage = section
+            .lines()
+            .find(|line| line.starts_with("Usage:"))
+            .unwrap_or_default();
+        let one_of: Vec<String> = usage
+            .split("<--")
+            .skip(1)
+            .map(|rest| format!("--{}", rest.split([' ', '|', '>', '[']).next().unwrap()))
+            .collect();
+        let mut command = Cli {
+            path,
+            positionals: Vec::new(),
+            positional_names: Vec::new(),
+            flags: Vec::new(),
+        };
+        for line in lines.filter(|line| line.starts_with("  ")) {
+            let line = line.trim_start();
+            if let Some(rest) = line.strip_prefix('<') {
+                command
+                    .positional_names
+                    .push(rest.split('>').next().unwrap().to_owned());
+                command.positionals.push(choices(line));
+            } else if let Some(start) = line.find("--") {
+                let flag = line[start..].split("  ").next().unwrap();
+                let name = flag.split([' ', '[']).next().unwrap().to_owned();
+                // `--flag <VALUE>`: the name of the value.
+                let value_name = flag
+                    .split_once(" <")
+                    .map(|(_, rest)| rest.trim_end_matches('>').to_owned())
+                    .unwrap_or_default();
+                command.flags.push(Flag {
+                    value_name,
+                    takes_value: flag.contains(" <"),
+                    optional_value: flag.contains("[="),
+                    required: line.contains("(required") || one_of.contains(&name),
+                    choices: choices(line),
+                    name,
+                });
+            }
+        }
+        commands.push(command);
+    }
+    assert!(
+        commands.len() > 300,
+        "llms-full.txt has only {} commands",
+        commands.len()
+    );
+    commands
+}
