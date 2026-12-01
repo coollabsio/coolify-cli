@@ -49,6 +49,7 @@ Items marked **Breaking** can stop a script that works with v1.
 
 - **Plain HTTP needs `--insecure`.** **Breaking.** v1 sends the token over plain `http://` to any host. v2 does that only for `localhost` and loopback addresses. For a remote `http://` address, such as a default install on `http://IP:8000`, pass `--insecure` to `context add`, `context update`, or with `COOLIFY_URL`. A context that is already saved with `http://` keeps working.
 - **No token in arguments.** `--token -` reads the token from stdin. At a terminal, v2 asks for it and hides what you type.
+- **HTTPS certificates** come from the system's certificate store, as in v1, so a private CA that the machine trusts works. A Linux without a CA bundle uses built-in public roots.
 - **Redirects are not followed**, so the token never goes to another host. If your instance redirects `http://` to `https://`, save the `https://` address.
 
 ## Secrets

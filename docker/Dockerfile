@@ -5,8 +5,9 @@
 #   docker buildx build --platform linux/amd64,linux/arm64 \
 #     --file docker/Dockerfile <context>
 #
-# The binary is static and has its own TLS root certificates, so the image
-# needs no base system.
+# The binary is static and has its own public TLS root certificates, so the
+# image needs no base system. For a Coolify behind a private CA, mount the CA
+# file and set SSL_CERT_FILE to its path.
 FROM scratch
 ARG TARGETARCH
 COPY --chmod=0755 linux_${TARGETARCH}/coolify /usr/local/bin/coolify

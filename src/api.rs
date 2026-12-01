@@ -60,9 +60,40 @@ pub fn host_of(base: &str) -> String {
         .unwrap_or_else(|| base.to_owned())
 }
 
+/// Which certificates HTTPS trusts. The system's certificate store, when
+/// there is one, so a Coolify behind a private or company CA works as it
+/// does in a browser: always on macOS and Windows, and on Linux when a CA
+/// bundle is installed or `SSL_CERT_FILE` / `SSL_CERT_DIR` names one. A
+/// Linux without any (the Docker image, a bare container) gets the public
+/// roots that are built into the CLI.
+pub fn tls_config() -> ureq::tls::TlsConfig {
+    const BUNDLES: [&str; 5] = [
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+        "/etc/ssl/ca-bundle.pem",
+        "/etc/ssl/cert.pem",
+    ];
+    let named = ["SSL_CERT_FILE", "SSL_CERT_DIR"]
+        .iter()
+        .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()));
+    let system = cfg!(any(target_os = "macos", windows))
+        || named
+        || BUNDLES
+            .iter()
+            .any(|path| std::path::Path::new(path).exists());
+    let roots = if system {
+        ureq::tls::RootCerts::PlatformVerifier
+    } else {
+        ureq::tls::RootCerts::WebPki
+    };
+    ureq::tls::TlsConfig::builder().root_certs(roots).build()
+}
+
 fn agent(local: bool) -> Agent {
     // Redirects stay off: following one could send the token to another host.
     let mut builder = Agent::config_builder()
+        .tls_config(tls_config())
         .max_redirects(0)
         .http_status_as_error(false)
         .timeout_global(Some(TIMEOUT))

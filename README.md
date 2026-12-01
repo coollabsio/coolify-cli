@@ -235,6 +235,16 @@ docker run --rm -e COOLIFY_URL -e COOLIFY_TOKEN \
 
 To use saved contexts, mount the config folder at `/home/coolify/.config/coolify`. See [examples](examples/) for Compose, a Dockerfile, and CI.
 
+## HTTPS certificates
+
+The CLI trusts the certificates that your system trusts, so a Coolify behind a private or company certificate authority (CA) works when the CA is installed on the machine:
+
+- macOS and Windows: the system certificate store.
+- Linux: the installed CA bundle (for example from the `ca-certificates` package). `SSL_CERT_FILE=/path/to/ca.pem` names another file.
+- A Linux without any CA bundle, such as the Docker image, uses the public roots that are built into the CLI. For a private CA in the image, mount the CA file and set `SSL_CERT_FILE`.
+
+There is no option to turn certificate checks off.
+
 ## API schema
 
 [`openapi/coolify.json`](openapi/coolify.json) is a copy of [`openapi.json` from Coolify commit `7b3511c73`](https://github.com/coollabsio/coolify/blob/7b3511c73ff9f62863675c1f0ffd0c0f9a388e23/openapi.json). Tests check the CLI's API models against it. To update it, copy the file from a newer Coolify commit, change the commit link here, and run `cargo test --locked`.

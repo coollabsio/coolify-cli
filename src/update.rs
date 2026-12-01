@@ -122,6 +122,7 @@ pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
 fn agent(mirror: Option<&str>) -> Agent {
     let https_only = !mirror.is_some_and(|url| url.starts_with("http://"));
     Agent::config_builder()
+        .tls_config(crate::api::tls_config())
         .https_only(https_only)
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(300)))
