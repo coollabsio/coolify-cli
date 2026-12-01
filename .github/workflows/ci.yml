@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer push replaces the run of an older one, which frees its runners:
+# macOS runners are few.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -29,7 +31,9 @@ jobs:
     name: Test (${{ matrix.os }})
     strategy:
       matrix:
-        os: [ubuntu-24.04, macos-26, windows-2025]
+        # macos-latest, not one macOS version: GitHub fills it from its
+        # largest pool of runners, so the job doesn't wait for a free one.
+        os: [ubuntu-24.04, macos-latest, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -75,7 +79,7 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-24.04, asset: linux_amd64}
-          - {os: macos-26, asset: darwin_arm64}
+          - {os: macos-latest, asset: darwin_arm64}
           - {os: windows-2025, asset: windows_amd64}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
