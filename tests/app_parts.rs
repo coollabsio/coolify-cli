@@ -286,3 +286,56 @@ fn storage_update_takes_the_storage_as_an_argument() {
         json!({"uuid": "v1", "type": "persistent", "name": "data"})
     );
 }
+
+/// Only a service has parts, so only its storages take `--resource-uuid`.
+#[test]
+fn resource_uuid_is_for_service_storages() {
+    let f = Fixture::new("http://127.0.0.1:1");
+    for command in ["app", "database"] {
+        let args = [
+            command,
+            "storage",
+            "create",
+            "x1",
+            "--type",
+            "persistent",
+            "--mount-path",
+            "/data",
+            "--resource-uuid",
+            "p1",
+            "--context",
+            "second",
+        ];
+        let out = f.run(&args);
+        assert_eq!(out.status.code(), Some(2), "{command}");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("--resource-uuid is for the storages of a service"),
+            "{stderr}"
+        );
+    }
+    // For a service, the field goes out.
+    let (out, _, sent) = call(
+        &[
+            "service",
+            "storage",
+            "create",
+            "v1",
+            "--type",
+            "persistent",
+            "--mount-path",
+            "/data",
+            "--resource-uuid",
+            "p1",
+        ],
+        "",
+        "201 Created",
+        "{}",
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(json_body(&sent)["resource_uuid"], "p1");
+}

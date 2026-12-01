@@ -342,6 +342,16 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui) -> Result<()> {
 }
 
 fn create(owner: &Owner, args: CreateArgs, ui: Ui) -> Result<()> {
+    // Only a service has parts. Coolify refuses the field elsewhere.
+    if args.resource_uuid.is_some() && owner.path != "services" {
+        crate::conflict(
+            &format!("{} storage create", owner.command),
+            &format!(
+                "--resource-uuid is for the storages of a service; `{} storage create` doesn't take it",
+                owner.command
+            ),
+        );
+    }
     let mut body = Map::new();
     put(&mut body, "type", Some(args.kind));
     put(&mut body, "mount_path", Some(&args.mount_path));
