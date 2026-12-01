@@ -109,6 +109,13 @@ fn a_database_backup_goes_to_s3_and_comes_back() {
         status.starts_with("running").then_some(())
     });
 
+    // "Running" comes before PostgreSQL takes connections: wait for its
+    // last start line, or the backup fails with "starting up".
+    wait_for("start line in the logs", 3, || {
+        let logs = live.ok(format!("database logs {database} --lines 200"));
+        logs.contains("ready to accept connections").then_some(())
+    });
+
     let backup = live.create(format!(
         "database backup create {database} --frequency daily --save-s3 --s3-storage-uuid {storage} --backup-now"
     ));

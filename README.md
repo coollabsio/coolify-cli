@@ -62,6 +62,8 @@ The `tests/live_*.rs` files run the CLI against a real Coolify. Each file is one
 | `live_services` | A Docker Compose service with its parts, a one-click service, variables, tasks, tags, storages, move and clone, and a service that runs: each part stops and starts by itself, and a task runs in a container |
 | `live_servers` | The views of a server, destinations, tokens and storages that a provider refuses, and a server that is added, checked, and removed |
 | `live_inputs` | Strange and random text as names, identifiers, values, `.env` files, and field values: what Coolify takes must come back as it went in, and no output may break a table or a terminal |
+| `live_access` | Who may do what. A read token reads, and each change is refused with the name of the missing permission; secrets go only to a token with `read:sensitive`; deploying needs `deploy`; a second team does not see or reach what the first team has; the team commands with two teams and two members; an expired token |
+| `live_backups` | Backups to a real S3 storage (MinIO next to the test Coolify): a storage that works and one with a wrong secret, a database backup that is uploaded and restored from S3, and the backup of a volume |
 
 Each test makes its own `clitest-…` resources and deletes them, also when it fails. The tests are skipped unless `COOLIFY_LIVE=1` is set:
 
@@ -70,7 +72,7 @@ COOLIFY_LIVE=1 COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=… \
   cargo test --locked --test 'live_*' -- --test-threads=1
 ```
 
-The token needs the `root` ability. The tests that change the settings of the whole instance run only with `COOLIFY_LIVE_THROWAWAY=1`, and the server test needs the SSH key that the CI script makes. `LIVE_RANDOM` sets how many random texts each input test adds.
+The token needs the `root` ability. The tests that change the settings of the whole instance run only with `COOLIFY_LIVE_THROWAWAY=1`. Some tests need what only the CI script makes in the database of its Coolify, and end without a check elsewhere: the server test (an SSH key), the `access` group (tokens with fewer permissions and a second team), and the `backups` group (an S3 storage). `LIVE_RANDOM` sets how many random texts each input test adds.
 
 The [`Nightly`](.github/workflows/nightly.yml) workflow runs the same groups against the newest Coolify release, and the fuzz tests with 20000 cases each.
 
