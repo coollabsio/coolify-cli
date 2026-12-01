@@ -157,7 +157,7 @@ fn keys(owner: &Owner, target: &Target, ui: Ui, json: bool) -> Result<()> {
         .as_array()
         .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
     for key in keys.iter().filter_map(Value::as_str) {
-        outln!("{}", key.escape_debug());
+        outln!("{}", crate::resource::safe(key));
     }
     Ok(())
 }

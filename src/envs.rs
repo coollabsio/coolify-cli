@@ -345,7 +345,7 @@ fn get(owner: &Owner, target: &Target, key: &str, ui: Ui, json: bool) -> Result<
 fn cell(value: &Value) -> String {
     match value {
         Value::Null => String::new(),
-        Value::String(text) => text.escape_debug().to_string(),
+        Value::String(text) => resource::safe(text),
         other => other.to_string(),
     }
 }

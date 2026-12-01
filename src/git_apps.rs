@@ -366,7 +366,7 @@ fn show(app: &App, base: &str, fields: &[Column], ui: Ui, json: bool) -> Result<
                 c.header.to_owned(),
                 found[c.key].as_str().map_or_else(
                     || found[c.key].to_string().replace("null", ""),
-                    |s| s.escape_debug().to_string(),
+                    crate::resource::safe,
                 ),
             ]
         })

@@ -70,11 +70,7 @@ fn create(
         (Method::POST, path, Some(Value::Object(body))),
     )?;
     if answer["uuid"].as_str().is_none() {
-        let message = answer["message"]
-            .as_str()
-            .unwrap_or("no server was added")
-            .escape_debug()
-            .to_string();
+        let message = answer["message"].as_str().unwrap_or("no server was added");
         return Err(Error::api(format!(
             "{provider} didn't create a server yet: {message}"
         )));

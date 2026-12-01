@@ -329,9 +329,7 @@ pub fn cloud_token(command: CloudToken, ui: Ui, json: bool) -> Result<()> {
             if answer["valid"] == false {
                 let message = answer["message"]
                     .as_str()
-                    .unwrap_or("The provider rejected it.")
-                    .escape_debug()
-                    .to_string();
+                    .unwrap_or("The provider rejected it.");
                 return Err(Error::auth(format!(
                     "Cloud token {} doesn't work: {message}",
                     target.uuid

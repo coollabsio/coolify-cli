@@ -94,8 +94,7 @@ pub fn run(command: Registry, ui: Ui, json: bool) -> Result<()> {
             })?;
             if let Some(error) = value["error"].as_str() {
                 ui.warn(&Error::api(format!(
-                    "Coolify couldn't read all logins: {}",
-                    error.escape_debug()
+                    "Coolify couldn't read all logins: {error}"
                 )));
             }
             let noun = Noun("registry login", "registry logins");

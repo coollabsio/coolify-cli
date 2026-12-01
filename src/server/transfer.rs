@@ -166,7 +166,7 @@ pub fn host_key(command: HostKey, ui: Ui, json: bool) -> Result<()> {
     )?;
     if !json && let Some(prints) = answer["ssh_host_key_fingerprints"].as_array() {
         for print in prints.iter().filter_map(Value::as_str) {
-            ui.note(&print.escape_debug().to_string());
+            ui.note(&crate::resource::safe(print));
         }
     }
     Ok(())

@@ -160,14 +160,34 @@ fn lookup<'a>(value: &'a Value, key: &str) -> &'a Value {
     key.split('.').fold(value, |value, part| &value[part])
 }
 
-/// One table cell. Text is escaped, so a value can't break the table or
-/// send control codes to the terminal.
+/// Server text made safe for one line of a terminal or a table: control
+/// characters and bidi overrides become escapes (`\t`, `\n`, `\u{1b}`),
+/// so text can't break a row or control the terminal. Everything else,
+/// quotes and backslashes too, stays as it is.
+pub fn safe(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        let bidi = matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+        if c.is_control() || bidi {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// One table cell. Text is made `safe`; an object shows its name when it
+/// has one (a resource that uses something), else its JSON.
 fn cell(value: &Value) -> String {
     match value {
         Value::Null => String::new(),
-        Value::String(text) => text.escape_debug().to_string(),
+        Value::String(text) => safe(text),
         Value::Array(items) => items.iter().map(cell).collect::<Vec<_>>().join(", "),
-        Value::Object(_) => value.to_string().escape_debug().to_string(),
+        Value::Object(map) => match map.get("name").and_then(Value::as_str) {
+            Some(name) => safe(name),
+            None => safe(&value.to_string()),
+        },
         other => other.to_string(),
     }
 }
@@ -350,12 +370,7 @@ pub fn auto_table(ui: Ui, label: &str, noun: &Noun, items: &[Value]) {
     keys.truncate(7);
     let header: Vec<String> = keys
         .iter()
-        .map(|k| {
-            k.escape_debug()
-                .to_string()
-                .replace('_', " ")
-                .to_uppercase()
-        })
+        .map(|k| safe(k).replace('_', " ").to_uppercase())
         .collect();
     let header: Vec<&str> = header.iter().map(String::as_str).collect();
     if ui.rich() {
@@ -394,7 +409,7 @@ pub fn show_all(
     }
     let rows: Vec<Vec<String>> = object
         .iter()
-        .map(|(key, value)| vec![key.escape_debug().to_string(), cell(value)])
+        .map(|(key, value)| vec![safe(key), cell(value)])
         .collect();
     ui.table(&["FIELD", "VALUE"], &rows);
     Ok(())
@@ -650,6 +665,15 @@ mod tests {
     #[test]
     fn cells_are_one_safe_line() {
         assert_eq!(cell(&json!("a\tb\x1b")), "a\\tb\\u{1b}");
+        assert_eq!(
+            cell(&json!("localhost's \"key\" C:\\x")),
+            "localhost's \"key\" C:\\x"
+        );
+        assert_eq!(cell(&json!("a\u{202e}b")), "a\\u{202e}b");
+        assert_eq!(
+            cell(&json!([{"name": "db", "link": "x"}, {"id": 1}])),
+            "db, {\"id\":1}"
+        );
         assert_eq!(
             cell(&json!(["a.example", "b.example"])),
             "a.example, b.example"

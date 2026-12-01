@@ -351,16 +351,13 @@ pub fn list(client: Client, label: &str, ui: Ui, json: bool) -> Result<()> {
     let rows: Vec<_> = projects
         .iter()
         .map(|p| {
-            let (uuid, name) = (p.uuid.escape_debug(), p.name.escape_debug());
-            let description = p.description.as_deref().unwrap_or("").escape_debug();
+            let safe = crate::resource::safe;
+            let (uuid, name) = (safe(&p.uuid), safe(&p.name));
+            let description = safe(p.description.as_deref().unwrap_or(""));
             if ui.rich() {
-                vec![
-                    name.to_string(),
-                    paint(&uuid.to_string(), Tone::Dim),
-                    description.to_string(),
-                ]
+                vec![name, paint(&uuid, Tone::Dim), description]
             } else {
-                vec![uuid.to_string(), name.to_string(), description.to_string()]
+                vec![uuid, name, description]
             }
         })
         .collect();
