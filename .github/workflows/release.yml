@@ -1,4 +1,8 @@
 name: Release
+
+# A pushed version tag (v1.2.3, v1.2.3-alpha.1) on a commit of main releases the CLI: the tag
+# is checked, then every check of the CI workflow runs, then the archives are built, signed,
+# and published. RELEASING.md has the steps for a person.
 on:
   push:
     tags: ['v*']
@@ -18,7 +22,59 @@ defaults:
     shell: bash
 
 jobs:
+  # Before anything is built: the tag must be a release that RELEASING.md allows.
+  plan:
+    name: Check the tag
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The history, to see that the tag is on main.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|rc)\.[0-9]+)?$ ]]; then
+            echo "::error::$TAG is not a version tag (v1.2.3, v1.2.3-alpha.1, v1.2.3-rc.1)"
+            exit 1
+          fi
+          # Only commits of main are released.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG is not on main"
+            exit 1
+          fi
+          cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [ "$cargo_version" != "$version" ]; then
+            echo "::error::The tag is $TAG, but Cargo.toml has version $cargo_version"
+            exit 1
+          fi
+          # CHANGELOG.md has a dated section for the version (not "(Unreleased)").
+          heading="$(awk -v h="## $version (" 'index($0, h) == 1 { print; exit }' CHANGELOG.md)"
+          if [ -z "$heading" ] || [ "$heading" = "## $version (Unreleased)" ]; then
+            echo "::error::CHANGELOG.md has no dated \"## $version (date)\" section"
+            exit 1
+          fi
+          # That section is the text of the release.
+          awk -v h="## $version (" '
+            index($0, h) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+
   ci:
+    needs: plan
     permissions:
       contents: read
     uses: $/.github/workflows/ci.yml
@@ -166,13 +222,18 @@ jobs:
             --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             checksums.txt
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release-notes
+          path: notes
       - name: Publish verified archives
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); fi
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes/release-notes.md "${flags[@]}"
 
   image:
     name: Container image

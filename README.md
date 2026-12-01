@@ -21,9 +21,9 @@ The scripts download a release from GitHub and install it only if its SHA-256 ma
 - Linux and macOS: `/usr/local/bin` if you can write to it, else `~/.local/bin`.
 - Windows: `%LOCALAPPDATA%\Programs\coolify`, which the script adds to your user `PATH`.
 
-The default is the latest stable release, or the newest pre-release if there is no stable release yet. To pin a version, use `sh -s -- --version 0.1.0-alpha.1` or set `COOLIFY_VERSION`. To choose the folder, use `--dir` or `COOLIFY_INSTALL_DIR`. For a reproducible install, load the script from the release tag instead of `main`.
+The default is the latest stable release, or the newest pre-release if there is no stable release yet. To pin a version, use `sh -s -- --version 0.1.0-alpha.2` or set `COOLIFY_VERSION`. To choose the folder, use `--dir` or `COOLIFY_INSTALL_DIR`. For a reproducible install, load the script from the release tag instead of `main`.
 
-Each release is signed without a stored key ([Sigstore](https://www.sigstore.dev) keyless signing): the release workflow signs `checksums.txt` with its GitHub identity. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the install scripts and `coolify update` check that signature, and stop if it isn't valid. Without cosign they check the SHA-256 only and say so. To insist on the signature, set `COOLIFY_REQUIRE_SIGNATURE=1` for the scripts, or use `coolify update --require-signature`. Releases up to 0.1.0-alpha.1 have no signature.
+Each release is signed without a stored key ([Sigstore](https://www.sigstore.dev) keyless signing): the release workflow signs `checksums.txt` with its GitHub identity. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the install scripts and `coolify update` check that signature, and stop if it isn't valid. Without cosign they check the SHA-256 only and say so. To insist on the signature, set `COOLIFY_REQUIRE_SIGNATURE=1` for the scripts, or use `coolify update --require-signature`. Releases up to 0.1.0-alpha.2 have no signature.
 
 To check a download by hand:
 
@@ -300,7 +300,7 @@ Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghc
 
 ```sh
 docker run --rm -e COOLIFY_URL -e COOLIFY_TOKEN \
-  ghcr.io/shadowarcanist/coolify-cli-v2:0.1.0-alpha.1 project list
+  ghcr.io/shadowarcanist/coolify-cli-v2:0.1.0-alpha.2 project list
 ```
 
 To use saved contexts, mount the config folder at `/home/coolify/.config/coolify`. See [examples](examples/) for Compose, a Dockerfile, and CI.
@@ -340,7 +340,9 @@ A failed command says what went wrong in plain words on stderr, for example `Tha
 
 ## Releases
 
-A Git tag matching `v<Cargo.toml version>` starts the release workflow. It tests and packages the CLI for Linux, macOS, and Windows on x86-64 and ARM64. Linux binaries are static (musl), and Windows binaries need no Visual C++ runtime. Each release includes a CycloneDX SBOM, SHA-256 checksums, and GitHub artifact attestations. The publish job uses the `release` environment, so you can require an approval in the repository settings.
+[`RELEASING.md`](RELEASING.md) has the plan for versions, releases, and the supported Coolify versions, and [`CHANGELOG.md`](CHANGELOG.md) has what each release changed.
+
+A signed Git tag `v<Cargo.toml version>` on a commit of `main` starts the release workflow. It refuses a tag without a dated section in `CHANGELOG.md`. It tests and packages the CLI for Linux, macOS, and Windows on x86-64 and ARM64. Linux binaries are static (musl), and Windows binaries need no Visual C++ runtime. Each release includes a CycloneDX SBOM, SHA-256 checksums, and GitHub artifact attestations. The publish job uses the `release` environment, so you can require an approval in the repository settings.
 
 ## License
 
