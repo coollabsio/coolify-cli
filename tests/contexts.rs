@@ -176,3 +176,83 @@ fn pretty_is_indented_json() {
     let out = f.run(&["context", "get", "missing", "--format", "pretty"]);
     assert_eq!(String::from_utf8_lossy(&out.stderr).lines().count(), 1);
 }
+
+/// Many CLI processes change the config at the same time. The file is
+/// always whole JSON, keeps every context and every field that the CLI
+/// does not know, and has one active context at the end.
+#[test]
+fn writers_at_the_same_time_keep_the_config_whole() {
+    let f = Fixture::new("https://two.invalid");
+    let home = f.home.path().to_owned();
+    let writers: Vec<_> = (0..16)
+        .map(|n| {
+            let home = home.clone();
+            std::thread::spawn(move || {
+                let args: Vec<String> = match n % 4 {
+                    0 => vec!["context".into(), "use".into(), "first".into()],
+                    1 => vec!["context".into(), "use".into(), "second".into()],
+                    2 => vec![
+                        "context".into(),
+                        "update".into(),
+                        "first".into(),
+                        "--name".into(),
+                        "first".into(),
+                    ],
+                    _ => vec!["style".into(), "minimal".into()],
+                };
+                std::process::Command::new(env!("CARGO_BIN_EXE_coolify"))
+                    .args(&args)
+                    .env("HOME", &home)
+                    .env("APPDATA", &home)
+                    .env_remove("COOLIFY_URL")
+                    .env_remove("COOLIFY_TOKEN")
+                    .output()
+                    .unwrap()
+            })
+        })
+        .collect();
+    // A reader in the middle of the writes never sees half a file.
+    for _ in 0..10 {
+        let out = f.run(&["context", "list", "--format", "json"]);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    for writer in writers {
+        let out = writer.join().unwrap();
+        // Each writer waits for its turn and then works.
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    let doc = f.read();
+    let instances = doc["instances"].as_array().unwrap();
+    assert_eq!(instances.len(), 2, "{doc}");
+    assert_eq!(
+        instances.iter().filter(|i| i["default"] == true).count(),
+        1,
+        "{doc}"
+    );
+    assert_eq!(instances[0]["token"], "first-secret");
+    assert_eq!(instances[1]["token"], "second-secret");
+    assert_eq!(
+        doc["future"],
+        serde_json::json!([1, 2]),
+        "an unknown field is gone"
+    );
+    assert_eq!(instances[1]["extra"]["enabled"], true);
+    let prefs: Value =
+        serde_json::from_slice(&fs::read(f.path.with_file_name("cli.json")).unwrap()).unwrap();
+    assert_eq!(prefs["style"], "minimal");
+    // No temporary file or lock is left for the next command to trip on.
+    let left: Vec<String> = fs::read_dir(f.path.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.contains(".tmp"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}
