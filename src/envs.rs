@@ -546,6 +546,19 @@ fn parse_env(text: &str) -> Result<Vec<(String, String)>> {
         if key.is_empty() {
             return Err(Error::config(format!("Line {} has no key.", number + 1)));
         }
+        // The rule of Coolify for a key. A line that breaks it is mostly not
+        // a `KEY=value` line at all, and Coolify would refuse the whole file.
+        let is_name = key.chars().enumerate().all(|(index, c)| {
+            c == '_' || c.is_ascii_alphabetic() || (index > 0 && (c.is_ascii_digit() || c == '.'))
+        });
+        if !is_name {
+            let shown: String = resource::safe(key).chars().take(40).collect();
+            return Err(Error::config(format!(
+                "Line {} doesn't start with a variable name: {shown}",
+                number + 1
+            ))
+            .hint("A name has letters, digits, `_`, and `.`, and doesn't start with a digit."));
+        }
         let value = value.trim_start();
         let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''));
         let value = match quote {
@@ -612,6 +625,27 @@ mod tests {
         );
         assert!(parse_env("NOEQUALS\n").is_err());
         assert!(parse_env("=x\n").is_err());
+        // A key is a variable name, as Coolify checks it.
+        for bad in [
+            "MY KEY=x",
+            "1BAD=x",
+            "A-B=x",
+            "$A=x",
+            "ÜNI=x",
+            "\"Q\"=x",
+            "A\u{1b}=x",
+        ] {
+            let error = parse_env(&format!("OK=1\n{bad}\n")).unwrap_err();
+            assert!(
+                error
+                    .message()
+                    .starts_with("Line 2 doesn't start with a variable name"),
+                "{bad}: {}",
+                error.message()
+            );
+            assert!(!error.message().contains('\u{1b}'), "{bad}");
+        }
+        assert!(parse_env("_a.b1=x\nexport lower=y\n").is_ok());
         assert!(parse_env("A=\"open\n").is_err());
     }
 
