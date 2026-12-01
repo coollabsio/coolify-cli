@@ -192,18 +192,17 @@ fn fetch(client: &Client, label: &str, ui: Ui, base: &str) -> Result<Vec<Value>>
 /// two variables with one key: the normal one, and the one for preview
 /// deployments (Coolify makes that copy of each new variable). A key
 /// means the normal one, and the other one with `--preview`.
-fn find(items: Vec<Value>, key: &str, preview: bool, owner: &Owner, uuid: &str) -> Result<Value> {
+fn find(items: &[Value], key: &str, preview: bool, owner: &Owner, uuid: &str) -> Result<Value> {
+    if let Some(item) = items.iter().find(|item| item["uuid"] == key) {
+        return Ok(item.clone());
+    }
     let is_preview = |item: &Value| item["is_preview"].as_bool().unwrap_or(false);
-    let found = items
+    if let Some(item) = items
         .iter()
-        .position(|item| item["uuid"] == key)
-        .or_else(|| {
-            items
-                .iter()
-                .position(|item| item["key"] == key && is_preview(item) == preview)
-        });
-    if let Some(index) = found {
-        return Ok(items.into_iter().nth(index).unwrap_or_default());
+        .find(|item| item["key"] == key && is_preview(item) == preview)
+    {
+        only_one(items, key, preview, owner, uuid)?;
+        return Ok(item.clone());
     }
     let command = owner.command;
     let hint = if !items.iter().any(|item| item["key"] == key) {
@@ -219,6 +218,32 @@ fn find(items: Vec<Value>, key: &str, preview: bool, owner: &Owner, uuid: &str) 
         "variable"
     };
     Err(Error::not_found(format!("There's no {kind} {key} on {command} {uuid}.")).hint(hint))
+}
+
+/// Refuses a key that is there more than once. Coolify looks for the key
+/// and then adds the variable, without a lock: two clients that add a key
+/// at the same moment can both add it. A command by key would then work on
+/// one of them, and the user could not know which.
+fn only_one(items: &[Value], key: &str, preview: bool, owner: &Owner, uuid: &str) -> Result<()> {
+    let uuids: Vec<&str> = items
+        .iter()
+        .filter(|item| {
+            item["key"] == key && item["is_preview"].as_bool().unwrap_or(false) == preview
+        })
+        .filter_map(|item| item["uuid"].as_str())
+        .collect();
+    if uuids.len() < 2 {
+        return Ok(());
+    }
+    let command = owner.command;
+    Err(Error::api(format!(
+        "{key} is there {} times on {command} {uuid}: {}.",
+        uuids.len(),
+        uuids.join(", ")
+    ))
+    .hint(format!(
+        "Delete the ones that you don't want by UUID: coolify {command} env delete {uuid} <variable-uuid>."
+    )))
 }
 
 /// `--preview` is for application variables: services and databases have
@@ -270,14 +295,19 @@ pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
             // The API finds the variable by its key, so a UUID becomes a key.
             let (client, label) = crate::client(&target.api)?;
             let base = format!("/{}/{}", owner.path, target.uuid);
+            let items = fetch(&client, &label, ui, &base)?;
             let item = find(
-                fetch(&client, &label, ui, &base)?,
+                &items,
                 &key,
                 options.preview.unwrap_or(false),
                 owner,
                 &target.uuid,
             )?;
             let key = item["key"].as_str().unwrap_or(&key).to_owned();
+            // Also for a UUID: Coolify would change the first variable with
+            // this key, which may be another one.
+            let kind = item["is_preview"].as_bool().unwrap_or(false);
+            only_one(&items, &key, kind, owner, &target.uuid)?;
             let mut body = Map::new();
             put(&mut body, "key", Some(&key));
             put(&mut body, "value", Some(resource::value_or_stdin(&text)?));
@@ -308,7 +338,7 @@ pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&target.api)?;
             let base = format!("/{}/{}", owner.path, target.uuid);
             let item = find(
-                fetch(&client, &label, ui, &base)?,
+                &fetch(&client, &label, ui, &base)?,
                 &key,
                 preview,
                 owner,
@@ -363,7 +393,7 @@ fn get(owner: &Owner, target: &Target, key: &str, preview: bool, ui: Ui) -> Resu
     let (client, label) = crate::client(&target.api)?;
     let base = format!("/{}/{}", owner.path, target.uuid);
     let mut item = find(
-        fetch(&client, &label, ui, &base)?,
+        &fetch(&client, &label, ui, &base)?,
         key,
         preview,
         owner,

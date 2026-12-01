@@ -1,3 +1,12 @@
+## 0.1.0-alpha.4 (Unreleased)
+
+BUG FIXES:
+
+* `env get`, `env update`, and `env delete`: a key that is there more than once is not
+  guessed. Coolify can add a variable twice when two clients add it at the same moment. The
+  command now names the UUID of each one and changes nothing; `env delete` with a UUID
+  removes the one that is not wanted.
+
 ## 0.1.0-alpha.3 (2026-12-01)
 
 NOTES:

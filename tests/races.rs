@@ -91,6 +91,70 @@ fn a_variable_goes_away_before_the_change() {
     }
 }
 
+/// Two clients added one key at the same moment, and Coolify kept both
+/// (seen on a real Coolify). A command by key can't know which one is
+/// meant: it says so with both UUIDs and changes nothing. A delete by UUID
+/// repairs it.
+#[test]
+fn a_key_that_is_there_twice_is_never_guessed() {
+    const TWICE: &str = r#"[
+        {"uuid":"t1","key":"TOKEN_URL","value":"one","is_preview":false},
+        {"uuid":"t2","key":"TOKEN_URL","value":"two","is_preview":false},
+        {"uuid":"p1","key":"TOKEN_URL","value":"one","is_preview":true},
+        {"uuid":"o1","key":"OTHER","value":"x","is_preview":false}]"#;
+    let list = || {
+        (
+            "GET /api/v1/applications/a1/envs",
+            response("200 OK", TWICE.as_bytes()),
+        )
+    };
+    for args in [
+        &["app", "env", "get", "a1", "TOKEN_URL"][..],
+        &["app", "env", "update", "a1", "TOKEN_URL", "--value", "new"],
+        &["app", "env", "delete", "a1", "TOKEN_URL", "--yes"],
+        // Coolify changes a variable by its key, so a UUID doesn't help here.
+        &["app", "env", "update", "a1", "t2", "--value", "new"],
+    ] {
+        let (out, requests) = race(args, "", vec![list()]);
+        let said = stderr(&out);
+        assert_eq!(out.status.code(), Some(1), "{args:?}: {said}");
+        assert!(
+            said.contains("TOKEN_URL is there 2 times"),
+            "{args:?}: {said}"
+        );
+        assert!(said.contains("t1, t2"), "{args:?}: {said}");
+        assert!(
+            said.contains("env delete a1 <variable-uuid>"),
+            "{args:?}: {said}"
+        );
+        assert_eq!(requests.len(), 1, "{args:?} sent a change");
+        assert!(out.stdout.is_empty(), "{args:?} said that it worked");
+    }
+    // The preview variable and the other key are there once: no refusal.
+    for args in [
+        &["app", "env", "get", "a1", "TOKEN_URL", "--preview"][..],
+        &["app", "env", "get", "a1", "OTHER"],
+        &["app", "env", "get", "a1", "t2"],
+    ] {
+        let (out, _) = race(args, "", vec![list()]);
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {}", stderr(&out));
+    }
+    // The repair: a delete by UUID removes exactly that one.
+    let (out, requests) = race(
+        &["app", "env", "delete", "a1", "t2", "--yes"],
+        "",
+        vec![
+            list(),
+            (
+                "DELETE /api/v1/applications/a1/envs/t2",
+                response("200 OK", br#"{"message":"Environment variable deleted."}"#),
+            ),
+        ],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(requests[1].0, "DELETE /api/v1/applications/a1/envs/t2");
+}
+
 /// Someone adds the same key while a variable is created: the CLI says
 /// that it is there now, and how to change it.
 #[test]
