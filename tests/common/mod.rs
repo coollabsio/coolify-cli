@@ -99,149 +99,41 @@ pub fn response(status: &str, body: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Serves one response on a loopback port and returns the URL and the
-/// request head. The server gives up after 10 seconds, so a CLI that never
+/// One request, as the test server read it.
+struct Seen {
+    /// The request line and the headers.
+    head: Vec<String>,
+    body: String,
+}
+
+impl Seen {
+    /// `METHOD /path`, without the HTTP version.
+    fn line(&self) -> String {
+        self.head[0].trim_end_matches(" HTTP/1.1").to_owned()
+    }
+}
+
+/// Starts a server on a loopback port that answers `count` requests, one
+/// connection each. `answer` gives the reply to request number `n`, and
+/// `finish` turns the requests into what the test wants back. The server
+/// gives up after 15 seconds without a request, so a CLI that never
 /// connects fails the test instead of hanging it.
-pub fn serve(response: Vec<u8>) -> (String, thread::JoinHandle<Vec<String>>) {
-    let server = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/", server.local_addr().unwrap());
-    server.set_nonblocking(true).unwrap();
-    let handle = thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let stream = loop {
-            match server.accept() {
-                Ok((stream, _)) => break stream,
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline => {
-                    thread::sleep(Duration::from_millis(10));
-                }
-                Err(e) => panic!("the CLI sent no request: {e}"),
-            }
-        };
-        stream.set_nonblocking(false).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
-            .unwrap();
-        let head = BufReader::new(&stream)
-            .lines()
-            .map(Result::unwrap)
-            .take_while(|line| !line.is_empty())
-            .collect();
-        // The CLI can close the connection early, for example on a large body.
-        (&stream).write_all(&response).ok();
-        head
-    });
-    (url, handle)
-}
-
-/// Like `serve`, but also reads the request body (by its Content-Length)
-/// and returns it after the head.
-pub fn serve_body(response: Vec<u8>) -> (String, thread::JoinHandle<(Vec<String>, String)>) {
-    let server = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", server.local_addr().unwrap());
-    server.set_nonblocking(true).unwrap();
-    let handle = thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let stream = loop {
-            match server.accept() {
-                Ok((stream, _)) => break stream,
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline => {
-                    thread::sleep(Duration::from_millis(10));
-                }
-                Err(e) => panic!("the CLI sent no request: {e}"),
-            }
-        };
-        stream.set_nonblocking(false).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
-            .unwrap();
-        let mut reader = BufReader::new(&stream);
-        let mut head = Vec::new();
-        loop {
-            let mut line = String::new();
-            reader.read_line(&mut line).unwrap();
-            let line = line.trim_end().to_owned();
-            if line.is_empty() {
-                break;
-            }
-            head.push(line);
-        }
-        let length = head
-            .iter()
-            .find_map(|h| {
-                let (name, value) = h.split_once(':')?;
-                name.eq_ignore_ascii_case("content-length")
-                    .then(|| value.trim().parse::<usize>().unwrap())
-            })
-            .unwrap_or(0);
-        let mut body = vec![0; length];
-        io::Read::read_exact(&mut reader, &mut body).unwrap();
-        (&stream).write_all(&response).ok();
-        (head, String::from_utf8(body).unwrap())
-    });
-    (url, handle)
-}
-
-/// Serves one response per request, chosen by path, for `count` requests.
-/// Returns the request heads in order. Like `serve`, it gives up after 10
-/// seconds without a request.
-pub fn serve_routes(
-    routes: Vec<(&'static str, Vec<u8>)>,
+///
+/// It always reads the whole request, body included, before it answers: a
+/// server that closes a socket with unread bytes resets the connection on
+/// Windows.
+fn start<T: Send + 'static>(
     count: usize,
-) -> (String, thread::JoinHandle<Vec<Vec<String>>>) {
+    mut answer: impl FnMut(usize, &Seen) -> Vec<u8> + Send + 'static,
+    finish: impl FnOnce(Vec<Seen>) -> T + Send + 'static,
+) -> (String, thread::JoinHandle<T>) {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", server.local_addr().unwrap());
     server.set_nonblocking(true).unwrap();
     let handle = thread::spawn(move || {
-        let mut heads = Vec::new();
-        while heads.len() < count {
-            let deadline = Instant::now() + Duration::from_secs(10);
-            let stream = loop {
-                match server.accept() {
-                    Ok((stream, _)) => break stream,
-                    Err(e)
-                        if e.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
-                    {
-                        thread::sleep(Duration::from_millis(10));
-                    }
-                    Err(e) => panic!("the CLI sent {} of {count} requests: {e}", heads.len()),
-                }
-            };
-            stream.set_nonblocking(false).unwrap();
-            stream
-                .set_read_timeout(Some(Duration::from_secs(10)))
-                .unwrap();
-            let head: Vec<String> = BufReader::new(&stream)
-                .lines()
-                .map(Result::unwrap)
-                .take_while(|line| !line.is_empty())
-                .collect();
-            let path = head[0].split(' ').nth(1).unwrap_or_default().to_owned();
-            let (_, reply) = routes
-                .iter()
-                .find(|(p, _)| *p == path)
-                .unwrap_or_else(|| panic!("unexpected request: {path}"));
-            (&stream).write_all(reply).ok();
-            heads.push(head);
-        }
-        heads
-    });
-    (url, handle)
-}
-
-/// Serves `count` requests. Each request gets the reply of the route whose
-/// key is its `METHOD /path` (with the query). Returns each request line and
-/// body, in order. Like `serve`, it gives up after 10 seconds.
-pub fn serve_requests(
-    routes: Vec<(&'static str, Vec<u8>)>,
-    count: usize,
-) -> (String, thread::JoinHandle<Vec<(String, String)>>) {
-    let server = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", server.local_addr().unwrap());
-    server.set_nonblocking(true).unwrap();
-    let handle = thread::spawn(move || {
-        let mut seen = Vec::new();
+        let mut seen: Vec<Seen> = Vec::new();
         while seen.len() < count {
-            let deadline = Instant::now() + Duration::from_secs(10);
+            let deadline = Instant::now() + Duration::from_secs(15);
             let stream = loop {
                 match server.accept() {
                     Ok((stream, _)) => break stream,
@@ -278,17 +170,103 @@ pub fn serve_requests(
                 .unwrap_or(0);
             let mut body = vec![0; length];
             io::Read::read_exact(&mut reader, &mut body).unwrap();
-            let line = head[0].trim_end_matches(" HTTP/1.1").to_owned();
-            let (_, reply) = routes
-                .iter()
-                .find(|(key, _)| *key == line)
-                .unwrap_or_else(|| panic!("unexpected request: {line}"));
-            (&stream).write_all(reply).ok();
-            seen.push((line, String::from_utf8(body).unwrap()));
+            let request = Seen {
+                head,
+                body: String::from_utf8(body).unwrap(),
+            };
+            // The CLI can close the connection early, for example on a large body.
+            (&stream).write_all(&answer(seen.len(), &request)).ok();
+            seen.push(request);
         }
-        seen
+        finish(seen)
     });
     (url, handle)
+}
+
+/// Serves one response and returns the URL (with a trailing slash) and
+/// the request head.
+pub fn serve(response: Vec<u8>) -> (String, thread::JoinHandle<Vec<String>>) {
+    let (url, handle) = start(
+        1,
+        move |_, _| response.clone(),
+        |mut seen| seen.remove(0).head,
+    );
+    (format!("{url}/"), handle)
+}
+
+/// Like `serve`, but also returns the request body after the head.
+pub fn serve_body(response: Vec<u8>) -> (String, thread::JoinHandle<(Vec<String>, String)>) {
+    start(
+        1,
+        move |_, _| response.clone(),
+        |mut seen| {
+            let request = seen.remove(0);
+            (request.head, request.body)
+        },
+    )
+}
+
+/// Runs one command with `--context second` against a server that gives
+/// one answer. Returns the output, the request line (`METHOD /path
+/// HTTP/1.1`), and the request body.
+pub fn exchange(args: &[&str], stdin: &str, status: &str, body: &str) -> (Output, String, String) {
+    let (url, server) = serve_body(response(status, body.as_bytes()));
+    let f = Fixture::new(&url);
+    let mut args = args.to_vec();
+    args.extend(["--context", "second"]);
+    let out = f.run_with_stdin(&args, &[], stdin);
+    let (head, sent) = server.join().unwrap();
+    (out, head[0].clone(), sent)
+}
+
+/// Serves one response per request, chosen by path, for `count` requests.
+/// Returns the request heads in order.
+pub fn serve_routes(
+    routes: Vec<(&'static str, Vec<u8>)>,
+    count: usize,
+) -> (String, thread::JoinHandle<Vec<Vec<String>>>) {
+    let answer = move |_, request: &Seen| {
+        let path = request.head[0].split(' ').nth(1).unwrap_or_default();
+        let (_, reply) = routes
+            .iter()
+            .find(|(p, _)| *p == path)
+            .unwrap_or_else(|| panic!("unexpected request: {path}"));
+        reply.clone()
+    };
+    start(count, answer, |seen| {
+        seen.into_iter().map(|r| r.head).collect()
+    })
+}
+
+/// Serves `count` requests. Each request gets the reply of the route whose
+/// key is its `METHOD /path` (with the query). Returns each request line and
+/// body, in order.
+pub fn serve_requests(
+    routes: Vec<(&'static str, Vec<u8>)>,
+    count: usize,
+) -> (String, thread::JoinHandle<Vec<(String, String)>>) {
+    let answer = move |_, request: &Seen| {
+        let line = request.line();
+        let (_, reply) = routes
+            .iter()
+            .find(|(key, _)| *key == line)
+            .unwrap_or_else(|| panic!("unexpected request: {line}"));
+        reply.clone()
+    };
+    start(count, answer, |seen| {
+        seen.into_iter().map(|r| (r.line(), r.body)).collect()
+    })
+}
+
+/// Answers one request after the other with `responses`, in order, and
+/// returns the first line of each request.
+pub fn serve_sequence(responses: Vec<Vec<u8>>) -> (String, thread::JoinHandle<Vec<String>>) {
+    let count = responses.len();
+    start(
+        count,
+        move |n, _| responses[n].clone(),
+        |seen| seen.into_iter().map(|r| r.head[0].clone()).collect(),
+    )
 }
 
 /// A healthy Coolify: health, version, and team.
@@ -310,42 +288,4 @@ pub fn json_error(output: &Output) -> (String, String) {
         error["error"]["kind"].as_str().unwrap().to_owned(),
         error["error"]["message"].as_str().unwrap().to_owned(),
     )
-}
-
-/// Answers one request after the other with `responses`, in order, and
-/// returns the first line of each request.
-pub fn serve_sequence(responses: Vec<Vec<u8>>) -> (String, thread::JoinHandle<Vec<String>>) {
-    let server = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", server.local_addr().unwrap());
-    server.set_nonblocking(true).unwrap();
-    let handle = thread::spawn(move || {
-        let mut lines = Vec::new();
-        for response in responses {
-            let deadline = Instant::now() + Duration::from_secs(15);
-            let stream = loop {
-                match server.accept() {
-                    Ok((stream, _)) => break stream,
-                    Err(e)
-                        if e.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
-                    {
-                        thread::sleep(Duration::from_millis(10));
-                    }
-                    Err(e) => panic!("the CLI sent {} requests: {e}", lines.len()),
-                }
-            };
-            stream.set_nonblocking(false).unwrap();
-            stream
-                .set_read_timeout(Some(Duration::from_secs(10)))
-                .unwrap();
-            let head: Vec<String> = BufReader::new(&stream)
-                .lines()
-                .map(Result::unwrap)
-                .take_while(|line| !line.is_empty())
-                .collect();
-            (&stream).write_all(&response).ok();
-            lines.push(head[0].clone());
-        }
-        lines
-    });
-    (url, handle)
 }

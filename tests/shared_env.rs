@@ -1,21 +1,16 @@
 mod common;
 
-use common::{Fixture, response, serve_body};
+use common::Fixture;
 use serde_json::{Value, json};
 
 fn call(args: &[&str], stdin: &str, body: &str) -> (std::process::Output, String, String) {
-    let (url, server) = serve_body(response("200 OK", body.as_bytes()));
-    let f = Fixture::new(&url);
-    let mut args = args.to_vec();
-    args.extend(["--context", "second"]);
-    let out = f.run_with_stdin(&args, &[], stdin);
-    let (head, sent) = server.join().unwrap();
+    let (out, line, sent) = common::exchange(args, stdin, "200 OK", body);
     assert!(
         out.status.success(),
         "{args:?}: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    (out, head[0].trim_end_matches(" HTTP/1.1").to_owned(), sent)
+    (out, line.trim_end_matches(" HTTP/1.1").to_owned(), sent)
 }
 
 #[test]

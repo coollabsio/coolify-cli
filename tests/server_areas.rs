@@ -2,7 +2,7 @@
 //! cloudflare-tunnel, proxy, registry, host-key, migrate, and transfer.
 mod common;
 
-use common::{Fixture, response, serve_body, serve_routes};
+use common::{Fixture, response, serve_routes};
 use serde_json::{Value, json};
 use std::process::Output;
 
@@ -10,13 +10,8 @@ use std::process::Output;
 /// with `stdin` as input. Returns the output, the request line, and the
 /// request body.
 fn call(args: &[&str], stdin: &str, status: &str, body: &str) -> (Output, String, String) {
-    let (url, server) = serve_body(response(status, body.as_bytes()));
-    let f = Fixture::new(&url);
-    let mut args = args.to_vec();
-    args.extend(["--context", "second"]);
-    let out = f.run_with_stdin(&args, &[], stdin);
-    let (head, sent) = server.join().unwrap();
-    (out, head[0].clone(), sent)
+    let (out, line, sent) = common::exchange(args, stdin, status, body);
+    (out, line, sent)
 }
 
 fn ok(out: &Output) {

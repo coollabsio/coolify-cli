@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Fixture, response, serve_body};
+use common::Fixture;
 use serde_json::{Value, json};
 use std::process::Output;
 
@@ -8,13 +8,8 @@ const APP: &str = r#"{"uuid":"a1","name":"shop","status":"running:healthy","buil
     "fqdn":"https://shop.example.com","git_repository":"coollabsio/shop","manual_webhook_secret_github":"hook-secret"}"#;
 
 fn call(args: &[&str], stdin: &str, status: &str, body: &str) -> (Output, String, String) {
-    let (url, server) = serve_body(response(status, body.as_bytes()));
-    let f = Fixture::new(&url);
-    let mut args = args.to_vec();
-    args.extend(["--context", "second"]);
-    let out = f.run_with_stdin(&args, &[], stdin);
-    let (head, sent) = server.join().unwrap();
-    (out, head[0].clone(), sent)
+    let (out, line, sent) = common::exchange(args, stdin, status, body);
+    (out, line, sent)
 }
 
 fn text(out: &Output) -> String {

@@ -2,16 +2,12 @@
 //! elsewhere: method, path, and body.
 mod common;
 
-use common::{Fixture, response, serve_body, serve_requests};
+use common::{Fixture, response, serve_requests};
 use serde_json::{Value, json};
 
 /// Runs one command and returns its request line and body.
 fn sent(args: &[&str]) -> (String, Value) {
-    let (url, server) = serve_body(response("200 OK", br#"{"uuid":"n1","message":"ok"}"#));
-    let mut args = args.to_vec();
-    args.extend(["--context", "second"]);
-    let out = Fixture::new(&url).run(&args);
-    let (head, body) = server.join().unwrap();
+    let (out, line, body) = common::exchange(args, "", "200 OK", r#"{"uuid":"n1","message":"ok"}"#);
     assert!(
         out.status.success(),
         "{args:?}: {}",
@@ -22,7 +18,7 @@ fn sent(args: &[&str]) -> (String, Value) {
     } else {
         serde_json::from_str(&body).unwrap()
     };
-    (head[0].trim_end_matches(" HTTP/1.1").to_owned(), body)
+    (line.trim_end_matches(" HTTP/1.1").to_owned(), body)
 }
 
 #[test]

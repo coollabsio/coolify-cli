@@ -1,19 +1,14 @@
 mod common;
 
-use common::{Fixture, response, serve_body};
+use common::Fixture;
 use serde_json::{Value, json};
 use std::process::Output;
 
 const DESTINATION: &str = r#"{"uuid":"d1","name":"web","network":"web-net","type":"standalone","server_uuid":"s1","created_at":"2026-11-30"}"#;
 
 fn call(args: &[&str], status: &str, body: &str) -> (Output, String, String) {
-    let (url, server) = serve_body(response(status, body.as_bytes()));
-    let f = Fixture::new(&url);
-    let mut args = args.to_vec();
-    args.extend(["--context", "second"]);
-    let out = f.run(&args);
-    let (head, sent) = server.join().unwrap();
-    (out, head[0].clone(), sent)
+    let (out, line, sent) = common::exchange(args, "", status, body);
+    (out, line, sent)
 }
 
 fn text(out: &Output) -> String {

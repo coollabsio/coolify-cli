@@ -1,18 +1,13 @@
 //! `server hetzner`, `digitalocean`, `vultr`, and `hostinger`.
 mod common;
 
-use common::{Fixture, response, serve_body};
+use common::Fixture;
 use serde_json::{Value, json};
 use std::process::Output;
 
 fn call(args: &[&str], status: &str, body: &str) -> (Output, String, String) {
-    let (url, server) = serve_body(response(status, body.as_bytes()));
-    let f = Fixture::new(&url);
-    let mut args = args.to_vec();
-    args.extend(["--context", "second"]);
-    let out = f.run(&args);
-    let (head, sent) = server.join().unwrap();
-    (out, head[0].clone(), sent)
+    let (out, line, sent) = common::exchange(args, "", status, body);
+    (out, line, sent)
 }
 
 fn text(out: &Output) -> String {
@@ -65,10 +60,7 @@ fn lists_take_the_cloud_token() {
         line,
         "GET /api/v1/digitalocean/regions?cloud_provider_token_uuid=t1 HTTP/1.1"
     );
-    assert_eq!(
-        text(&out),
-        "SLUG\tNAME\nfra1\tFrankfurt 1\n"
-    );
+    assert_eq!(text(&out), "SLUG\tNAME\nfra1\tFrankfurt 1\n");
 }
 
 #[test]

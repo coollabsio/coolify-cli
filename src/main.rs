@@ -654,6 +654,38 @@ fn openapi() -> serde_json::Value {
 
 #[cfg(test)]
 mod tests {
+    /// A command with a "change" group needs at least one of the group's
+    /// flags. A new flag that is missing from the group would be refused
+    /// when it is given alone, so every flag of such a command must be in
+    /// its group.
+    #[test]
+    fn change_groups_have_every_flag() {
+        use clap::CommandFactory;
+        fn check(command: &clap::Command, path: &str) {
+            let path = format!("{path} {}", command.get_name());
+            if let Some(group) = command.get_groups().find(|g| g.get_id() == "change") {
+                let members: Vec<&str> = group.get_args().map(clap::Id::as_str).collect();
+                for arg in command.get_arguments() {
+                    let id = arg.get_id().as_str();
+                    // Not changes: where to find Coolify, and the global flags.
+                    let other = arg.is_positional()
+                        || arg.is_global_set()
+                        || matches!(id, "context" | "insecure" | "help" | "version");
+                    assert!(
+                        other || members.contains(&id),
+                        "{path}: --{id} is not in the change group"
+                    );
+                }
+            }
+            for sub in command.get_subcommands() {
+                check(sub, &path);
+            }
+        }
+        let mut root = super::Cli::command();
+        root.build();
+        check(&root, "");
+    }
+
     #[test]
     fn context_can_stand_before_the_command() {
         let run = |line: &str| -> String {

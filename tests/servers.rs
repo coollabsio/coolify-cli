@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Fixture, json_error, response, serve_body};
+use common::{Fixture, json_error};
 use serde_json::{Value, json};
 
 const SERVER: &str = r#"{"uuid":"s1","name":"web-1","ip":"203.0.113.7","user":"root","port":22,
@@ -10,13 +10,8 @@ const SERVER: &str = r#"{"uuid":"s1","name":"web-1","ip":"203.0.113.7","user":"r
 /// Runs one command against a server that answers `status` and `body`, and
 /// returns the output, the request line, and the request body.
 fn run(args: &[&str], status: &str, body: &str) -> (std::process::Output, String, String) {
-    let (url, server) = serve_body(response(status, body.as_bytes()));
-    let f = Fixture::new(&url);
-    let mut args = args.to_vec();
-    args.extend(["--context", "second"]);
-    let out = f.run(&args);
-    let (head, sent) = server.join().unwrap();
-    (out, head[0].clone(), sent)
+    let (out, line, sent) = common::exchange(args, "", status, body);
+    (out, line, sent)
 }
 
 fn stdout(out: &std::process::Output) -> String {

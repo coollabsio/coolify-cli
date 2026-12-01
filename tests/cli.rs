@@ -1,10 +1,11 @@
-use std::process::{Command, Output};
+mod common;
 
+use std::process::Output;
+
+/// Runs the CLI with a scratch home folder and without the developer's
+/// `COOLIFY_*` variables.
 fn run(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_coolify"))
-        .args(args)
-        .output()
-        .unwrap()
+    common::Fixture::new("http://127.0.0.1:1").run(args)
 }
 
 fn stdout(output: &Output) -> &str {

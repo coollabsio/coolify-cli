@@ -93,11 +93,9 @@ fn oversized_response_is_rejected() {
 
 #[test]
 fn unreachable_instance_is_a_network_error() {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    // Port 1 is never open: a free port from the system could be taken
+    // again by another test before the CLI connects.
+    let port = 1;
     let f = Fixture::new(&format!("http://127.0.0.1:{port}"));
     let out = f.run(&["project", "list", "--context", "second", "--format", "json"]);
     assert_eq!(out.status.code(), Some(6));
@@ -240,18 +238,13 @@ fn errors_carry_a_next_step() {
 }
 
 fn call(args: &[&str], status: &str, body: &str) -> (std::process::Output, String, String) {
-    let (url, server) = common::serve_body(response(status, body.as_bytes()));
-    let f = Fixture::new(&url);
-    let mut args = args.to_vec();
-    args.extend(["--context", "second"]);
-    let out = f.run(&args);
-    let (head, sent) = server.join().unwrap();
+    let (out, line, sent) = common::exchange(args, "", status, body);
     assert!(
         out.status.success(),
         "{args:?}: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    (out, head[0].trim_end_matches(" HTTP/1.1").to_owned(), sent)
+    (out, line.trim_end_matches(" HTTP/1.1").to_owned(), sent)
 }
 
 #[test]

@@ -69,7 +69,7 @@ pub enum Previews {
         no_deploy: bool,
     },
     /// Change the domains of a preview.
-    #[command(group(clap::ArgGroup::new("change").required(true).args(["domains", "compose_domain"])))]
+    #[command(group(clap::ArgGroup::new("domain").required(true).args(["domains", "compose_domain"])))]
     Update {
         #[command(flatten)]
         target: Target,

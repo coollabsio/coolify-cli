@@ -7,13 +7,8 @@ use serde_json::{Value, json};
 use std::process::Output;
 
 fn call(args: &[&str], stdin: &str, status: &str, body: &str) -> (Output, String, String) {
-    let (url, server) = serve_body(response(status, body.as_bytes()));
-    let f = Fixture::new(&url);
-    let mut args = args.to_vec();
-    args.extend(["--context", "second"]);
-    let out = f.run_with_stdin(&args, &[], stdin);
-    let (head, sent) = server.join().unwrap();
-    (out, head[0].trim_end_matches(" HTTP/1.1").to_owned(), sent)
+    let (out, line, sent) = common::exchange(args, stdin, status, body);
+    (out, line.trim_end_matches(" HTTP/1.1").to_owned(), sent)
 }
 
 fn ok(out: &Output) -> String {
