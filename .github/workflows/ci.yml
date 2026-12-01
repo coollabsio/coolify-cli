@@ -1,9 +1,15 @@
 name: CI
+
+# Every check of the repository, as jobs of one workflow: format and lint, the tests on
+# three systems, the workflows and scripts, the dependencies, the fuzz tests, the live tests
+# against a real Coolify, and (on main) the comparison with the Go CLI. The release workflow
+# calls this workflow before it publishes.
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
   workflow_call:
 
 # No permission by default: each job names what it needs.
@@ -147,7 +153,55 @@ jobs:
         run: >-
           docker run --rm --volume "$PWD:/mnt:ro"
           koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
-          --severity=style scripts/compare.sh .github/scripts/coolify-up.sh
+          --severity=style scripts/compare.sh .github/scripts/coolify-up.sh .github/scripts/cargo-deny.sh
+
+  # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
+  # crate sources (deny.toml). On every run, so a new advisory for a crate that is in
+  # Cargo.lock already shows with the next push. The Nightly workflow runs it too.
+  dependencies:
+    name: Dependency policy
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/cargo-deny.sh
+
+  # Size, start time, and memory of this CLI and of the newest Go CLI release, as a table
+  # in the summary of the run. Only for main: a pull request and a release don't need it.
+  compare:
+    name: Go CLI vs Rust CLI
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    needs: check
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # The same static build as the linux_amd64 release.
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools time
+      - run: cargo build --release --locked --target x86_64-unknown-linux-musl
+      - name: Download the latest Go CLI release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/go"
+          cd "$RUNNER_TEMP/go"
+          gh release download --repo coollabsio/coolify-cli \
+            --pattern '*_linux_amd64.tar.gz' --pattern checksums.txt
+          sha256sum --check --ignore-missing --strict checksums.txt
+          tar -xzf coolify-cli_*_linux_amd64.tar.gz coolify
+      - name: Compare
+        run: |
+          scripts/compare.sh "$RUNNER_TEMP/go" target/x86_64-unknown-linux-musl/release/coolify \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
   live:
     name: Live tests (${{ matrix.group }}, Coolify ${{ matrix.coolify }})

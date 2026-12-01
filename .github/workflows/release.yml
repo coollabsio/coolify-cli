@@ -23,16 +23,11 @@ jobs:
       contents: read
     uses: $/.github/workflows/ci.yml
 
-  security:
-    permissions:
-      contents: read
-    uses: $/.github/workflows/security.yml
-
   package:
     name: Package (${{ matrix.asset }})
     permissions:
       contents: read
-    needs: [ci, security]
+    needs: ci
     strategy:
       matrix:
         include:
@@ -98,7 +93,7 @@ jobs:
     name: SBOM
     permissions:
       contents: read
-    needs: [ci, security]
+    needs: ci
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
