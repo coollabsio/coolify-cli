@@ -235,6 +235,42 @@ impl Live {
         self.cleanup.borrow_mut().push(args.args());
     }
 
+    /// The version of the Coolify: `(4, 7, 10)`.
+    pub fn version(&self) -> (u32, u32, u32) {
+        let text = self.ok("api /version");
+        let mut parts = text
+            .trim()
+            .trim_start_matches('v')
+            .split(['.', '-'])
+            .map(|part| part.parse().unwrap_or(0));
+        (
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+        )
+    }
+
+    /// True if the Coolify is older than `major.minor`.
+    pub fn older_than(&self, major: u32, minor: u32) -> bool {
+        self.version() < (major, minor, 0)
+    }
+
+    /// For a command that needs Coolify `major.minor` or newer: true if
+    /// the Coolify has it. On an older Coolify the command must fail with
+    /// the explanation of the CLI, and the test goes on without it.
+    pub fn has(&self, command: impl Args, major: u32, minor: u32) -> bool {
+        if !self.older_than(major, minor) {
+            return true;
+        }
+        let args = command.args();
+        let said = self.fails(args.clone(), 1);
+        assert!(
+            said.contains(&format!("needs Coolify v{major}.{minor}.0 or newer")),
+            "coolify {args:?} on an older Coolify: {said}"
+        );
+        false
+    }
+
     /// The first server of the instance: the one Coolify runs on.
     pub fn server(&self) -> String {
         self.json("server list")[0]["uuid"]

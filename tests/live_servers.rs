@@ -34,6 +34,10 @@ fn the_first_server_shows_its_settings() {
         "registry list",
         "destinations list",
     ] {
+        // Image scanning came with Coolify 4.7.
+        if view == "image-scanning get" && !live.has(format!("server {view} {server}"), 4, 7) {
+            continue;
+        }
         let (code, table) = live.any(format!("server {view} {server}"));
         assert_eq!(code, 0, "server {view}");
         check_table(&table);
@@ -121,21 +125,23 @@ fn tokens_that_a_provider_refuses() {
             "{provider}: the token was saved"
         );
     }
-    let name = Live::name("cloudflare");
-    let out = live.run_in(
-        format!(
-            "integration-token create --provider cloudflare --name {name} --provider-token-stdin"
-        ),
-        "clitest-not-a-token",
-    );
-    assert_eq!(out.status.code(), Some(1), "{out:?}");
-    assert!(!has(&live.json("integration-token list"), "name", &name));
-
+    // Integration tokens came with Coolify 4.6.
+    if live.has("integration-token list", 4, 6) {
+        let name = Live::name("cloudflare");
+        let out = live.run_in(
+            format!(
+                "integration-token create --provider cloudflare --name {name} --provider-token-stdin"
+            ),
+            "clitest-not-a-token",
+        );
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert!(!has(&live.json("integration-token list"), "name", &name));
+        live.fails("integration-token get clitest-none", 5);
+    }
     live.fails("cloud-token create --provider fax --name x", 2);
     live.fails("cloud-token get clitest-none", 5);
     live.fails("server hetzner locations clitest-none", 5);
     live.fails("s3 get clitest-none", 5);
-    live.fails("integration-token get clitest-none", 5);
 }
 
 /// A backup storage that can't be reached is saved, but not as usable, or

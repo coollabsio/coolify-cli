@@ -386,6 +386,15 @@ fn lists_in_every_format() {
         "audit list",
         "vulnerabilities list",
     ] {
+        // Some lists came with a later Coolify.
+        let since = match list {
+            "integration-token list" => (4, 6),
+            "gitea list" | "vulnerabilities list" => (4, 7),
+            _ => (4, 5),
+        };
+        if !live.has(list, since.0, since.1) {
+            continue;
+        }
         let (code, table) = live.any(list);
         assert_eq!(code, 0, "{list}");
         check_table(&table);
@@ -457,15 +466,28 @@ fn instance_switches() {
         assert!(live.json(command)["message"].is_string(), "{command}");
     }
 
-    live.ok("teams update --scan-images-on-new-servers");
+    // The image scan switch came with Coolify 4.7.
+    if live.has("teams update --scan-images-on-new-servers", 4, 7) {
+        assert_eq!(
+            live.json("teams current")["scan_images_on_new_servers"],
+            true
+        );
+        live.ok("teams update --scan-images-on-new-servers=false");
+        assert_eq!(
+            live.json("teams current")["scan_images_on_new_servers"],
+            false
+        );
+    }
+    live.ok("teams update --build-server-fallback");
     assert_eq!(
-        live.json("teams current")["scan_images_on_new_servers"],
+        live.json("teams current")["is_build_server_fallback_enabled"],
         true
     );
-    live.ok("teams update --scan-images-on-new-servers=false --build-server-fallback=false");
-    let team = live.json("teams current");
-    assert_eq!(team["scan_images_on_new_servers"], false);
-    assert_eq!(team["is_build_server_fallback_enabled"], false);
+    live.ok("teams update --build-server-fallback=false");
+    assert_eq!(
+        live.json("teams current")["is_build_server_fallback_enabled"],
+        false
+    );
     live.fails("teams update", 2);
 
     let email = live.json("settings email get");

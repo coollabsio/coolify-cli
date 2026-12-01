@@ -100,10 +100,13 @@ fn strange_identifiers_are_not_found() {
 /// Checks that Coolify saved the value that was sent. Coolify changes two
 /// things itself: an empty value is saved as none, and a value of one line
 /// loses the line breaks around it (a paste often adds them). A value of
-/// more lines, such as a private key, is kept as it is.
-fn same_value(sent: &str, saved: &Value, what: &str) {
+/// more lines, such as a private key, is kept as it is. A Coolify before
+/// 4.7 (`trims`) removes every space and line break at the ends.
+fn same_value(sent: &str, saved: &Value, what: &str, trims: bool) {
     let one_line = sent.trim_matches(['\r', '\n']);
-    let sent = if one_line.contains('\n') {
+    let sent = if trims {
+        sent.trim_matches([' ', '\t', '\n', '\r', '\0', '\u{b}'])
+    } else if one_line.contains('\n') {
         sent
     } else {
         one_line
@@ -130,6 +133,7 @@ fn variable_values_come_back_as_they_went_in() {
         Live::name("values")
     ));
     live.later(format!("app delete {app} --yes --no-docker-cleanup"));
+    let trims = live.older_than(4, 7);
     let mut values = texts(&mut random, 300);
     values.extend([
         "x".repeat(20_000),
@@ -165,7 +169,7 @@ fn variable_values_come_back_as_they_went_in() {
             .strip_suffix("\r\n")
             .or_else(|| value.strip_suffix('\n'))
             .unwrap_or(value);
-        same_value(sent, &saved["value"], value);
+        same_value(sent, &saved["value"], value, trims);
         // The hidden form shows nothing of it. A value that Coolify saved
         // as none has nothing to hide.
         let hidden = live.json(format!("app env get {app} {key}"));
@@ -192,6 +196,7 @@ fn env_files_arrive_complete() {
         Live::name("envfile")
     ));
     live.later(format!("app delete {app} --yes --no-docker-cleanup"));
+    let trims = live.older_than(4, 7);
     let mut file = String::from("\u{feff}# made by a test\n\n");
     let mut pairs = Vec::new();
     for index in 0..20 + random_count() {
@@ -231,6 +236,7 @@ fn env_files_arrive_complete() {
             value,
             &found["value"],
             &format!("{key} of the file {file:?}"),
+            trims,
         );
     }
     // A value without quotes goes to the end of its line, as in the Go
