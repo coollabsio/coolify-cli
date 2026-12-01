@@ -91,11 +91,8 @@ jobs:
           - {os: ubuntu-24.04, target: x86_64-unknown-linux-musl, asset: linux_amd64}
           - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, asset: linux_arm64}
           - {os: macos-26-intel, target: x86_64-apple-darwin, asset: darwin_amd64}
-          # Built on the Intel runner too: the toolchain of Apple builds for both, and GitHub
-          # cancelled this job twice when no ARM runner was free. The binary can't run on
-          # the build machine, so the job checks its architecture, and the test job of the
-          # CI workflow runs the tests on an ARM Mac.
-          - {os: macos-26-intel, target: aarch64-apple-darwin, asset: darwin_arm64, foreign: arm64}
+          # jactionlint ignore=mutable-runner-label
+          - {os: macos-latest, target: aarch64-apple-darwin, asset: darwin_arm64}
           # A static C runtime, so Windows needs no Visual C++ redistributable.
           - {os: windows-2025, target: x86_64-pc-windows-msvc, asset: windows_amd64, rustflags: -C target-feature=+crt-static}
           - {os: windows-11-arm, target: aarch64-pc-windows-msvc, asset: windows_arm64, rustflags: -C target-feature=+crt-static}
@@ -104,8 +101,6 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       ASSET: ${{ matrix.asset }}
-      # The architecture of a binary that the build machine can't run.
-      FOREIGN: ${{ matrix.foreign }}
       RUSTFLAGS: ${{ matrix.rustflags }}
       # The oldest macOS the binaries run on, whatever the build machine
       # runs. Only Apple targets read it.
@@ -132,17 +127,7 @@ jobs:
             echo "$info"
             [[ "$info" == *static* ]]
           fi
-          # The version of the binary, or for a foreign binary its architecture.
-          check() {
-            if [ -n "$FOREIGN" ]; then
-              info=$(file "$1")
-              echo "$info"
-              [[ "$info" == *"$FOREIGN"* ]]
-            else
-              test "$("$1" version)" = "$version"
-            fi
-          }
-          check "$dir/$binary"
+          test "$("$dir/$binary" version)" = "$version"
           base="coolify_${version}_${ASSET}"
           if [[ "$ASSET" == windows_* ]]; then
             archive="dist/$base.zip"
@@ -153,7 +138,7 @@ jobs:
             tar -czf "$archive" -C "$dir" "$binary"
             tar -xzf "$archive" -C smoke
           fi
-          check "smoke/$binary"
+          test "$(smoke/$binary version)" = "$version"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: package-${{ matrix.asset }}
