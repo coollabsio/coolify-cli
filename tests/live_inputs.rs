@@ -97,6 +97,26 @@ fn strange_identifiers_are_not_found() {
     }
 }
 
+/// Checks that Coolify saved the value that was sent. Coolify changes two
+/// things itself: an empty value is saved as none, and a value of more
+/// than one line loses the new lines at its start and at its end.
+fn same_value(sent: &str, saved: &Value, what: &str) {
+    let ends = |c: char| c == '\n' || c == '\r';
+    let sent = if sent.contains('\n') {
+        sent.trim_matches(ends)
+    } else {
+        sent
+    };
+    if sent.is_empty() {
+        assert!(
+            saved.is_null() || saved == "",
+            "{what}: came back as {saved}"
+        );
+    } else {
+        assert_eq!(saved.as_str(), Some(sent), "{what}");
+    }
+}
+
 /// A value of a variable comes back as it went in: no shell, no template,
 /// and no encoding on the way changes it.
 #[test]
@@ -113,6 +133,7 @@ fn variable_values_come_back_as_they_went_in() {
     values.extend([
         "x".repeat(20_000),
         "line\n".repeat(200),
+        "\n\nnew lines at both ends\n\n".to_owned(),
         " \t ".to_owned(),
         "=".to_owned(),
         "\\n\\t\\\\".to_owned(),
@@ -140,20 +161,15 @@ fn variable_values_come_back_as_they_went_in() {
             .strip_suffix("\r\n")
             .or_else(|| value.strip_suffix('\n'))
             .unwrap_or(value);
-        if sent.is_empty() {
-            assert!(
-                saved["value"].is_null() || saved["value"] == "",
-                "{value:?} came back as {}",
-                saved["value"]
-            );
+        same_value(sent, &saved["value"], value);
+        // The hidden form shows nothing of it. A value that Coolify saved
+        // as none has nothing to hide.
+        let hidden = live.json(format!("app env get {app} {key}"));
+        if saved["value"].is_null() {
+            assert!(hidden["value"].is_null(), "{value:?}");
         } else {
-            assert_eq!(saved["value"].as_str(), Some(sent), "{value:?}");
+            assert_eq!(hidden["value"], "********", "{value:?}");
         }
-        // The hidden form shows nothing of it.
-        assert_eq!(
-            live.json(format!("app env get {app} {key}"))["value"],
-            "********"
-        );
     }
     // No value can break the tables, also when it shows.
     check_table(&live.any(format!("app env list {app}")).1);
@@ -207,15 +223,11 @@ fn env_files_arrive_complete() {
     for (key, value) in &pairs {
         let found = find(&saved, "key", key)
             .unwrap_or_else(|| panic!("{key} is not there. The file: {file:?}"));
-        if value.is_empty() {
-            assert!(found["value"].is_null() || found["value"] == "", "{key}");
-        } else {
-            assert_eq!(
-                found["value"].as_str(),
-                Some(value.as_str()),
-                "{key} of the file {file:?}"
-            );
-        }
+        same_value(
+            value,
+            &found["value"],
+            &format!("{key} of the file {file:?}"),
+        );
     }
     // A value without quotes goes to the end of its line, as in the Go
     // CLI: a # can be part of a value (a URL with a fragment).

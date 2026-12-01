@@ -646,6 +646,14 @@ mod tests {
             assert!(!error.message().contains('\u{1b}'), "{bad}");
         }
         assert!(parse_env("_a.b1=x\nexport lower=y\n").is_ok());
+        // A value in quotes keeps a new line at its start and at its end.
+        assert_eq!(
+            parse_env("A=\"\nfirst\nlast\n\"\nB='\n'\n").unwrap(),
+            [
+                ("A".into(), "\nfirst\nlast\n".into()),
+                ("B".into(), "\n".into())
+            ]
+        );
         assert!(parse_env("A=\"open\n").is_err());
     }
 
