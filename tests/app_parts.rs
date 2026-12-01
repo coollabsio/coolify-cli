@@ -32,7 +32,11 @@ fn needs_yes(args: &[&str]) {
     let f = Fixture::new("http://127.0.0.1:1");
     let mut args = args.to_vec();
     args.extend(["--context", "second"]);
-    assert_eq!(f.run(&args).status.code(), Some(2), "{args:?}");
+    let out = f.run(&args);
+    assert_eq!(out.status.code(), Some(2), "{args:?}");
+    // Exit code 2 alone is any usage error: it must be the missing --yes.
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("needs --yes"), "{args:?}: {stderr}");
 }
 
 #[test]
@@ -231,7 +235,11 @@ fn tasks() {
     );
     assert_eq!(line, "PATCH /api/v1/applications/a1/scheduled-tasks/k1");
     assert_eq!(json_body(&sent), json!({"enabled": false}));
-    needs_yes(&["app", "task", "update", "a1", "k1"]);
+    // An update without a value is a usage error of its own.
+    let f = Fixture::new("http://127.0.0.1:1");
+    let out = f.run(&["app", "task", "update", "a1", "k1", "--context", "second"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("needs a value to change"));
     needs_yes(&["app", "task", "delete", "a1", "k1"]);
     let (_, line, _) = call(
         &["app", "task", "delete", "a1", "k1", "--yes"],

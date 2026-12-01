@@ -33,7 +33,11 @@ fn needs_yes(args: &[&str]) {
     let f = Fixture::new("http://127.0.0.1:1");
     let mut args = args.to_vec();
     args.extend(["--context", "second"]);
-    assert_eq!(f.run(&args).status.code(), Some(2), "{args:?}");
+    let out = f.run(&args);
+    assert_eq!(out.status.code(), Some(2), "{args:?}");
+    // Exit code 2 alone is any usage error: it must be the missing --yes.
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("needs --yes"), "{args:?}: {stderr}");
 }
 
 #[test]
@@ -152,7 +156,12 @@ fn cloud_and_integration_tokens() {
         body(&sent),
         json!({"provider": "vault", "name": "v", "token": "hvs.token", "metadata": {"url": "https://vault.example.com"}})
     );
-    needs_yes(&["integration-token", "update", "i1"]);
+    needs_yes(&["integration-token", "delete", "i1"]);
+    // An update without a value is a usage error of its own.
+    let f = Fixture::new("http://127.0.0.1:1");
+    let out = f.run(&["integration-token", "update", "i1", "--context", "second"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("needs a value to change"));
     let (out, line, _) = call(
         &["integration-token", "sync-zones", "i1"],
         "",
