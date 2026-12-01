@@ -209,6 +209,7 @@ fn github_create(fields: &GithubFields, api: &ApiArgs, ui: Ui, json: bool) -> Re
         "installation_id",
         "client_id",
         "client_secret",
+        "webhook_secret",
         "private_key_uuid",
     ]
     .into_iter()
@@ -219,10 +220,7 @@ fn github_create(fields: &GithubFields, api: &ApiArgs, ui: Ui, json: bool) -> Re
             .iter()
             .map(|k| format!("--{}", k.replace('_', "-")))
             .collect();
-        return Err(Error::config(format!(
-            "github create needs {}.",
-            flags.join(", ")
-        )));
+        crate::needs("github create", &flags.join(", "));
     }
     let (client, label) = crate::client(api)?;
     let request = (Method::POST, base.to_owned(), Some(Value::Object(body)));

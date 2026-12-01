@@ -108,7 +108,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Git apps and tags
 
-- `github` (also `gh`, `github-app`, `github-apps`) keeps `list`, `get`, `create`, `update`, `delete`, `repos`, and `branches`; `gitlab` (also `gl`) keeps `list`, `get`, `create`, `update`, and `delete`. The flags are the same, and an app can be named by its ID or its UUID.
+- `github` (also `gh`, `github-app`, `github-apps`) keeps `list`, `get`, `create`, `update`, `delete`, `repos`, and `branches`; `gitlab` (also `gl`) keeps `list`, `get`, `create`, `update`, and `delete`. The flags are the same, and an app can be named by its ID or its UUID. `github create` also needs `--webhook-secret`, which Coolify requires.
 - `--client-secret`, `--webhook-secret`, and `--webhook-token` take `-` to read the secret from stdin (one of them per command).
 - `github delete` and `gitlab delete` ask first, like v1; `-f` and `--force` skip the question.
 - New: `gitea list`.
@@ -134,7 +134,8 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app start` and `app restart` print `Deploying application UUID.` and then the deployment UUID on its own line.
 - `app logs` keeps `-n`, `-f`, `--show-timestamps`, and `--service`; `-n all` returns all lines. With `--follow`, v2 prints only the new lines; v1 printed the whole window again when it moved. At a terminal, control characters in log lines are dropped. `--follow` tries again after a failed poll, as in v1, but stops with an error when the token is rejected or the application is gone; v1 then polled forever without output.
 - `app destinations remove` asks first. **Breaking:** without a terminal it needs `--yes`.
-- New: `app migrate` (move to another destination or server), and `app stop --no-docker-cleanup`.
+- New: `app migrate` (move to another destination or server), and `app stop --no-docker-cleanup`. Coolify has the migrate endpoints only in development mode for now; on other instances `migrate` says so.
+- `--set key=value` sends a number only for a field that is a number in the API; `--set limits_cpus=2` sends the text `2`, which Coolify needs. `app create dockerfile --ports-exposes` now takes effect: Coolify overwrote the ports with 80, so v2 sets them again after the create.
 - `app create public`, `github`, `deploy-key`, `dockerfile`, and `dockerimage` keep their flags (`--server-uuid`, `--project-uuid`, `--environment-name` or `--environment-uuid`, `--git-repository`, `--git-branch`, `--build-pack`, `--tag`, `--tags`, and the build and settings flags). They print `Created the application.` and then the new UUID on its own line.
 - `app create`: `--ports-exposes` is optional (Docker Compose apps don't need it), `--build-pack` adds `railpack`, `--dockerfile -` reads the Dockerfile from stdin, and `--set` and `--json` reach every other field. New: `app create gitea`.
 - `app env` (also `envs`, `environment`) keeps `list` (`--preview`, `--all`), `get`, `create`, `update`, `delete`, and `sync`, with the same flags. Values show as `********` in every format, like v1; `-s` shows them. `env update` with the UUID of a preview variable changes that variable; v1 changed the normal variable with the same key. **Breaking:** for services and databases, `--preview`, `--build-time`, and `--runtime` are a usage error; Coolify ignored them there without a word.

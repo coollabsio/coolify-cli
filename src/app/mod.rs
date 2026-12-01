@@ -211,6 +211,7 @@ pub enum Relocate {
     },
     /// Move an application to another destination or server. It stops the
     /// application first, so it asks; --yes skips the question.
+    /// Coolify has this only in development mode for now.
     Migrate {
         #[command(flatten)]
         target: Target,
@@ -502,12 +503,15 @@ fn relocate(command: Relocate, ui: Ui, json: bool) -> Result<()> {
             resource::confirm(ui, yes, "app migrate", &question)?;
             let mut map = Map::new();
             put(&mut map, "destination_uuid", Some(&destination));
-            put(&mut map, "migrate_volumes", migrate_volumes.then_some(true));
+            // Always sent: without it, Coolify copies the volumes.
+            put(&mut map, "migrate_volumes", Some(migrate_volumes));
             let message = format!(
                 "Started moving application {} to destination {destination}.",
                 target.uuid
             );
-            target.send(ui, json, (Method::POST, "/migrate", Some(map)), &message)?;
+            target
+                .send(ui, json, (Method::POST, "/migrate", Some(map)), &message)
+                .map_err(resource::migrate_error)?;
             Ok(())
         }
         Relocate::Clone {

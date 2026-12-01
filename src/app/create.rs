@@ -211,6 +211,7 @@ pub fn run(command: Create, ui: Ui, json: bool) -> Result<()> {
             ("private-deploy-key", app.app.place.api.clone(), body)
         }
         Create::Dockerfile(app) => {
+            app.settings.no_raw_compose("app create dockerfile");
             let mut body = Map::new();
             app.extra.put(&mut body)?;
             app.place.put(&mut body);
@@ -226,6 +227,7 @@ pub fn run(command: Create, ui: Ui, json: bool) -> Result<()> {
             ("dockerfile", app.place.api.clone(), body)
         }
         Create::Dockerimage(app) => {
+            app.settings.no_raw_compose("app create dockerimage");
             let mut body = Map::new();
             app.extra.put(&mut body)?;
             app.place.put(&mut body);
@@ -245,19 +247,31 @@ pub fn run(command: Create, ui: Ui, json: bool) -> Result<()> {
         }
     };
     let (client, label) = crate::client(&api)?;
+    // For a Dockerfile app, Coolify looks for EXPOSE in the encoded text,
+    // finds none, and sets port 80 over the given ports. They are set
+    // again after the create.
+    let ports = (kind == "dockerfile")
+        .then(|| body.get("ports_exposes").cloned())
+        .flatten();
     let request = (
         Method::POST,
         format!("/applications/{kind}"),
         Some(Value::Object(body)),
     );
     let answer = resource::change(
-        client,
+        client.clone(),
         &label,
         ui,
         json,
         request,
         "Created the application.",
     )?;
+    if let (Some(ports), Some(uuid)) = (ports, answer["uuid"].as_str()) {
+        let uuid = resource::uuid(uuid).map_err(Error::api)?;
+        let body = Value::Object(Map::from_iter([("ports_exposes".to_owned(), ports)]));
+        let request = (Method::PATCH, format!("/applications/{uuid}"), Some(body));
+        resource::send(client, &label, ui, request)?;
+    }
     print_uuid(ui, json, &answer["uuid"], "Its UUID");
     Ok(())
 }

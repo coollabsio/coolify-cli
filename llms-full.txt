@@ -291,7 +291,7 @@ Usage: coolify app create public [OPTIONS] --server-uuid <SERVER_UUID> --project
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify app create github
@@ -354,7 +354,7 @@ Usage: coolify app create github [OPTIONS] --github-app-uuid <GITHUB_APP_UUID> -
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify app create gitea
@@ -417,7 +417,7 @@ Usage: coolify app create gitea [OPTIONS] --gitea-app-uuid <GITEA_APP_UUID> --se
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify app create deploy-key
@@ -480,7 +480,7 @@ Usage: coolify app create deploy-key [OPTIONS] --private-key-uuid <PRIVATE_KEY_U
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify app create dockerfile
@@ -532,7 +532,7 @@ Usage: coolify app create dockerfile [OPTIONS] --server-uuid <SERVER_UUID> --pro
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify app create dockerimage
@@ -585,7 +585,7 @@ Usage: coolify app create dockerimage [OPTIONS] --server-uuid <SERVER_UUID> --pr
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify app update
@@ -639,7 +639,7 @@ Usage: coolify app update [OPTIONS] <UUID>
   --custom-internal-name <CUSTOM_INTERNAL_NAME>  A custom internal host name
   --preview-url-template <PREVIEW_URL_TEMPLATE>  The URL template of preview deployments
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify app delete
@@ -706,7 +706,7 @@ Usage: coolify app move [OPTIONS] --environment-uuid <ENVIRONMENT_UUID> <UUID>
 
 ## coolify app migrate
 
-Move an application to another destination or server. It stops the application first, so it asks; --yes skips the question
+Move an application to another destination or server. It stops the application first, so it asks; --yes skips the question. Coolify has this only in development mode for now
 
 Usage: coolify app migrate [OPTIONS] --destination <DESTINATION> <UUID>
 
@@ -1354,7 +1354,7 @@ Usage: coolify service create [OPTIONS] --server-uuid <SERVER_UUID> --project-uu
   --connect-to-docker-network[=<BOOL>]  Connect the service to the predefined Docker network
   --tag <TAG>  A tag. Repeat it for more tags
   --tags <TAGS>  Tags, comma-separated
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify service update
@@ -1372,7 +1372,7 @@ Usage: coolify service update [OPTIONS] <UUID>
   --url <SERVICE=URLS>  The URLs of one container: `SERVICE=URL[,URL]`. Repeat it for more containers
   --force-domain-override  Save the URLs even when another resource uses them
   --connect-to-docker-network[=<BOOL>]  Connect the service to the predefined Docker network
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify service delete
@@ -1438,7 +1438,7 @@ Usage: coolify service move [OPTIONS] --environment-uuid <ENVIRONMENT_UUID> <UUI
 
 ## coolify service migrate
 
-Move a service to another destination or server. It stops the service first, so it asks; --yes skips the question
+Move a service to another destination or server. It stops the service first, so it asks; --yes skips the question. Coolify has this only in development mode for now
 
 Usage: coolify service migrate [OPTIONS] --destination <DESTINATION> <UUID>
 
@@ -1541,7 +1541,7 @@ Usage: coolify service application update [OPTIONS] <UUID> <PART>
   --redirect <REDIRECT>  How to treat www and non-www domains (values: both, www, non-www)
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts (0: no limit)
   --force-domain-override  Save the URLs even when another resource uses them
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify service database
@@ -1623,7 +1623,7 @@ Usage: coolify service database update [OPTIONS] <UUID> <PART>
   --public[=<BOOL>]  Reach the database from the internet
   --public-port <PUBLIC_PORT>  The public port
   --public-port-timeout <PUBLIC_PORT_TIMEOUT>  The timeout of the public proxy, in seconds
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify service database import
@@ -2103,7 +2103,7 @@ Usage: coolify database create [OPTIONS] --server-uuid <SERVER_UUID> --project-u
   --mongo-root-username <MONGO_ROOT_USERNAME>  The MongoDB root user
   --mongo-conf <FILE>  A mongod.conf file, or `-` for stdin
   --sqlite-databases <SQLITE_DATABASES>  The SQLite database file names, comma-separated
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify database update
@@ -2163,7 +2163,7 @@ Usage: coolify database update [OPTIONS] <UUID>
   --mongo-database <MONGO_DATABASE>  The MongoDB database
   --mongo-conf <FILE>  A mongod.conf file, or `-` for stdin
   --sqlite-databases <SQLITE_DATABASES>  The SQLite database file names, comma-separated
-  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, null, and numbers keep their JSON type. Repeat it for more fields
+  --set <KEY=VALUE>  Any other API field, `key=value`. true, false, and null keep their JSON type, and so does a number for a field that is a number. Repeat it for more fields
   --json <JSON>  Fields as a JSON object, or `-` to read it from stdin
 
 ## coolify database delete
@@ -2227,7 +2227,7 @@ Usage: coolify database move [OPTIONS] --environment-uuid <ENVIRONMENT_UUID> <UU
 
 ## coolify database migrate
 
-Move a database to another destination or server. It stops the database first, so it asks; --yes skips the question
+Move a database to another destination or server. It stops the database first, so it asks; --yes skips the question. Coolify has this only in development mode for now
 
 Usage: coolify database migrate [OPTIONS] --destination <DESTINATION> <UUID>
 

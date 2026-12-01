@@ -464,6 +464,19 @@ impl Settings {
     ];
 }
 
+impl Settings {
+    /// Ends with a usage error if the raw compose flag is set: Coolify
+    /// takes it only for Docker Compose applications.
+    pub fn no_raw_compose(&self, command: &str) {
+        if self.is_raw_compose_deployment_enabled.is_some() {
+            crate::conflict(
+                command,
+                "--is-raw-compose-deployment-enabled is only for Docker Compose applications",
+            );
+        }
+    }
+}
+
 /// The domains of Docker Compose services.
 #[derive(Args)]
 #[command(next_help_heading = "Application")]
@@ -498,13 +511,58 @@ impl ComposeDomains {
     }
 }
 
+/// The fields of applications, services, and databases that are numbers
+/// in the API. A test checks the list against the spec.
+const NUMBER_FIELDS: &[&str] = &[
+    "database_backup_retention_amount_locally",
+    "database_backup_retention_amount_s3",
+    "database_backup_retention_days_locally",
+    "database_backup_retention_days_s3",
+    "database_backup_retention_max_storage_locally",
+    "database_backup_retention_max_storage_s3",
+    "docker_images_to_keep",
+    "health_check_interval",
+    "health_check_retries",
+    "health_check_return_code",
+    "health_check_start_period",
+    "health_check_timeout",
+    "http_basic_auth_argon2id_memory_cost",
+    "http_basic_auth_argon2id_time_cost",
+    "http_basic_auth_bcrypt_cost",
+    "id",
+    "limits_cpu_shares",
+    "limits_memory_swappiness",
+    "max_restart_count",
+    "missing_backup_notification_days",
+    "public_port",
+    "public_port_timeout",
+    "pull_request_id",
+    "rolling_update_drain_seconds",
+    "stop_grace_period",
+    "timeout",
+];
+
+/// `key=value` for `--set`. A number stays a number only for a field that
+/// is one: Coolify refuses `limits_cpus=2` as a number, because that field
+/// is text.
+fn set_field(input: &str) -> std::result::Result<(String, Value), String> {
+    let (key, value) = crate::call::typed_field(input)?;
+    Ok(match value {
+        Value::Number(number) if !NUMBER_FIELDS.contains(&key.as_str()) => {
+            (key, Value::String(number.to_string()))
+        }
+        value => (key, value),
+    })
+}
+
 /// The fields that have no flag of their own.
 #[derive(Args)]
 #[command(next_help_heading = "More fields")]
 pub struct Extra {
-    /// Any other API field, `key=value`. true, false, null, and numbers
-    /// keep their JSON type. Repeat it for more fields.
-    #[arg(long, value_name = "KEY=VALUE", value_parser = crate::call::typed_field)]
+    /// Any other API field, `key=value`. true, false, and null keep their
+    /// JSON type, and so does a number for a field that is a number.
+    /// Repeat it for more fields.
+    #[arg(long, value_name = "KEY=VALUE", value_parser = set_field)]
     pub set: Vec<(String, Value)>,
     /// Fields as a JSON object, or `-` to read it from stdin.
     #[arg(long, value_name = "JSON")]
@@ -548,6 +606,64 @@ mod tests {
     }
 
     /// Every flag sets a field that its endpoint accepts.
+    #[test]
+    fn set_keeps_numbers_only_for_number_fields() {
+        use serde_json::json;
+        assert_eq!(
+            super::set_field("limits_cpus=2"),
+            Ok(("limits_cpus".into(), json!("2")))
+        );
+        assert_eq!(
+            super::set_field("ports_exposes=3000"),
+            Ok(("ports_exposes".into(), json!("3000")))
+        );
+        assert_eq!(
+            super::set_field("health_check_retries=5"),
+            Ok(("health_check_retries".into(), json!(5)))
+        );
+        assert_eq!(
+            super::set_field("is_static=true"),
+            Ok(("is_static".into(), json!(true)))
+        );
+        // The list is the number fields of the spec, no more and no less.
+        let spec: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/openapi/coolify.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let mut numbers = std::collections::BTreeSet::new();
+        for (path, item) in spec["paths"].as_object().unwrap() {
+            if !["/applications", "/services", "/databases"]
+                .iter()
+                .any(|p| path.starts_with(p))
+            {
+                continue;
+            }
+            for operation in item.as_object().unwrap().values() {
+                let properties = &operation["requestBody"]["content"]["application/json"]["schema"]
+                    ["properties"];
+                for (key, schema) in properties.as_object().into_iter().flatten() {
+                    let kind = match &schema["type"] {
+                        Value::Array(kinds) => kinds
+                            .iter()
+                            .find(|k| *k != "null")
+                            .cloned()
+                            .unwrap_or_default(),
+                        kind => kind.clone(),
+                    };
+                    if kind == "integer" || kind == "number" {
+                        numbers.insert(key.clone());
+                    }
+                }
+            }
+        }
+        let listed: std::collections::BTreeSet<String> = super::NUMBER_FIELDS
+            .iter()
+            .map(|k| (*k).to_owned())
+            .collect();
+        assert_eq!(listed, numbers);
+    }
+
     #[test]
     fn keys_match_openapi() {
         const COMPOSE: &[&str] = &["docker_compose_domains"];

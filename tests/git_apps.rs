@@ -40,7 +40,7 @@ fn github_apps() {
         )
         .status
         .code(),
-        Some(3)
+        Some(2)
     );
     let (url, server) = serve_body(response("201 Created", br#"{"uuid":"g6"}"#));
     let out = run(
@@ -60,6 +60,8 @@ fn github_apps() {
             "Iv1",
             "--client-secret",
             "-",
+            "--webhook-secret",
+            "wh",
             "--private-key-uuid",
             "k1",
         ],
@@ -71,7 +73,7 @@ fn github_apps() {
     assert_eq!(
         serde_json::from_str::<Value>(&sent).unwrap(),
         json!({"name": "acme", "html_url": "https://github.com", "app_id": 123, "installation_id": 456,
-            "client_id": "Iv1", "client_secret": "cs-secret", "private_key_uuid": "k1"})
+            "client_id": "Iv1", "client_secret": "cs-secret", "webhook_secret": "wh", "private_key_uuid": "k1"})
     );
 
     let list = response("200 OK", APPS.as_bytes());

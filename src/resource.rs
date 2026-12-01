@@ -590,6 +590,18 @@ pub fn report(ui: Ui, json: bool, value: &Value, message: &str) {
     }
 }
 
+/// The error of a `migrate` request. Coolify has the migrate endpoints
+/// only in development mode; elsewhere they answer a bare 404, which reads
+/// like a wrong UUID.
+pub fn migrate_error(error: Error) -> Error {
+    if error.kind() == Kind::NotFound && error.message().ends_with("(404).") {
+        Error::not_found("This Coolify doesn't have migrate.")
+            .hint("Coolify turns migrate on only in development mode. Use move or clone.")
+    } else {
+        error
+    }
+}
+
 /// Prints the UUID of something new: a note for people, the bare UUID on
 /// its own line for scripts. JSON output has it in the answer already.
 pub fn print_uuid(ui: Ui, json: bool, uuid: &Value, what: &str) {

@@ -163,6 +163,7 @@ pub enum Relocate {
     },
     /// Move a service to another destination or server. It stops the
     /// service first, so it asks; --yes skips the question.
+    /// Coolify has this only in development mode for now.
     Migrate {
         #[command(flatten)]
         target: Target,
@@ -501,7 +502,8 @@ fn relocate(command: Relocate, ui: Ui, json: bool) -> Result<()> {
             put(
                 &mut body,
                 "migrate_volumes",
-                migrate_volumes.then_some(true),
+                // Always sent: without it, Coolify copies the volumes.
+                Some(migrate_volumes),
             );
             let message = format!(
                 "Started moving service {} to destination {destination}.",
@@ -513,7 +515,8 @@ fn relocate(command: Relocate, ui: Ui, json: bool) -> Result<()> {
                 json,
                 (Method::POST, "/migrate", Some(body)),
                 &message,
-            )?;
+            )
+            .map_err(resource::migrate_error)?;
             Ok(())
         }
         Relocate::Clone {

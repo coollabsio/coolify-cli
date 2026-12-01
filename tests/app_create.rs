@@ -110,14 +110,58 @@ fn private_sources_use_their_endpoints() {
 #[test]
 fn dockerfile_and_image() {
     let dockerfile = "FROM nginx:alpine\n";
-    let (_, line, body) = create(
-        "dockerfile",
-        &["--dockerfile", "-", "--ports-exposes", "80"],
-        dockerfile,
-    );
+    let (_, line, body) = create("dockerfile", &["--dockerfile", "-"], dockerfile);
     assert_eq!(line, "POST /api/v1/applications/dockerfile HTTP/1.1");
     assert_eq!(body["dockerfile"], "RlJPTSBuZ2lueDphbHBpbmUK");
-    assert_eq!(body["ports_exposes"], "80");
+
+    // Coolify sets port 80 over the given ports of a Dockerfile app, so
+    // they are sent again after the create.
+    let (url, server) = common::serve_requests(
+        vec![
+            (
+                "POST /api/v1/applications/dockerfile",
+                response("201 Created", br#"{"uuid":"a9"}"#),
+            ),
+            ("PATCH /api/v1/applications/a9", response("200 OK", b"{}")),
+        ],
+        2,
+    );
+    let mut args = vec!["app", "create", "dockerfile"];
+    args.extend(PLACE);
+    args.extend([
+        "--dockerfile",
+        "FROM node",
+        "--ports-exposes",
+        "3000",
+        "--context",
+        "second",
+    ]);
+    let out = Fixture::new(&url).run(&args);
+    let requests = server.join().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&requests[1].1).unwrap(),
+        json!({"ports_exposes": "3000"})
+    );
+
+    // The raw compose setting is for Docker Compose apps only.
+    let mut args = vec!["app", "create", "dockerimage"];
+    args.extend(PLACE);
+    args.extend([
+        "--docker-registry-image-name",
+        "nginx",
+        "--is-raw-compose-deployment-enabled",
+        "--context",
+        "second",
+    ]);
+    assert_eq!(
+        Fixture::new("http://127.0.0.1:1").run(&args).status.code(),
+        Some(2)
+    );
 
     let (_, line, body) = create(
         "dockerimage",
