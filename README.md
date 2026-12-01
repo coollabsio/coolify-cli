@@ -95,6 +95,10 @@ Each test prints its `FUZZ_SEED`. Set that variable to repeat a failed run. For 
 
 `tests/faults.rs` gives the CLI servers that break HTTP: a connection that closes early, a body shorter or far longer than its length, chunks without end, redirects, and a server that never answers. The CLI must end in time with an error of its own, stop reading at its limit, never follow a redirect (the token would go to another host), and send the token only in its header.
 
+### Terminal tests
+
+`tests/terminal.rs` runs the CLI at a pseudo terminal, types into it, and reads the screen (Linux and macOS; it needs `python3` for the pseudo terminal). It covers the connect wizard, a problem and a new answer, the line keys, a paste, the pickers, the question before a delete, Ctrl+C and Esc, Ctrl+Z, and the kill signals, also while the output waits. After each of them the terminal must be as the shell had it. Two more tests check that text from a server can't steer the terminal (in a table and in JSON), and that a table is as wide as the terminal.
+
 ### Which commands have a live test
 
 [`tests/live/not-covered.txt`](tests/live/not-covered.txt) lists the commands that no live test runs; most of them need an account at an outside service. `cargo test --test coverage` fails when the list is out of date, so a new command gets a live test or a line there on purpose. `UPDATE_SNAPSHOTS=1 cargo test --test coverage` writes the list again.
