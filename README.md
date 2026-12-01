@@ -21,9 +21,9 @@ The scripts download a release from GitHub and install it only if its SHA-256 ma
 - Linux and macOS: `/usr/local/bin` if you can write to it, else `~/.local/bin`.
 - Windows: `%LOCALAPPDATA%\Programs\coolify`, which the script adds to your user `PATH`.
 
-The default is the latest stable release, or the newest pre-release if there is no stable release yet. To pin a version, use `sh -s -- --version 0.1.0-alpha.2` or set `COOLIFY_VERSION`. To choose the folder, use `--dir` or `COOLIFY_INSTALL_DIR`. For a reproducible install, load the script from the release tag instead of `main`.
+The default is the latest stable release, or the newest pre-release if there is no stable release yet. To pin a version, use `sh -s -- --version 0.1.0-alpha.3` or set `COOLIFY_VERSION`. To choose the folder, use `--dir` or `COOLIFY_INSTALL_DIR`. For a reproducible install, load the script from the release tag instead of `main`.
 
-Each release is signed without a stored key ([Sigstore](https://www.sigstore.dev) keyless signing): the release workflow signs `checksums.txt` with its GitHub identity. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the install scripts and `coolify update` check that signature, and stop if it isn't valid. Without cosign they check the SHA-256 only and say so. To insist on the signature, set `COOLIFY_REQUIRE_SIGNATURE=1` for the scripts, or use `coolify update --require-signature`. Releases up to 0.1.0-alpha.2 have no signature.
+Each release is signed without a stored key ([Sigstore](https://www.sigstore.dev) keyless signing): the release workflow signs `checksums.txt` with its GitHub identity. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the install scripts and `coolify update` check that signature, and stop if it isn't valid. Without cosign they check the SHA-256 only and say so. To insist on the signature, set `COOLIFY_REQUIRE_SIGNATURE=1` for the scripts, or use `coolify update --require-signature`. Releases up to 0.1.0-alpha.3 have no signature.
 
 To check a download by hand:
 
@@ -302,7 +302,7 @@ Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghc
 
 ```sh
 docker run --rm -e COOLIFY_URL -e COOLIFY_TOKEN \
-  ghcr.io/shadowarcanist/coolify-cli-v2:0.1.0-alpha.2 project list
+  ghcr.io/shadowarcanist/coolify-cli-v2:0.1.0-alpha.3 project list
 ```
 
 To use saved contexts, mount the config folder at `/home/coolify/.config/coolify`. See [examples](examples/) for Compose, a Dockerfile, and CI.

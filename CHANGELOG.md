@@ -1,4 +1,4 @@
-## 0.1.0-alpha.3 (Unreleased)
+## 0.1.0-alpha.3 (2026-12-01)
 
 NOTES:
 
