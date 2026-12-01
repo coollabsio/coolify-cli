@@ -80,6 +80,11 @@ pub struct Edit {
     pub name: Option<String>,
     pub url: Option<String>,
     pub token: Option<String>,
+    /// The address that the new token was checked against. The check runs
+    /// before the config is locked, so another command can change the
+    /// address of the context in that time. The token is then not saved:
+    /// it would be sent to an address that it was not checked for.
+    pub checked_at: Option<String>,
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)] // serde passes a reference.
@@ -278,6 +283,12 @@ impl Config {
                 .iter_mut()
                 .find(|r| r.name == name)
                 .expect("select found the context");
+            if edit.checked_at.as_ref().is_some_and(|url| *url != row.fqdn) {
+                return Err(Error::config(format!(
+                    "The address of {name} changed while the token was checked."
+                ))
+                .hint("Nothing was saved. Run the command again."));
+            }
             if let Some(new) = edit.name {
                 row.name = new;
             }

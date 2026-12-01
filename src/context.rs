@@ -320,8 +320,12 @@ pub fn update(ui: Ui, args: UpdateArgs) -> Result<()> {
         let taken: Vec<String> = cfg.instances().iter().map(|r| r.name.clone()).collect();
         check_new_name(new, &taken)?;
     }
+    let mut checked_at = None;
     let token = match args.token.as_deref() {
         Some("-") if ui.can_prompt() => {
+            if url.is_none() {
+                checked_at = Some(old.fqdn.clone());
+            }
             let url = url.as_deref().unwrap_or(&old.fqdn);
             Some(Session::start(ui)?.ask(&token_field(ui, url, None))?.0)
         }
@@ -340,6 +344,7 @@ pub fn update(ui: Ui, args: UpdateArgs) -> Result<()> {
             name: new_name,
             url,
             token,
+            checked_at,
         },
     )?;
     if ui.rich() {
@@ -382,6 +387,7 @@ pub fn set_token(ui: Ui, name: &str, token: Option<String>) -> Result<()> {
             name: None,
             url: None,
             token: Some(token),
+            checked_at: Some(url),
         },
     )?;
     let version = version.trim_start_matches('v');
