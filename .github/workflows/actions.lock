@@ -8,6 +8,8 @@ workflows:
         - 'jdx/jactionlint@v2.6.0'
     '.github/workflows/compare.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/nightly.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/release.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/checkout@v7.0.1'

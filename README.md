@@ -56,10 +56,10 @@ The `tests/live_*.rs` files run the CLI against a real Coolify. Each file is one
 
 | Group | What it does |
 |---|---|
-| `live_core` | Contexts, projects and environments, keys, tags, shared variables of every scope, cloud-init scripts, teams, notifications, the audit log, GitHub Apps, `api`, and every list in each format |
-| `live_apps` | Applications from an image, a Dockerfile, and a public repository; settings, variables (also for previews), storages, scheduled tasks, tags; a deployment by UUID, name, tag, and batch, with `--follow`, cancel, restart, and stop; move and clone |
-| `live_databases` | Every engine, settings, variables, scheduled backups, storages, tags, a database that runs and makes a backup, move and clone |
-| `live_services` | A Docker Compose service with its parts, a one-click service, variables, tasks, tags, and a service that runs |
+| `live_core` | Contexts, projects and environments, keys, tags, shared variables of every scope, cloud-init scripts, teams, notifications, the audit log, GitHub and GitLab apps, `api`, and every list in each format |
+| `live_apps` | Applications from an image, a Dockerfile, a public repository, and with a deploy key; settings, variables (also for previews), storages, scheduled tasks (also one that runs now), tags; a deployment by UUID, name, tag, and batch, with `--follow`, cancel, restart, and stop; move and clone. One test is the proof of a deployment: the page of the container must show the variable that was set |
+| `live_databases` | Every engine, settings, variables, scheduled backups, storages, tags, a database that runs, makes a backup, and restores a file that the CLI uploads; move and clone. One test is the proof of the credentials: a login with the user, password, and database that were set must work on the public port |
+| `live_services` | A Docker Compose service with its parts, a one-click service, variables, tasks, tags, storages, move and clone, and a service that runs: each part stops and starts by itself, and a task runs in a container |
 | `live_servers` | The views of a server, destinations, tokens and storages that a provider refuses, and a server that is added, checked, and removed |
 | `live_inputs` | Strange and random text as names, identifiers, values, `.env` files, and field values: what Coolify takes must come back as it went in, and no output may break a table or a terminal |
 
@@ -72,6 +72,8 @@ COOLIFY_LIVE=1 COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=… \
 
 The token needs the `root` ability. The tests that change the settings of the whole instance run only with `COOLIFY_LIVE_THROWAWAY=1`, and the server test needs the SSH key that the CI script makes. `LIVE_RANDOM` sets how many random texts each input test adds.
 
+The [`Nightly`](.github/workflows/nightly.yml) workflow runs the same groups against the newest Coolify release, and the fuzz tests with 20000 cases each.
+
 In CI, each group is one `Live tests` job with a throwaway Coolify of its own, started by [`.github/scripts/coolify-up.sh`](.github/scripts/coolify-up.sh), so the groups run at the same time and need no secret. The Coolify release is set in the matrix of that job in [`ci.yml`](.github/workflows/ci.yml).
 
 ### Fuzz tests
@@ -83,7 +85,19 @@ cargo test --locked --test fuzz                              # a short run
 FUZZ_RUNS=3000 cargo test --locked --test fuzz -- --nocapture  # as the Fuzz job in CI
 ```
 
-Each test prints its `FUZZ_SEED`. Set that variable to repeat a failed run.
+Each test prints its `FUZZ_SEED`. Set that variable to repeat a failed run. For random answers, the fuzz tests also check that no output has the API token, that a secret in any place of an answer never shows without `--show-sensitive`, and that each HTTP status gives its exit code.
+
+### Contract test
+
+`tests/contract.rs` runs every command once with every flag and once with only the flags that it needs, against a server that answers from [`openapi/coolify.json`](openapi/coolify.json). Each request must be in that schema: the method, the path, each query parameter, and each field of the body. With the answer of the schema, each command must end with success. So a wrong path or field name fails here for every command, also for those that need an account at a cloud provider. The known gaps of the schema are a list in the test, each with its reason.
+
+### Broken servers
+
+`tests/faults.rs` gives the CLI servers that break HTTP: a connection that closes early, a body shorter or far longer than its length, chunks without end, redirects, and a server that never answers. The CLI must end in time with an error of its own, stop reading at its limit, never follow a redirect (the token would go to another host), and send the token only in its header.
+
+### Which commands have a live test
+
+[`tests/live/not-covered.txt`](tests/live/not-covered.txt) lists the commands that no live test runs; most of them need an account at an outside service. `cargo test --test coverage` fails when the list is out of date, so a new command gets a live test or a line there on purpose. `UPDATE_SNAPSHOTS=1 cargo test --test coverage` writes the list again.
 
 ### Workflow rules
 

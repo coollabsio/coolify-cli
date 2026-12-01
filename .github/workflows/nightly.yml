@@ -1,0 +1,101 @@
+name: Nightly
+
+# Every night, and by hand: the live tests against the newest Coolify release (the CI
+# workflow uses a fixed one), and a large fuzz round with a new seed. A failure here shows
+# early that a new Coolify release changed something that the CLI needs, or that the fuzz
+# tests found a new case. It does not block a push or a release.
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+# No permission by default: each job names what it needs.
+permissions: {}
+
+# No job reads or writes the Actions cache, so a poisoned entry can't reach a build.
+cache-mode: none
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  newest:
+    name: Newest Coolify release
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      commit: ${{ steps.release.outputs.commit }}
+    steps:
+      # The newest release that is not a pre-release, and the commit of its tag.
+      - name: Find the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh api repos/coollabsio/coolify/releases/latest --jq .tag_name)"
+          commit="$(gh api "repos/coollabsio/coolify/commits/$tag" --jq .sha)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Coolify $tag ($commit)" >> "$GITHUB_STEP_SUMMARY"
+
+  live:
+    name: Live tests (${{ matrix.group }}, newest Coolify)
+    needs: newest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # One group for each tests/live_<group>.rs.
+        group: [core, apps, databases, services, servers, inputs]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      GROUP: ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo test --locked --test "live_$GROUP" --no-run
+      - name: Start Coolify
+        env:
+          VERSION: ${{ needs.newest.outputs.tag }}
+          COMMIT: ${{ needs.newest.outputs.commit }}
+        run: |
+          output="$(.github/scripts/coolify-up.sh "$VERSION" "$COMMIT")"
+          echo "::add-mask::$(sed -n 's/^COOLIFY_TOKEN=//p' <<< "$output")"
+          echo "$output" >> "$GITHUB_ENV"
+      - name: Run the live tests
+        env:
+          COOLIFY_LIVE: "1"
+          COOLIFY_LIVE_THROWAWAY: "1"
+          LIVE_RANDOM: "150"
+        run: cargo test --locked --test "live_$GROUP" -- --test-threads=1
+      - name: Show the Coolify logs
+        if: ${{ failure() }}
+        run: sudo docker logs --tail 300 coolify
+
+  fuzz:
+    name: Fuzz (large)
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # A failed run prints FUZZ_SEED to repeat it.
+      - name: Run the fuzz tests
+        env:
+          FUZZ_RUNS: "20000"
+        run: cargo test --locked --test fuzz -- --nocapture
