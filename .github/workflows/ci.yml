@@ -157,7 +157,7 @@ jobs:
 
   # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
   # crate sources (deny.toml). On every run, so a new advisory for a crate that is in
-  # Cargo.lock already shows with the next push. The Nightly workflow runs it too.
+  # Cargo.lock already shows with the next push. Between pushes, Dependabot alerts show it.
   dependencies:
     name: Dependency policy
     permissions:

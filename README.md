@@ -108,7 +108,7 @@ Each test prints its `FUZZ_SEED`. Set that variable to repeat a failed run. For 
 - One workflow, [`ci.yml`](.github/workflows/ci.yml), has every check as a job: format and lint, the tests on three systems, the workflows and scripts, the dependencies, the fuzz tests, the live tests, and (on `main`) the comparison with the Go CLI. The release workflow calls it before it publishes, and [`nightly.yml`](.github/workflows/nightly.yml) runs the checks that depend on the outside world.
 - Every workflow has `permissions: {}`, and each job names the permissions that it needs. `cache-mode: none` keeps the Actions cache out of every build.
 - Actions are locked in `.github/workflows/actions.lock`. After a change to a `uses:` line, run `gh actions-lock` (the `github/gh-actions-lock` extension) and commit the lock file.
-- `jactionlint` checks the workflows with the `pedantic` profile (`.github/jactionlint.yaml`), and `cargo deny` checks the dependencies for known vulnerabilities, licenses, and sources on each push and pull request, and each night.
+- `jactionlint` checks the workflows with the `pedantic` profile (`.github/jactionlint.yaml`), and `cargo deny` checks the dependencies for known vulnerabilities, licenses, and sources on each push and pull request. Between pushes, Dependabot alerts show a new vulnerability, and Dependabot proposes updates 7 days after a release ([`dependabot.yml`](.github/dependabot.yml)).
 
 ## Contexts and projects
 

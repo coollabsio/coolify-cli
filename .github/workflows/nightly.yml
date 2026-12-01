@@ -1,7 +1,7 @@
 name: Nightly
 
 # Every night, and by hand: the live tests against the newest Coolify release (the CI
-# workflow uses a fixed one), the dependency check, and a large fuzz round with a new seed. A failure here shows
+# workflow uses a fixed one), and a large fuzz round with a new seed. A failure here shows
 # early that a new Coolify release changed something that the CLI needs, or that the fuzz
 # tests found a new case. It does not block a push or a release.
 on:
@@ -83,20 +83,6 @@ jobs:
       - name: Show the Coolify logs
         if: ${{ failure() }}
         run: sudo docker logs --tail 300 coolify
-
-  # A new advisory for a crate that is in Cargo.lock shows here on the next night, also
-  # when nobody pushes.
-  dependencies:
-    name: Dependency policy
-    permissions:
-      contents: read
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - run: .github/scripts/cargo-deny.sh
 
   fuzz:
     name: Fuzz (large)
