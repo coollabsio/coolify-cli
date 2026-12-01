@@ -64,6 +64,7 @@ The `tests/live_*.rs` files run the CLI against a real Coolify. Each file is one
 | `live_inputs` | Strange and random text as names, identifiers, values, `.env` files, and field values: what Coolify takes must come back as it went in, and no output may break a table or a terminal |
 | `live_access` | Who may do what. A read token reads, and each change is refused with the name of the missing permission; secrets go only to a token with `read:sensitive`; deploying needs `deploy`; a second team does not see or reach what the first team has; the team commands with two teams and two members; an expired token |
 | `live_backups` | Backups to a real S3 storage (MinIO next to the test Coolify): a storage that works and one with a wrong secret, a database backup that is uploaded and restored from S3, and the backup of a volume |
+| `live_races` | More than one client on one thing at the same time. Clients that change different settings lose nothing; many clients that write one value leave one whole value; many clients that create the same thing make it once; a delete while others change and read; `env sync` while another client adds variables; three deployments at once, and a stop against a deployment. One test has a writer inside Coolify that saves as the web UI does, against the CLI |
 
 Each test makes its own `clitest-…` resources and deletes them, also when it fails. The tests are skipped unless `COOLIFY_LIVE=1` is set:
 
@@ -72,7 +73,7 @@ COOLIFY_LIVE=1 COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=… \
   cargo test --locked --test 'live_*' -- --test-threads=1
 ```
 
-The token needs the `root` ability. The tests that change the settings of the whole instance run only with `COOLIFY_LIVE_THROWAWAY=1`. Some tests need what only the CI script makes in the database of its Coolify, and end without a check elsewhere: the server test (an SSH key), the `access` group (tokens with fewer permissions and a second team), and the `backups` group (an S3 storage). `LIVE_RANDOM` sets how many random texts each input test adds.
+The token needs the `root` ability. The tests that change the settings of the whole instance run only with `COOLIFY_LIVE_THROWAWAY=1`. Some tests need what only the CI script makes in the database of its Coolify, and end without a check elsewhere: the server test (an SSH key), the `access` group (tokens with fewer permissions and a second team), the `backups` group (an S3 storage), and the web UI test of the `races` group (the Coolify container on the same machine). `LIVE_RANDOM` sets how many random texts each input test adds.
 
 The [`Nightly`](.github/workflows/nightly.yml) workflow runs the same groups against the newest Coolify release, and the fuzz tests with 20000 cases each.
 
@@ -96,6 +97,10 @@ Each test prints its `FUZZ_SEED`. Set that variable to repeat a failed run. For 
 ### Broken servers
 
 `tests/faults.rs` gives the CLI servers that break HTTP: a connection that closes early, a body shorter or far longer than its length, chunks without end, redirects, and a server that never answers. The CLI must end in time with an error of its own, stop reading at its limit, never follow a redirect (the token would go to another host), and send the token only in its header.
+
+### Races
+
+`tests/races.rs` plays the moments between two requests of one command, with a server that changes its answer at an exact request: a variable, a tag, an application, or a deployment that another client removes after the CLI read it, a conflict that the server reports, and a connection that closes after a change was sent. The CLI must report "not found" or the conflict as the server gave it, and must never send a change a second time. `env sync` must send only the keys of its file, so it cannot undo the change of another client.
 
 ### Terminal tests
 

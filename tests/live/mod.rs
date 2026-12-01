@@ -141,49 +141,39 @@ impl Live {
         panic!("coolify {args:?}: too many requests, also after a wait");
     }
 
-    /// Runs the CLI once. A command that does not end in 15 minutes is
-    /// stopped and fails the test, so a hang shows as a failure with the
-    /// command, not as a job that runs out of time.
+    /// Runs the CLI once.
     fn run_once(&self, args: &[String], stdin: &str) -> Output {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_coolify"))
-            .args(args)
-            .env("HOME", self.home.path())
-            .env("APPDATA", self.home.path())
-            .env("COOLIFY_URL", &self.url)
-            .env("COOLIFY_TOKEN", &self.token)
-            .env_remove("COOLIFY_STYLE")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        // A command that fails early can close stdin before it is written.
-        let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
-        let read = |mut pipe: Box<dyn Read + Send>| {
-            std::thread::spawn(move || {
-                let mut bytes = Vec::new();
-                let _ = pipe.read_to_end(&mut bytes);
-                bytes
-            })
-        };
-        let stdout = read(Box::new(child.stdout.take().unwrap()));
-        let stderr = read(Box::new(child.stderr.take().unwrap()));
-        let start = Instant::now();
-        let status = loop {
-            if let Some(status) = child.try_wait().unwrap() {
-                break status;
-            }
-            if start.elapsed() > Duration::from_mins(15) {
-                child.kill().unwrap();
-                panic!("coolify {args:?} did not end in 15 minutes");
-            }
-            sleep(Duration::from_millis(5));
-        };
-        Output {
-            status,
-            stdout: stdout.join().unwrap(),
-            stderr: stderr.join().unwrap(),
-        }
+        run_cli(&self.url, &self.token, self.home.path(), args, stdin)
+    }
+
+    /// Runs these commands at the same time, each as its own process, and
+    /// returns what each did, in the same order. For the tests of what
+    /// happens when more than one client works on one thing.
+    pub fn at_once(&self, commands: &[Vec<String>]) -> Vec<Output> {
+        let (url, token, home) = (self.url.as_str(), self.token.as_str(), self.home.path());
+        std::thread::scope(|scope| {
+            let running: Vec<_> = commands
+                .iter()
+                .map(|args| {
+                    scope.spawn(move || {
+                        // An instance that is in use limits the requests per
+                        // minute (429): then the command runs again later.
+                        for _ in 0..20 {
+                            let out = run_cli(url, token, home, args, "");
+                            if !String::from_utf8_lossy(&out.stderr).contains("answered with 429") {
+                                return out;
+                            }
+                            sleep(Duration::from_secs(10));
+                        }
+                        panic!("coolify {args:?}: too many requests, also after a wait");
+                    })
+                })
+                .collect();
+            running
+                .into_iter()
+                .map(|thread| thread.join().unwrap())
+                .collect()
+        })
     }
 
     pub fn run(&self, args: impl Args) -> Output {
@@ -342,6 +332,57 @@ impl Drop for Live {
                 sleep(Duration::from_secs(3));
             }
         }
+    }
+}
+
+/// Runs the CLI once. A command that does not end in 15 minutes is
+/// stopped and fails the test, so a hang shows as a failure with the
+/// command, not as a job that runs out of time.
+pub fn run_cli(
+    url: &str,
+    token: &str,
+    home: &std::path::Path,
+    args: &[String],
+    stdin: &str,
+) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_coolify"))
+        .args(args)
+        .env("HOME", home)
+        .env("APPDATA", home)
+        .env("COOLIFY_URL", url)
+        .env("COOLIFY_TOKEN", token)
+        .env_remove("COOLIFY_STYLE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // A command that fails early can close stdin before it is written.
+    let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
+    let read = |mut pipe: Box<dyn Read + Send>| {
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let _ = pipe.read_to_end(&mut bytes);
+            bytes
+        })
+    };
+    let stdout = read(Box::new(child.stdout.take().unwrap()));
+    let stderr = read(Box::new(child.stderr.take().unwrap()));
+    let start = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if start.elapsed() > Duration::from_mins(15) {
+            child.kill().unwrap();
+            panic!("coolify {args:?} did not end in 15 minutes");
+        }
+        sleep(Duration::from_millis(5));
+    };
+    Output {
+        status,
+        stdout: stdout.join().unwrap(),
+        stderr: stderr.join().unwrap(),
     }
 }
 

@@ -215,7 +215,7 @@ jobs:
       fail-fast: false
       matrix:
         # One group for each tests/live_<group>.rs.
-        group: [core, apps, databases, services, servers, inputs, access, backups]
+        group: [core, apps, databases, services, servers, inputs, access, backups, races]
         # The newest patch of each Coolify minor version that the CLI supports
         # (RELEASING.md), and the commit of that release. A new Coolify version: a new line
         # in both lists.
