@@ -75,3 +75,26 @@ fn shell_completion() {
         assert!(stdout(&output).contains("coolify"));
     }
 }
+
+/// clap repeats a wrong value in its error. Control characters in it are
+/// shown escaped, so an argument can't steer the terminal.
+#[test]
+fn argument_errors_escape_control_characters() {
+    let out = run(&["project", "get", "a\u{9b}31mred\u{1b}[0m\u{202e}x"]);
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    // clap drops the escape sequence itself; the rest shows escaped.
+    assert!(stderr.contains("a\\u{9b}31mred\\u{202e}x"), "{stderr}");
+    assert!(
+        !stderr.contains(|c: char| c.is_control() && c != '\n'),
+        "{stderr:?}"
+    );
+    // A normal error is not changed.
+    let out = run(&["project", "get"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        String::from_utf8(out.stderr)
+            .unwrap()
+            .contains("Usage: coolify project get")
+    );
+}

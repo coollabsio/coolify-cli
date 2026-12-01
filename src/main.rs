@@ -391,8 +391,24 @@ fn arguments(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<std::ffi::Os
     args
 }
 
+/// Prints an argument error of clap and ends. clap repeats a wrong value in
+/// its message as it is. A message with control characters is printed
+/// escaped and without color, so an argument (text from a script, for
+/// example) can't steer the terminal.
+fn parse_error(error: &clap::Error) -> ! {
+    let text = error.render().to_string();
+    let safe: Vec<String> = text.split('\n').map(ui::safe).collect();
+    let safe = safe.join("\n");
+    if !error.use_stderr() || safe == text {
+        error.exit();
+    }
+    eprint!("{safe}");
+    std::process::exit(error.exit_code());
+}
+
 fn main() -> ExitCode {
-    let cli = Cli::parse_from(arguments(env::args_os()));
+    let cli =
+        Cli::try_parse_from(arguments(env::args_os())).unwrap_or_else(|error| parse_error(&error));
     let json = cli.format != Format::Table;
     if cli.format == Format::Pretty {
         ui::set_pretty();
