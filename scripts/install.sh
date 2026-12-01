@@ -12,9 +12,12 @@
 #                                           write to it, else ~/.local/bin.
 #   COOLIFY_DOWNLOAD_URL  Base URL of a mirror with the release files. It needs
 #                         a version. Default: GitHub releases.
+#   COOLIFY_REQUIRE_SIGNATURE=1  Stop when the release signature can't be
+#                         checked (no cosign, or a release without one).
 #
 # The script never uses sudo. It installs only an archive whose SHA-256
-# matches the release's checksums.txt.
+# matches the release's checksums.txt. When cosign is installed, it also
+# checks that this repository's release workflow signed checksums.txt.
 set -eu
 
 REPO="ShadowArcanist/coolify-cli-v2"
@@ -118,6 +121,32 @@ trap 'exit 130' INT TERM
 say "Downloading Coolify CLI $version ($os/$arch)..."
 fetch -o "$tmp/$archive" "$base_url/$archive" || die "cannot download $base_url/$archive"
 fetch -o "$tmp/checksums.txt" "$base_url/checksums.txt" || die "cannot download checksums.txt"
+
+# The signature says who made checksums.txt: the release workflow of this
+# repository at the tag of the version, proven by GitHub's identity token
+# (Sigstore keyless signing). The checksum then says what the archive is.
+require_signature="${COOLIFY_REQUIRE_SIGNATURE:-}"
+unsigned() {
+  [ -z "$require_signature" ] || die "$1; nothing was installed (COOLIFY_REQUIRE_SIGNATURE is set)"
+  say "$1; checked the SHA-256 only."
+}
+if ! command -v cosign >/dev/null 2>&1; then
+  unsigned "cosign is not installed, so the release signature was not checked"
+elif ! fetch -o "$tmp/checksums.txt.sigstore.json" "$base_url/checksums.txt.sigstore.json" 2>/dev/null; then
+  unsigned "this release has no signature"
+else
+  identity="https://github.com/$REPO/.github/workflows/release.yml@refs/tags/v$version"
+  issuer="https://token.actions.githubusercontent.com"
+  verify() {
+    cosign verify-blob "$@" --bundle "$tmp/checksums.txt.sigstore.json" \
+      --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" \
+      "$tmp/checksums.txt" >/dev/null 2>&1
+  }
+  # cosign 3 reads the bundle as it is; cosign 2.4 to 2.6 needs the flag.
+  verify || verify --new-bundle-format ||
+    die "the release signature is not valid; nothing was installed"
+  say "The release signature is valid."
+fi
 
 expected=$(awk -v f="$archive" '$2 == f || $2 == "*" f { print $1 }' "$tmp/checksums.txt")
 [ -n "$expected" ] || die "checksums.txt has no entry for $archive"

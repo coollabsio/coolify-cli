@@ -65,13 +65,48 @@ fn setup(prints: &str) -> (TempDir, PathBuf, Vec<u8>) {
     (dir, exe, bytes)
 }
 
+/// Runs the copy of the CLI with a PATH that has the system tools (tar)
+/// and, first, the `tools` folder of the test: no cosign unless the test
+/// puts one there, whatever is installed on this machine.
 fn update(dir: &Path, exe: &Path, url: &str, args: &[&str]) -> Output {
+    let tools = dir.join("tools");
+    fs::create_dir_all(&tools).unwrap();
     Command::new(exe)
         .args(args)
         .env("HOME", dir.join("home"))
         .env("COOLIFY_DOWNLOAD_URL", url)
+        .env("PATH", format!("{}:/usr/bin:/bin", tools.display()))
         .output()
         .unwrap()
+}
+
+/// Puts a fake `cosign` in the test's PATH. It answers `version`, records
+/// the arguments of `verify-blob`, and ends that with `verdict`.
+fn fake_cosign(dir: &Path, verdict: i32) {
+    let tools = dir.join("tools");
+    fs::create_dir_all(&tools).unwrap();
+    let script = format!(
+        "#!/bin/sh\n[ \"$1\" = version ] && exit 0\necho \"$@\" >> '{}'\nexit {verdict}\n",
+        dir.join("cosign.log").display()
+    );
+    let path = tools.join("cosign");
+    fs::write(&path, script).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// Like `mirror`, with a signature bundle for checksums.txt.
+fn signed_mirror(bytes: &[u8], hash: &str) -> (String, std::thread::JoinHandle<Vec<Vec<String>>>) {
+    let name = archive_name("9.9.9");
+    let sums = format!("{hash}  {name}\n");
+    let archive: &'static str = Box::leak(format!("/{name}").into_boxed_str());
+    serve_routes(
+        vec![
+            (archive, response("200 OK", bytes)),
+            ("/checksums.txt", response("200 OK", sums.as_bytes())),
+            ("/checksums.txt.sigstore.json", response("200 OK", b"{}")),
+        ],
+        3,
+    )
 }
 
 /// Serves the archive and a checksums.txt with `hash` for it.
@@ -183,4 +218,88 @@ fn unsafe_mirrors_are_refused() {
         );
         assert!(!stderr.contains("pw@"), "{stderr}");
     }
+}
+
+/// With cosign installed, the signature of checksums.txt is checked for
+/// the release workflow of this repository at the tag of the version.
+#[test]
+fn a_valid_signature_is_reported() {
+    let (dir, exe, bytes) = setup("9.9.9");
+    fake_cosign(dir.path(), 0);
+    let hash = sha256(&bytes);
+    let (url, server) = signed_mirror(&bytes, &hash);
+    let out = update(
+        dir.path(),
+        &exe,
+        &url,
+        &["update", "9.9.9", "--format", "json"],
+    );
+    server.join().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let value: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["signature"], "verified");
+    let log = fs::read_to_string(dir.path().join("cosign.log")).unwrap();
+    assert!(
+        log.contains("verify-blob --bundle checksums.txt.sigstore.json"),
+        "{log}"
+    );
+    assert!(
+        log.contains("--certificate-identity https://github.com/ShadowArcanist/coolify-cli-v2/.github/workflows/release.yml@refs/tags/v9.9.9"),
+        "{log}"
+    );
+    assert!(
+        log.contains(
+            "--certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt"
+        ),
+        "{log}"
+    );
+}
+
+#[test]
+fn a_bad_signature_changes_nothing() {
+    let (dir, exe, bytes) = setup("9.9.9");
+    fake_cosign(dir.path(), 1);
+    let before = sha256(&fs::read(&exe).unwrap());
+    let hash = sha256(&bytes);
+    let (url, server) = signed_mirror(&bytes, &hash);
+    let out = update(dir.path(), &exe, &url, &["update", "9.9.9"]);
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("The release signature isn't valid. Nothing changed."),
+        "{stderr}"
+    );
+    assert_eq!(sha256(&fs::read(&exe).unwrap()), before);
+    // Both forms were tried: cosign 3, then the flag of cosign 2.
+    let log = fs::read_to_string(dir.path().join("cosign.log")).unwrap();
+    assert_eq!(log.lines().count(), 2, "{log}");
+    assert!(
+        log.lines().nth(1).unwrap().contains("--new-bundle-format"),
+        "{log}"
+    );
+}
+
+/// Without cosign the SHA-256 alone decides, unless the signature is
+/// required.
+#[test]
+fn a_required_signature_needs_cosign() {
+    let (dir, exe, bytes) = setup("9.9.9");
+    let before = sha256(&fs::read(&exe).unwrap());
+    let hash = sha256(&bytes);
+    let (url, server) = signed_mirror(&bytes, &hash);
+    let out = update(
+        dir.path(),
+        &exe,
+        &url,
+        &["update", "9.9.9", "--require-signature"],
+    );
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("can't be checked without cosign"));
+    assert_eq!(sha256(&fs::read(&exe).unwrap()), before);
 }

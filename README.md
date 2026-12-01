@@ -23,7 +23,17 @@ The scripts download a release from GitHub and install it only if its SHA-256 ma
 
 The default is the latest stable release, or the newest pre-release if there is no stable release yet. To pin a version, use `sh -s -- --version 0.1.0-alpha.1` or set `COOLIFY_VERSION`. To choose the folder, use `--dir` or `COOLIFY_INSTALL_DIR`. For a reproducible install, load the script from the release tag instead of `main`.
 
-To check where a downloaded archive was built, run `gh attestation verify <archive> --repo ShadowArcanist/coolify-cli-v2`.
+Each release is signed without a stored key ([Sigstore](https://www.sigstore.dev) keyless signing): the release workflow signs `checksums.txt` with its GitHub identity. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the install scripts and `coolify update` check that signature, and stop if it isn't valid. Without cosign they check the SHA-256 only and say so. To insist on the signature, set `COOLIFY_REQUIRE_SIGNATURE=1` for the scripts, or use `coolify update --require-signature`. Releases up to 0.1.0-alpha.1 have no signature.
+
+To check a download by hand:
+
+```sh
+cosign verify-blob --bundle checksums.txt.sigstore.json \
+  --certificate-identity https://github.com/ShadowArcanist/coolify-cli-v2/.github/workflows/release.yml@refs/tags/vVERSION \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+```
+
+Each archive also has a GitHub build attestation: `gh attestation verify <archive> --repo ShadowArcanist/coolify-cli-v2`.
 
 To update, run `coolify update`. It checks the download against `checksums.txt` the same way, and replaces the binary only after the new one runs. `coolify update VERSION` installs one version, and `coolify update --check` only says if a newer release is available.
 

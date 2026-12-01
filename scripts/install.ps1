@@ -8,10 +8,14 @@
 #   COOLIFY_INSTALL_DIR   Default: %LOCALAPPDATA%\Programs\coolify
 #   COOLIFY_DOWNLOAD_URL  Base URL of a mirror with the release files. It needs
 #                         COOLIFY_VERSION. Default: GitHub releases.
+#   COOLIFY_REQUIRE_SIGNATURE=1  Stop when the release signature can't be
+#                         checked (no cosign, or a release without one).
 #
 # The script needs no administrator rights. It installs only an archive whose
 # SHA-256 matches the release's checksums.txt, and adds the folder to the user
-# PATH. It works in Windows PowerShell 5.1 and PowerShell 7.
+# PATH. When cosign is installed, it also checks that this repository's
+# release workflow signed checksums.txt. It works in Windows PowerShell 5.1
+# and PowerShell 7.
 
 & {
     $ErrorActionPreference = 'Stop'
@@ -74,6 +78,41 @@
         Write-Host "Downloading Coolify CLI $Version (windows/$Arch)..."
         Invoke-WebRequest -UseBasicParsing "$BaseUrl/$Archive" -OutFile (Join-Path $Tmp $Archive)
         Invoke-WebRequest -UseBasicParsing "$BaseUrl/checksums.txt" -OutFile (Join-Path $Tmp 'checksums.txt')
+
+        # The signature says who made checksums.txt: the release workflow of
+        # this repository at the tag of the version (Sigstore keyless
+        # signing). The checksum then says what the archive is.
+        $Sums = Join-Path $Tmp 'checksums.txt'
+        $Bundle = Join-Path $Tmp 'checksums.txt.sigstore.json'
+        $Unsigned = $null
+        if (-not (Get-Command cosign -ErrorAction SilentlyContinue)) {
+            $Unsigned = 'cosign is not installed, so the release signature was not checked'
+        } else {
+            try {
+                Invoke-WebRequest -UseBasicParsing "$BaseUrl/checksums.txt.sigstore.json" -OutFile $Bundle
+            } catch {
+                $Unsigned = 'this release has no signature'
+            }
+        }
+        if ($Unsigned) {
+            if ($env:COOLIFY_REQUIRE_SIGNATURE) { Fail "$Unsigned; nothing was installed (COOLIFY_REQUIRE_SIGNATURE is set)" }
+            Write-Host "$Unsigned; checked the SHA-256 only."
+        } else {
+            $Identity = "https://github.com/$Repo/.github/workflows/release.yml@refs/tags/v$Version"
+            $Common = @('--bundle', $Bundle, '--certificate-identity', $Identity,
+                '--certificate-oidc-issuer', 'https://token.actions.githubusercontent.com', $Sums)
+            # cosign 3 reads the bundle as it is; cosign 2.4 to 2.6 needs the flag.
+            $Valid = $false
+            foreach ($Extra in @(@(), @('--new-bundle-format'))) {
+                $Arguments = @('verify-blob') + $Extra + $Common
+                $ErrorActionPreference = 'Continue'
+                & cosign @Arguments *> $null
+                $ErrorActionPreference = 'Stop'
+                if ($LASTEXITCODE -eq 0) { $Valid = $true; break }
+            }
+            if (-not $Valid) { Fail 'the release signature is not valid; nothing was installed' }
+            Write-Host 'The release signature is valid.'
+        }
 
         $Expected = $null
         foreach ($Line in Get-Content (Join-Path $Tmp 'checksums.txt')) {

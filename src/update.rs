@@ -13,7 +13,7 @@ use std::{
     fmt::Write as _,
     fs,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
     time::Duration,
 };
 use ureq::Agent;
@@ -34,6 +34,11 @@ pub struct Update {
     /// Only say if a newer release is available. Change nothing.
     #[arg(long, conflicts_with = "target")]
     check: bool,
+    /// Stop when the release signature can't be checked. Without it, the
+    /// signature is checked when cosign is installed, and the SHA-256
+    /// always.
+    #[arg(long)]
+    require_signature: bool,
 }
 
 pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
@@ -100,21 +105,124 @@ pub fn run(args: Update, ui: Ui, json: bool) -> Result<()> {
     let message = format!("Downloading Coolify CLI {target}…");
     let (agent, url) = (agent.clone(), base.clone());
     let name = archive.clone();
-    let (bytes, sums) = ui.check(&message, move || {
+    let require = args.require_signature;
+    let (bytes, sums, bundle) = ui.check(&message, move || {
         let bytes = download(&agent, &format!("{url}/{name}"), ARCHIVE_LIMIT)?;
         let sums = download(&agent, &format!("{url}/checksums.txt"), TEXT_LIMIT)?;
-        Ok((bytes, sums))
+        // The signature is needed only when it will be checked.
+        let bundle = if require || cosign_installed() {
+            match download(&agent, &format!("{url}/{SIGNATURE}"), TEXT_LIMIT) {
+                Ok(bundle) => Some(bundle),
+                Err(e) if e.kind() == Kind::NotFound => None,
+                Err(e) => return Err(e),
+            }
+        } else {
+            None
+        };
+        Ok((bytes, sums, bundle))
     })?;
-    verify(&archive, &bytes, &String::from_utf8_lossy(&sums))?;
     let dir = tempfile::tempdir()
         .map_err(|e| Error::config("Couldn't create a temporary folder.").cause(e.to_string()))?;
+    // First who made checksums.txt, then what it says about the archive.
+    let signed = check_signature(dir.path(), &target, &sums, bundle.as_deref(), require)?;
+    verify(&archive, &bytes, &String::from_utf8_lossy(&sums))?;
     let binary = unpack(dir.path(), &archive, &bytes)?;
     check_binary(&binary, &target)?;
     replace(&binary, &exe)?;
-    let value = json!({ "version": target, "previous": CURRENT, "path": exe.display().to_string(), "updated": true });
+    let signature = if signed { "verified" } else { "not checked" };
+    let value = json!({ "version": target, "previous": CURRENT, "path": exe.display().to_string(),
+        "updated": true, "signature": signature });
     let message = format!("Updated Coolify CLI from {CURRENT} to {target}.");
     resource::report(ui, json, &value, &message);
+    if !json {
+        ui.note(if signed {
+            "The release signature is valid."
+        } else {
+            "The SHA-256 matched. Install cosign to check the release signature too."
+        });
+    }
     Ok(())
+}
+
+/// The Sigstore bundle of `checksums.txt`, which the release workflow makes
+/// with cosign and GitHub's identity token (no key to keep or to steal).
+const SIGNATURE: &str = "checksums.txt.sigstore.json";
+
+fn cosign_installed() -> bool {
+    Command::new("cosign")
+        .arg("version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+/// Checks with cosign that the release workflow of this repository, at
+/// the tag of `version`, signed `checksums.txt`. Returns false when it
+/// could not check (no cosign, or a release without a signature), which is
+/// an error with `require`.
+fn check_signature(
+    dir: &Path,
+    version: &str,
+    sums: &[u8],
+    bundle: Option<&[u8]>,
+    require: bool,
+) -> Result<bool> {
+    let unchecked = |reason: &str, hint: &str| {
+        if require {
+            Err(Error::config(format!("{reason} Nothing changed.")).hint(hint))
+        } else {
+            Ok(false)
+        }
+    };
+    if !cosign_installed() {
+        return unchecked(
+            "The release signature can't be checked without cosign.",
+            "Install cosign (https://docs.sigstore.dev/cosign), or leave out --require-signature.",
+        );
+    }
+    let Some(bundle) = bundle else {
+        return unchecked(
+            "This release has no signature.",
+            "Releases are signed from the first one after 0.1.0-alpha.1.",
+        );
+    };
+    let save = |name: &str, bytes: &[u8]| {
+        fs::write(dir.join(name), bytes)
+            .map_err(|e| Error::config(format!("Couldn't save {name}.")).cause(e.to_string()))
+    };
+    save("checksums.txt", sums)?;
+    save(SIGNATURE, bundle)?;
+    let identity =
+        format!("https://github.com/{REPO}/.github/workflows/release.yml@refs/tags/v{version}");
+    let run = |extra: &[&str]| {
+        Command::new("cosign")
+            .arg("verify-blob")
+            .args(extra)
+            .args(["--bundle", SIGNATURE, "--certificate-identity", &identity])
+            .args([
+                "--certificate-oidc-issuer",
+                "https://token.actions.githubusercontent.com",
+            ])
+            .arg("checksums.txt")
+            .current_dir(dir)
+            .stdout(Stdio::null())
+            .output()
+    };
+    // cosign 3 reads the bundle as it is; cosign 2.4 to 2.6 needs the flag.
+    let mut last = String::new();
+    for extra in [&[][..], &["--new-bundle-format"]] {
+        match run(extra) {
+            Ok(output) if output.status.success() => return Ok(true),
+            Ok(output) => last = String::from_utf8_lossy(&output.stderr).into_owned(),
+            Err(e) => last = e.to_string(),
+        }
+    }
+    Err(
+        Error::api("The release signature isn't valid. Nothing changed.")
+            .hint("Don't install this download. If it happens again, report it.")
+            .cause(last),
+    )
 }
 
 /// An agent without the Coolify token. Redirects are on: GitHub sends
