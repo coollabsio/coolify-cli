@@ -547,7 +547,8 @@ fn check_new_name(name: &str, taken: &[String]) -> Result<()> {
 
 fn check_token_text(token: &str) -> Result<()> {
     if token.is_empty() {
-        return Err(Error::config("Paste a token first."));
+        return Err(Error::config("The token is empty.")
+            .hint("Give it with --token -, from stdin, or type it at the prompt."));
     }
     if !token.bytes().all(|b| b.is_ascii_graphic()) {
         return Err(Error::config("That doesn't look like an API token."));

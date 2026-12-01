@@ -646,8 +646,12 @@ pub(crate) fn animate_checking<T: Send + 'static>(
         }
         // A short wait for keys: the answer shows at most 5 ms after it
         // arrives, instead of waiting out a longer poll.
-        if event::poll(Duration::from_millis(5))? && is_cancel(&event::read()?) {
-            return Ok(None);
+        if event::poll(Duration::from_millis(5))? {
+            let event = event::read()?;
+            if is_cancel(&event) {
+                return Ok(None);
+            }
+            keep(event);
         }
     }
 }
@@ -705,11 +709,38 @@ pub(crate) fn banner_lines(ui: Ui, face: &str, tone: Tone, message: &str) -> Vec
     ]
 }
 
-/// Waits for `time`. Returns true if the user pressed Ctrl+C or Esc to skip.
+thread_local! {
+    /// Keys typed while an animation or a check ran. The next prompt gets
+    /// them first, so what people type ahead is not lost.
+    static TYPED_AHEAD: std::cell::RefCell<std::collections::VecDeque<Event>> =
+        const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
+}
+
+/// Keeps a typed key or a paste for the next prompt.
+fn keep(event: Event) {
+    if matches!(event, Event::Key(_) | Event::Paste(_)) {
+        TYPED_AHEAD.with(|queue| queue.borrow_mut().push_back(event));
+    }
+}
+
+/// The next terminal event: what was typed ahead first.
+pub(crate) fn next_event() -> io::Result<Event> {
+    match TYPED_AHEAD.with(|queue| queue.borrow_mut().pop_front()) {
+        Some(event) => Ok(event),
+        None => event::read(),
+    }
+}
+
+/// Waits for `time`. Returns true if the user pressed a key: Ctrl+C or Esc
+/// to skip the animation, or any other key, which the next prompt gets.
 fn pause(time: Duration) -> io::Result<bool> {
     let deadline = Instant::now() + time;
     while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-        if event::poll(left)? && is_cancel(&event::read()?) {
+        if event::poll(left)? {
+            let event = event::read()?;
+            if !is_cancel(&event) {
+                keep(event);
+            }
             return Ok(true);
         }
     }

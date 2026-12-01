@@ -358,8 +358,40 @@ struct ApiArgs {
     insecure: bool,
 }
 
+/// The arguments, with `--context NAME` and `--insecure` moved behind the
+/// command when they stand before it. They are options of each command
+/// that talks to Coolify, but `coolify --context prod server list` is what
+/// people type after `kubectl` and `docker`.
+fn arguments(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<std::ffi::OsString> {
+    let mut args: Vec<_> = args.collect();
+    let mut moved = Vec::new();
+    let mut i = 1;
+    while i < args.len() {
+        let text = args[i].to_string_lossy().into_owned();
+        if !text.starts_with('-') || text == "--" {
+            break;
+        }
+        if text == "--context" && i + 1 < args.len() {
+            moved.extend(args.drain(i..i + 2));
+        } else if text == "--insecure" || text.starts_with("--context=") {
+            moved.push(args.remove(i));
+        } else {
+            // `--format json` and `--style retro` take the next argument.
+            i += if matches!(text.as_str(), "--format" | "--style") {
+                2
+            } else {
+                1
+            };
+        }
+    }
+    // Before a `--`: what follows that is never an option.
+    let end = args.iter().position(|a| a == "--").unwrap_or(args.len());
+    args.splice(end..end, moved);
+    args
+}
+
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let cli = Cli::parse_from(arguments(env::args_os()));
     let json = cli.format != Format::Table;
     if cli.format == Format::Pretty {
         ui::set_pretty();
@@ -611,6 +643,36 @@ fn missing(command: &str, what: &str) -> ! {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn context_can_stand_before_the_command() {
+        let run = |line: &str| -> String {
+            let args = line.split(' ').map(std::ffi::OsString::from);
+            let moved: Vec<String> = super::arguments(args)
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            moved.join(" ")
+        };
+        assert_eq!(
+            run("coolify --context prod server list"),
+            "coolify server list --context prod"
+        );
+        assert_eq!(
+            run("coolify --format json --context=prod --insecure -q app get a1"),
+            "coolify --format json -q app get a1 --context=prod --insecure"
+        );
+        assert_eq!(
+            run("coolify --context prod private-key add k -- --weird"),
+            "coolify private-key add k --context prod -- --weird"
+        );
+        // Behind the command, nothing moves.
+        assert_eq!(
+            run("coolify server list --context prod"),
+            "coolify server list --context prod"
+        );
+        assert_eq!(run("coolify --context"), "coolify --context");
+    }
+
     /// clap checks a command only when it is built, so every subcommand is
     /// built and checked here, not only the top.
     #[test]

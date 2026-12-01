@@ -29,7 +29,12 @@ pub fn path() -> Result<PathBuf> {
         .map(|p| p.join(".config"));
     base.filter(|p| p.is_absolute())
         .map(|p| p.join("coolify/config.json"))
-        .ok_or_else(|| Error::config("Can't find the Coolify config folder."))
+        .ok_or_else(|| {
+            let variable = if cfg!(windows) { "APPDATA" } else { "HOME" };
+            Error::config("Can't find the Coolify config folder.").hint(format!(
+                "Set {variable} to your home folder, or use COOLIFY_URL and COOLIFY_TOKEN."
+            ))
+        })
 }
 
 /// One saved Coolify instance. There is no `Debug`, so the token cannot be
@@ -307,8 +312,26 @@ pub fn lock(path: &Path) -> Result<(PathBuf, File)> {
         .write(true)
         .open(path.with_extension("json.lock"))
         .map_err(|e| Error::config("Couldn't open the config lock file.").cause(e.to_string()))?;
-    lock.lock()
-        .map_err(|e| Error::config("Couldn't lock the config.").cause(e.to_string()))?;
+    // Another coolify holds the lock only for a moment. A lock that stays
+    // (a stopped process) must not make this one wait without end.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        match lock.try_lock() {
+            Ok(()) => break,
+            Err(fs::TryLockError::WouldBlock) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(fs::TryLockError::WouldBlock) => {
+                return Err(
+                    Error::config("Another coolify command is changing the config.")
+                        .hint("Try again when it is done."),
+                );
+            }
+            Err(fs::TryLockError::Error(e)) => {
+                return Err(Error::config("Couldn't lock the config.").cause(e.to_string()));
+            }
+        }
+    }
     Ok((path, lock))
 }
 

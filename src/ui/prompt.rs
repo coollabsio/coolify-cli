@@ -19,7 +19,7 @@ use super::{
     theme::{Tone, paint},
 };
 use crate::error::{Error, Result};
-use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
+use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use std::sync::Arc;
 
 /// Why an answer did not pass its check, in plain words.
@@ -95,8 +95,15 @@ impl Input {
         self.text.iter().collect()
     }
 
+    /// Adds typed or pasted text. A paste of more than one line gives its
+    /// first line: the rest would run into the value without a break.
     fn insert(&mut self, text: &str) {
-        for c in text.chars().filter(|c| !c.is_control()) {
+        let line = text
+            .trim_start_matches(['\r', '\n'])
+            .lines()
+            .next()
+            .unwrap_or("");
+        for c in line.chars().filter(|c| !c.is_control()) {
             self.text.insert(self.cursor, c);
             self.cursor += 1;
         }
@@ -111,6 +118,24 @@ impl Input {
             KeyCode::Char('u') if ctrl => {
                 self.text.drain(..self.cursor);
                 self.cursor = 0;
+            }
+            // The other line-editing keys of a shell.
+            KeyCode::Char('k') if ctrl => self.text.truncate(self.cursor),
+            KeyCode::Char('w') if ctrl => {
+                let mut start = self.cursor;
+                while start > 0 && self.text[start - 1].is_whitespace() {
+                    start -= 1;
+                }
+                while start > 0 && !self.text[start - 1].is_whitespace() {
+                    start -= 1;
+                }
+                self.text.drain(start..self.cursor);
+                self.cursor = start;
+            }
+            KeyCode::Char('b') if ctrl => self.cursor = self.cursor.saturating_sub(1),
+            KeyCode::Char('f') if ctrl => self.cursor = (self.cursor + 1).min(self.text.len()),
+            KeyCode::Char('d') if ctrl && self.cursor < self.text.len() => {
+                self.text.remove(self.cursor);
             }
             KeyCode::Char(c) if !ctrl && !modifiers.contains(KeyModifiers::ALT) => {
                 self.insert(&c.to_string());
@@ -316,7 +341,7 @@ impl Session {
                 None => View::Editing(&text),
             };
             self.draw(&style::step(style, ui, &question, &view))?;
-            let event = event::read().map_err(terminal_error)?;
+            let event = super::next_event().map_err(terminal_error)?;
             if is_cancel(&event) {
                 return self.cancel();
             }
@@ -366,7 +391,7 @@ impl Session {
                 lines.extend(preview);
             }
             self.draw(&lines)?;
-            let event = event::read().map_err(terminal_error)?;
+            let event = super::next_event().map_err(terminal_error)?;
             if is_cancel(&event) {
                 return self.cancel();
             }
@@ -443,6 +468,26 @@ mod tests {
         assert_eq!(mask("1|abcdefgh3f9a", "•"), "••••••••••••");
         assert_eq!(mask("abc", "•"), "•••");
         assert_eq!(mask("abcdefgh", "*"), "********");
+    }
+
+    #[test]
+    fn input_has_the_line_editing_keys_of_a_shell() {
+        let ctrl = KeyModifiers::CONTROL;
+        let mut input = Input::new("one two  three");
+        input.edit(KeyCode::Char('w'), ctrl);
+        assert_eq!(input.value(), "one two  ");
+        input.edit(KeyCode::Char('w'), ctrl);
+        assert_eq!(input.value(), "one ");
+        input.edit(KeyCode::Char('a'), ctrl);
+        input.edit(KeyCode::Char('f'), ctrl);
+        input.edit(KeyCode::Char('k'), ctrl);
+        assert_eq!(input.value(), "o");
+        input.edit(KeyCode::Char('b'), ctrl);
+        input.edit(KeyCode::Char('d'), ctrl);
+        assert_eq!(input.value(), "");
+        // A paste of several lines gives its first line.
+        input.insert("https://a.example\nsecond line\n");
+        assert_eq!(input.value(), "https://a.example");
     }
 
     #[test]
