@@ -109,22 +109,37 @@ impl Config {
         // Report only the position of the problem.
         let cfg: Self = serde_json::from_reader(io::BufReader::new(file)).map_err(|e| {
             Error::config(format!(
-                "Invalid Coolify config ({:?} error at line {}, column {})",
+                "{} isn't a valid Coolify config ({:?} error at line {}, column {}).",
+                path.display(),
                 e.classify(),
                 e.line(),
                 e.column()
             ))
+            .hint("Fix the file, or move it away and add your contexts again.")
         })?;
+        // One bad context stops every command, so the error says which
+        // file and which context to fix.
+        let broken = |problem: String| {
+            Error::config(format!("{}: {problem}", path.display()))
+                .hint("Fix that context in the file, or delete it there.")
+        };
         let mut names = HashSet::new();
-        for row in &cfg.instances {
-            check_name(&row.name)?;
+        for (index, row) in cfg.instances.iter().enumerate() {
+            if check_name(&row.name).is_err() {
+                return Err(broken(format!(
+                    "context {} has a name that can't be used.",
+                    index + 1
+                )));
+            }
             if !names.insert(&row.name) {
-                return Err(Error::config(format!(
-                    "Duplicate context name '{}'",
+                return Err(broken(format!("two contexts are called {}.", row.name)));
+            }
+            if check_url(&row.fqdn).is_err() {
+                return Err(broken(format!(
+                    "the address of context {} isn't an http:// or https:// URL.",
                     row.name
                 )));
             }
-            check_url(&row.fqdn)?;
         }
         Ok(cfg)
     }
@@ -341,8 +356,15 @@ pub fn check_url(url: &str) -> Result<()> {
     let uri: ureq::http::Uri = url
         .parse()
         .map_err(|_| Error::config("That doesn't look like a URL."))?;
+    // `host:8000x` parses, but the port is dropped: the request would go
+    // to the default port.
+    let bad_port = uri.authority().is_some_and(|authority| {
+        let after_host = &authority.as_str()[uri.host().map_or(0, str::len)..];
+        !after_host.is_empty() && uri.port_u16().is_none_or(|port| port == 0)
+    });
     if !matches!(uri.scheme_str(), Some("https" | "http"))
         || uri.host().is_none()
+        || bad_port
         || url.contains(['@', '?', '#', '\\'])
         || url.chars().any(char::is_control)
     {
@@ -377,4 +399,32 @@ pub fn print(ui: Ui, rows: &[Summary], json: bool) {
         &["NAME", "URL", "DEFAULT"]
     };
     ui.table(header, &cells);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_url;
+
+    #[test]
+    fn urls_need_a_real_port() {
+        for good in [
+            "https://a.example",
+            "http://127.0.0.1:8000",
+            "https://[::1]:8443",
+            "https://a.example:443/",
+        ] {
+            assert!(check_url(good).is_ok(), "{good}");
+        }
+        // A port that isn't a number would be dropped, and the request
+        // would go to the default port.
+        for bad in [
+            "http://127.0.0.1:8000x",
+            "http://a.example:",
+            "http://a.example:0x10",
+            "http://a.example:0",
+            "http://a.example:99999",
+        ] {
+            assert!(check_url(bad).is_err(), "{bad}");
+        }
+    }
 }

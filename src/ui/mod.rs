@@ -41,6 +41,14 @@ enum Mode {
     Json,
 }
 
+/// Writes a line to stderr. Unlike `eprintln!`, a closed stderr (a reader
+/// that is gone) is not a panic, which would abort the program.
+macro_rules! errln {
+    ($($arg:tt)*) => {{
+        let _ = writeln!(io::stderr(), $($arg)*);
+    }};
+}
+
 #[derive(Clone, Copy)]
 #[allow(clippy::struct_excessive_bools)] // Separate settings, not the states of one machine.
 pub struct Ui {
@@ -193,7 +201,10 @@ impl Ui {
         message: &str,
         work: impl FnOnce() -> Result<T> + Send + 'static,
     ) -> Result<T> {
-        if !self.rich() {
+        // The animation reads keys (Ctrl+C stops the wait), so it needs a
+        // terminal on stdin too: `coolify server list < /dev/null` and a
+        // token piped to `context add` have none, and just do the work.
+        if !self.rich() || !self.can_prompt {
             return work();
         }
         let Ok(raw) = Raw::enter() else {
@@ -239,7 +250,8 @@ impl Ui {
             return;
         }
         let mut region = Region::default();
-        if let Ok(raw) = Raw::enter() {
+        // Like `check`: no animation without a terminal on stdin.
+        if let (true, Ok(raw)) = (self.can_prompt, Raw::enter()) {
             let _ = play_banner(&mut region, self, frames, tone, message);
             drop(raw);
         } else {
@@ -259,7 +271,7 @@ impl Ui {
     /// `{"warning":{…}}`, so scripts don't take it for the command's error.
     pub fn warn(self, warning: &Error) {
         if self.mode == Mode::Json {
-            eprintln!("{}", warning.to_json_as("warning", self.verbose));
+            errln!("{}", warning.to_json_as("warning", self.verbose));
         } else {
             self.error(warning);
         }
@@ -268,7 +280,7 @@ impl Ui {
     /// Prints an error and its next step on stderr in the right format.
     pub fn error(self, error: &Error) {
         if self.mode == Mode::Json {
-            eprintln!("{}", error.to_json(self.verbose));
+            errln!("{}", error.to_json(self.verbose));
             return;
         }
         let lines = if self.rich() && io::stderr().is_terminal() {
@@ -283,7 +295,7 @@ impl Ui {
             }
             lines
         };
-        eprintln!("{}", lines.join("\n"));
+        errln!("{}", lines.join("\n"));
     }
 }
 
@@ -391,7 +403,7 @@ fn emit(write: impl FnOnce(&mut io::StdoutLock<'static>) -> io::Result<()>) {
     if let Err(error) = write(&mut stdout).and_then(|()| stdout.flush()) {
         restore();
         if error.kind() != io::ErrorKind::BrokenPipe {
-            eprintln!("Couldn't write the output: {error}");
+            errln!("Couldn't write the output: {error}");
             std::process::exit(1);
         }
         std::process::exit(0);

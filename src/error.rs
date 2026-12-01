@@ -126,10 +126,10 @@ impl Error {
         self.hint.as_deref()
     }
 
-    /// True for an error that trying again won't fix: a rejected token or
-    /// a missing resource.
+    /// True for an error that trying again won't fix: a rejected token, a
+    /// missing resource, or the user's Ctrl+C.
     pub fn lasts(&self) -> bool {
-        matches!(self.kind, Kind::Auth | Kind::NotFound)
+        matches!(self.kind, Kind::Auth | Kind::NotFound | Kind::Cancelled)
     }
 
     pub fn exit_code(&self) -> u8 {

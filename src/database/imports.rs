@@ -290,7 +290,17 @@ fn upload(client: &Client, label: &str, base: &str, path: &str, ui: Ui) -> Resul
             "Uploading {name} to {label}: part {} of {chunks}…",
             index + 1
         );
-        let reply = ui.check(&message, move || client.upload(&path, &content_type, body))?;
+        let reply = ui
+            .check(&message, move || client.upload(&path, &content_type, body))
+            .map_err(|e| {
+                if e.kind() == crate::error::Kind::Cancelled {
+                    Error::cancelled(
+                        "Stopped. The upload isn't complete, and nothing was imported.",
+                    )
+                } else {
+                    e
+                }
+            })?;
         answer = serde_json::from_slice(&reply).unwrap_or(Value::Null);
     }
     if answer["filename"].as_str().is_none_or(str::is_empty) {

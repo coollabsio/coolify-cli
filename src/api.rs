@@ -165,6 +165,12 @@ fn classify_io(error: &io::Error) -> Net {
 /// Explains a failed request in plain words. The raw library text becomes
 /// the cause, which only `--verbose` shows.
 pub fn network_error(host: &str, error: &ureq::Error) -> Error {
+    // A server that speaks plain HTTP answers the TLS greeting with text.
+    if error.to_string().contains("InvalidContentType") {
+        return Error::network(format!("{host} doesn't answer with HTTPS."))
+            .hint("If Coolify there uses plain HTTP, give the address with http:// (and --insecure when it isn't this machine).")
+            .cause(error.to_string());
+    }
     let (message, hint) = match classify(error) {
         Net::Dns => (
             format!("Hmm, {host} doesn't seem to exist."),

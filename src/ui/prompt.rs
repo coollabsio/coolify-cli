@@ -132,6 +132,16 @@ impl Input {
     }
 }
 
+/// The part `start..end` of a list of `len` items that fits in `max` rows
+/// and holds the selected item, near its middle.
+fn window(len: usize, selected: usize, max: usize) -> (usize, usize) {
+    if len <= max {
+        return (0, len);
+    }
+    let start = selected.saturating_sub(max / 2).min(len - max);
+    (start, start + max)
+}
+
 /// Only bullets, at most 12: a mask that showed the last characters would
 /// show every character once while it is typed.
 pub fn mask(value: &str, bullet: &str) -> String {
@@ -343,10 +353,17 @@ impl Session {
         };
         let (ui, style) = (self.ui, self.style());
         loop {
-            let mut lines = style::select(style, ui, &question, items, selected);
-            if let Some(preview) = preview {
+            // A list taller than the terminal would scroll its own top off
+            // the screen: show the part of it around the selection.
+            let preview_lines = preview.map(|preview| preview(selected));
+            let rows = crossterm::terminal::size().map_or(24, |(_, rows)| usize::from(rows));
+            let taken = 6 + preview_lines.as_ref().map_or(0, |lines| lines.len() + 1);
+            let (start, end) = window(items.len(), selected, rows.saturating_sub(taken).max(3));
+            let mut lines =
+                style::select(style, ui, &question, &items[start..end], selected - start);
+            if let Some(preview) = preview_lines {
                 lines.push(String::new());
-                lines.extend(preview(selected));
+                lines.extend(preview);
             }
             self.draw(&lines)?;
             let event = event::read().map_err(terminal_error)?;
@@ -361,6 +378,21 @@ impl Session {
                 KeyCode::Up | KeyCode::Char('k') => selected = selected.saturating_sub(1),
                 KeyCode::Down | KeyCode::Char('j') => {
                     selected = (selected + 1).min(items.len() - 1);
+                }
+                // A letter goes to the next item that starts with it: `y`
+                // then Enter answers a yes/no question.
+                KeyCode::Char(letter) => {
+                    let starts = |i: &usize| {
+                        items[*i]
+                            .0
+                            .chars()
+                            .next()
+                            .is_some_and(|first| first.to_lowercase().eq(letter.to_lowercase()))
+                    };
+                    let after = (selected + 1..items.len()).chain(0..=selected);
+                    if let Some(found) = after.into_iter().find(starts) {
+                        selected = found;
+                    }
                 }
                 KeyCode::Enter => {
                     let view = View::Done {
@@ -397,6 +429,14 @@ fn terminal_error(error: impl std::fmt::Display) -> Error {
 mod tests {
     use super::{Input, mask};
     use crossterm::event::{KeyCode, KeyModifiers};
+
+    #[test]
+    fn long_lists_show_a_window_around_the_selection() {
+        assert_eq!(super::window(3, 1, 10), (0, 3));
+        assert_eq!(super::window(100, 0, 10), (0, 10));
+        assert_eq!(super::window(100, 50, 10), (45, 55));
+        assert_eq!(super::window(100, 99, 10), (90, 100));
+    }
 
     #[test]
     fn mask_shows_no_character_of_the_secret() {
