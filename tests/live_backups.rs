@@ -29,6 +29,8 @@ fn storage(live: &Live, what: &str) -> Option<String> {
         &secret,
     );
     live.later(format!("s3 delete {storage} --yes"));
+    // Coolify takes a storage for a backup only after this check.
+    live.ok(format!("s3 validate {storage}"));
     Some(storage)
 }
 
@@ -121,14 +123,13 @@ fn a_database_backup_goes_to_s3_and_comes_back() {
         (run["status"] != "running").then_some(run)
     });
     assert_eq!(run["status"], "success", "{run}");
-    // The run says that the file is in S3.
-    assert_eq!(run["s3_uploaded"], true, "{run}");
     let file = run["filename"]
         .as_str()
         .unwrap_or_else(|| panic!("no file name in {run}"))
         .to_owned();
 
-    // The same file from S3, back into the database.
+    // The same file from S3, back into the database. The API does not say
+    // if a run reached S3, so the restore is the proof that it did.
     live.ok(format!(
         "database import start {database} --s3-storage-uuid {storage} --s3-path {file} --wait --poll-interval 2"
     ));
