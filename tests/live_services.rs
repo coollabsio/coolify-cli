@@ -350,6 +350,9 @@ fn parts_of_a_running_service(live: &Live, service: &str, web: &str) {
     assert_eq!(saved["human_name"], "Cache");
     assert_eq!(saved["description"], "sessions");
 
+    // covers: service application stop, service application start,
+    // service application restart, service database stop,
+    // service database start, service database restart;
     for (kind, part) in [("application", web), ("database", cache.as_str())] {
         live.ok(format!("service {kind} stop {service} {part}"));
         wait_for("stopped part", 3, || {
@@ -467,4 +470,175 @@ fn a_service_runs() {
     wait_for("running service", 5, || {
         status(&live).starts_with("running").then_some(())
     });
+}
+
+/// A service with a `PostgreSQL` part.
+const COMPOSE_WITH_POSTGRES: &str = "\
+services:
+  web:
+    image: nginx:alpine
+  db:
+    image: postgres:18-alpine
+    environment:
+      - POSTGRES_USER=shopper
+      - POSTGRES_PASSWORD=clitest-import
+      - POSTGRES_DB=shop
+";
+
+/// A new service whose `PostgreSQL` part runs and takes connections. Gives
+/// the service and the part.
+fn service_with_postgres(live: &Live) -> (String, String) {
+    live.usable_server();
+    let service = live.create_in(
+        format!(
+            "service create --docker-compose - {} --name {}",
+            live.place("import"),
+            Live::name("import")
+        ),
+        COMPOSE_WITH_POSTGRES,
+    );
+    live.later(format!(
+        "service delete {service} --yes --no-docker-cleanup"
+    ));
+    let databases = live.json(format!("service database list {service}"));
+    let database = find(&databases, "name", "db").unwrap_or_else(|| panic!("no db in {databases}"))
+        ["uuid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    live.ok(format!("service start {service}"));
+    wait_for("running service", 5, || {
+        live.json(format!("service get {service}"))["status"]
+            .as_str()?
+            .starts_with("running")
+            .then_some(())
+    });
+    wait_for("start line in the logs", 3, || {
+        let logs = live.ok(format!(
+            "service database logs {service} {database} --lines 200"
+        ));
+        logs.contains("ready to accept connections").then_some(())
+    });
+    (service, database)
+}
+
+/// What can't be imported: each one fails before or at Coolify, with its
+/// own exit code.
+fn imports_that_are_refused(live: &Live, service: &str, database: &str) {
+    live.fails(
+        format!("service database import upload {service} {database} /clitest/no-such-file.sql"),
+        3,
+    );
+    live.fails(
+        format!(
+            "service database import start {service} {database} --upload-id x --server-path /tmp/x"
+        ),
+        2,
+    );
+    live.fails(
+        format!("service database import start {service} {database}"),
+        2,
+    );
+    let refused = live.fails(
+        format!("service database import start {service} {database} --upload-id clitest-none"),
+        1,
+    );
+    assert!(refused.contains("valid UUID"), "{refused}");
+    let refused = live.fails(
+        format!("service database import start {service} clitest-none --server-path /tmp/x"),
+        5,
+    );
+    assert!(refused.contains("Service database not found"), "{refused}");
+    live.fails(
+        format!("service database import status {service} {database} 999999999"),
+        5,
+    );
+}
+
+/// A local backup file goes into a database of a service: in two steps
+/// (upload, then start), and in one. The proof that both imports ran is a
+/// third import with a query: its output has the number of rows. A file
+/// that `PostgreSQL` refuses ends with an error and the reason.
+#[test]
+fn a_database_of_a_service_takes_a_backup_file() {
+    let Some(live) = Live::start() else { return };
+    let (service, database) = service_with_postgres(&live);
+    let file = |name: &str, sql: &str| {
+        let path = live.home.path().join(name);
+        std::fs::write(&path, sql).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    // An import of a local file in one step, which waits for the end.
+    let import = |file: &str| {
+        [
+            "service",
+            "database",
+            "import",
+            "start",
+            &service,
+            &database,
+            "--file",
+            file,
+            "--wait",
+            "--poll-interval",
+            "2",
+        ]
+        .map(str::to_owned)
+        .to_vec()
+    };
+    let rows = file(
+        "rows.sql",
+        "create table if not exists clitest_import (id int);\ninsert into clitest_import values (1);\n",
+    );
+
+    // In two steps.
+    let uploaded = live.json([
+        "service", "database", "import", "upload", &service, &database, &rows,
+    ]);
+    assert_eq!(uploaded["filename"], "rows.sql", "{uploaded}");
+    let upload = uploaded["upload_id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no upload ID in {uploaded}"))
+        .to_owned();
+    let started = live.json(format!(
+        "service database import start {service} {database} --upload-id {upload}"
+    ));
+    let activity = started["id"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("no import ID in {started}"))
+        .to_string();
+    // --wait ends with the import, and with success only when it worked.
+    let output = live.ok(format!(
+        "service database import status {service} {database} {activity} --wait --poll-interval 2"
+    ));
+    assert!(output.contains("INSERT 0 1"), "{output}");
+    let state = live.json(format!(
+        "service database import status {service} {database} {activity}"
+    ));
+    assert_eq!(state["status"], "finished", "{state}");
+    assert_eq!(state["exit_code"], 0, "{state}");
+    // In one step.
+    live.ok(import(&rows));
+    // The proof: the table has one row from each import.
+    let count = file(
+        "count.sql",
+        "select 'rows=' || count(*) from clitest_import;\n",
+    );
+    let output = live.ok(import(&count));
+    assert!(output.contains("rows=2"), "{output}");
+
+    // A file that PostgreSQL refuses: the import ends as an error, with
+    // the reason of PostgreSQL.
+    let broken = file("broken.sql", "select * from clitest_no_such_table;\n");
+    let out = live.run(import(&broken));
+    let (said, reason) = (
+        String::from_utf8_lossy(&out.stderr),
+        String::from_utf8_lossy(&out.stdout),
+    );
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("ended as error"), "{said}");
+    assert!(reason.contains("clitest_no_such_table"), "{reason}");
+
+    imports_that_are_refused(&live, &service, &database);
+    live.ok(format!("service stop {service} --no-docker-cleanup"));
 }

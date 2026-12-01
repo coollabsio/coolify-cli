@@ -9,15 +9,21 @@ mod live;
 use live::{Live, check_table, find, has, wait_for};
 use std::env;
 
+/// The S3 of the CI script: endpoint, bucket, key, and secret. `None` on
+/// another Coolify.
+fn s3_of_ci() -> Option<[String; 4]> {
+    let value = |name: &str| env::var(name).ok().filter(|value| !value.is_empty());
+    Some([
+        value("COOLIFY_TEST_S3_ENDPOINT")?,
+        value("COOLIFY_TEST_S3_BUCKET")?,
+        value("COOLIFY_TEST_S3_KEY")?,
+        value("COOLIFY_TEST_S3_SECRET")?,
+    ])
+}
+
 /// A new backup storage for the S3 of the CI script, or `None` without it.
 fn storage(live: &Live, what: &str) -> Option<String> {
-    let value = |name: &str| env::var(name).ok().filter(|value| !value.is_empty());
-    let (Some(endpoint), Some(bucket), Some(key), Some(secret)) = (
-        value("COOLIFY_TEST_S3_ENDPOINT"),
-        value("COOLIFY_TEST_S3_BUCKET"),
-        value("COOLIFY_TEST_S3_KEY"),
-        value("COOLIFY_TEST_S3_SECRET"),
-    ) else {
+    let Some([endpoint, bucket, key, secret]) = s3_of_ci() else {
         eprintln!("Skipped: no COOLIFY_TEST_S3_*. Only the Coolify of CI has an S3 storage.");
         return None;
     };
@@ -235,4 +241,115 @@ fn a_volume_backup_goes_to_s3() {
     );
     live.fails(format!("app storage run-backup {app} clitest-none"), 5);
     live.ok(format!("app stop {app} --no-docker-cleanup"));
+}
+
+/// A service whose `web` part has a volume.
+const COMPOSE: &str = "\
+services:
+  web:
+    image: nginx:alpine
+    volumes:
+      - pages:/usr/share/nginx/html
+volumes:
+  pages:
+";
+
+/// The volume of a service part gets a backup schedule, is backed up now
+/// (to S3 too, where the Coolify of CI has one), and loses the schedule.
+#[test]
+fn a_volume_of_a_service_is_backed_up() {
+    let Some(live) = Live::start() else { return };
+    live.usable_server();
+    let s3 = s3_of_ci().and_then(|_| storage(&live, "svcvol"));
+    let service = live.create_in(
+        format!(
+            "service create --docker-compose - {} --name {}",
+            live.place("svcvol"),
+            Live::name("svcvol")
+        ),
+        COMPOSE,
+    );
+    live.later(format!(
+        "service delete {service} --yes --no-docker-cleanup"
+    ));
+    // The volume exists on the server after the start.
+    live.ok(format!("service start {service}"));
+    wait_for("running service", 5, || {
+        live.json(format!("service get {service}"))["status"]
+            .as_str()?
+            .starts_with("running")
+            .then_some(())
+    });
+    let storages = live.json(format!("service storage list {service}"));
+    let volume = storages["persistent_storages"]
+        .as_array()
+        .and_then(|list| {
+            list.iter()
+                .find(|storage| storage["mount_path"] == "/usr/share/nginx/html")
+        })
+        .unwrap_or_else(|| panic!("no volume in {storages}"))["uuid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let to_s3 = s3
+        .as_ref()
+        .map(|storage| format!(" --save-s3 --s3-storage-uuid {storage}"))
+        .unwrap_or_default();
+    let schedule = live.json(format!(
+        "service storage set-backup {service} {volume} --frequency daily --retention-amount-locally 2{to_s3}"
+    ));
+    assert_eq!(schedule["storage_uuid"], volume.as_str(), "{schedule}");
+    assert_eq!(schedule["frequency"], "daily");
+    assert_eq!(schedule["enabled"], true);
+    assert_eq!(schedule["retention_amount_locally"], 2);
+    assert_eq!(schedule["save_s3"], s3.is_some());
+    if let Some(storage) = &s3 {
+        assert_eq!(schedule["s3_storage_uuid"], storage.as_str(), "{schedule}");
+    }
+    let queued = live.json(format!("service storage run-backup {service} {volume}"));
+    assert_eq!(queued["uuid"], schedule["uuid"], "{queued}");
+    live.ok(format!("service run-storage-backup {service} {volume}"));
+    // A schedule again replaces the old one: the volume has one schedule.
+    let replaced = live.json(format!(
+        "service storage set-backup {service} {volume} --frequency weekly --enabled=false"
+    ));
+    assert_eq!(replaced["frequency"], "weekly");
+    assert_eq!(replaced["enabled"], false);
+    assert_eq!(replaced["uuid"], schedule["uuid"], "{replaced}");
+    live.fails(
+        format!("service storage delete-backup {service} {volume}"),
+        2,
+    );
+    // Coolify refuses the delete while a backup is queued or runs, and
+    // says so.
+    wait_for("end of the storage backups", 5, || {
+        let out = live.run(format!(
+            "service storage delete-backup {service} {volume} --yes"
+        ));
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            out.status.success() || stderr.contains("queued or running storage backup"),
+            "{stderr}"
+        );
+        out.status.success().then_some(())
+    });
+    // Without a schedule there is nothing to run or to delete.
+    let refused = live.fails(
+        format!("service storage delete-backup {service} {volume} --yes"),
+        5,
+    );
+    assert!(refused.contains("schedule not found"), "{refused}");
+    live.fails(format!("service storage run-backup {service} {volume}"), 5);
+    live.fails(format!("service run-storage-backup {service} {volume}"), 5);
+    // A volume that is not there.
+    live.fails(
+        format!("service storage run-backup {service} clitest-none"),
+        5,
+    );
+    live.fails(
+        format!("service storage set-backup {service} clitest-none --frequency daily"),
+        5,
+    );
+    live.ok(format!("service stop {service} --no-docker-cleanup"));
 }

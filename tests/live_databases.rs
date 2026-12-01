@@ -356,6 +356,47 @@ fn a_backup_file_is_imported(live: &Live, database: &str) {
         "--poll-interval",
         "2",
     ]);
+    // The proof that both imports ran: an import with a query shows one
+    // row from each.
+    let count = live.home.path().join("count.sql");
+    std::fs::write(&count, "select 'rows=' || count(*) from clitest_import;\n").unwrap();
+    let output = live.ok([
+        "database",
+        "import",
+        "start",
+        database,
+        "--file",
+        count.to_str().unwrap(),
+        "--wait",
+        "--poll-interval",
+        "2",
+    ]);
+    assert!(output.contains("rows=2"), "{output}");
+    // A file that PostgreSQL refuses ends as an error, with its reason.
+    let broken = live.home.path().join("broken.sql");
+    std::fs::write(&broken, "select * from clitest_no_such_table;\n").unwrap();
+    let out = live.run([
+        "database",
+        "import",
+        "start",
+        database,
+        "--file",
+        broken.to_str().unwrap(),
+        "--wait",
+        "--poll-interval",
+        "2",
+    ]);
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("clitest_no_such_table"),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
     // A file that is not there, and two sources at once.
     live.fails(
         [

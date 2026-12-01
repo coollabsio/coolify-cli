@@ -70,25 +70,12 @@ server vultr os
 server vultr plans
 server vultr regions
 server vultr ssh-keys
-service application restart
-service application start
-service application stop
-service database import start
-service database import status
-service database import upload
-service database restart
-service database start
-service database stop
 service migrate
-service run-storage-backup
 service secret-manager get
 service secret-manager import
 service secret-manager keys
 service secret-manager reference
 service secret-manager set
 service secret-manager unset
-service storage delete-backup
-service storage run-backup
-service storage set-backup
 style
 vulnerabilities show
