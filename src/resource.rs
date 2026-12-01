@@ -284,12 +284,27 @@ pub fn show(
         let name = cell(&value["name"]);
         ui.say(Face::Happy, if name.is_empty() { noun.0 } else { &name });
     }
+    // A field that Coolify did not send has no row: it is hidden for this
+    // token (commands and URLs need read:sensitive), or this Coolify
+    // version does not have it. An empty row would say that it is empty.
     let rows: Vec<Vec<String>> = fields
         .iter()
-        .map(|f| vec![f.header.to_owned(), cell(lookup(&value, f.key))])
+        .filter_map(|f| Some(vec![f.header.to_owned(), cell(sent(&value, f.key)?)]))
         .collect();
     ui.table(&["FIELD", "VALUE"], &rows);
     Ok(())
+}
+
+/// The field at a dotted `key`, or `None` when an object of the answer
+/// does not have it. A field below a null is null.
+fn sent<'a>(mut value: &'a Value, key: &str) -> Option<&'a Value> {
+    for part in key.split('.') {
+        match value {
+            Value::Object(map) => value = map.get(part)?,
+            _ => return Some(&Value::Null),
+        }
+    }
+    Some(value)
 }
 
 /// Standard base64 with padding.

@@ -61,6 +61,25 @@ fn list_and_get() {
     assert_eq!(value["manual_webhook_secret_github"], "********");
 }
 
+/// Coolify leaves commands out for a token without `read:sensitive`. Such
+/// a field has no row; a field that is null has an empty one.
+#[test]
+fn get_has_no_row_for_a_field_that_was_not_sent() {
+    let (out, _, _) = call(
+        &["app", "get", "a1"],
+        "",
+        "200 OK",
+        r#"{"uuid":"a1","name":"shop","build_command":null}"#,
+    );
+    let text = text(&out);
+    assert!(
+        text.starts_with("FIELD\tVALUE\nUUID\ta1\nName\tshop\n"),
+        "{text}"
+    );
+    assert!(text.contains("\nBuild command\t\n"), "{text}");
+    assert!(!text.contains("Start command"), "{text}");
+}
+
 #[test]
 fn update_sends_flags_settings_and_extra_fields() {
     let (out, line, sent) = call(
