@@ -508,13 +508,45 @@ pub(crate) struct Raw;
 
 impl Raw {
     pub(crate) fn enter() -> io::Result<Self> {
-        terminal::enable_raw_mode()?;
-        let mut out = io::stdout();
-        let _ = execute!(out, cursor::Hide);
-        // Not every Windows console supports bracketed paste.
-        let _ = execute!(out, EnableBracketedPaste);
+        raw()?;
         Ok(Self)
     }
+}
+
+/// True while the terminal is in raw mode.
+static RAW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn raw() -> io::Result<()> {
+    terminal::enable_raw_mode()?;
+    RAW.store(true, std::sync::atomic::Ordering::Relaxed);
+    let mut out = io::stdout();
+    let _ = execute!(out, cursor::Hide);
+    // Not every Windows console supports bracketed paste.
+    let _ = execute!(out, EnableBracketedPaste);
+    Ok(())
+}
+
+/// True for Ctrl+Z.
+pub(crate) fn is_suspend(event: &Event) -> bool {
+    matches!(event, Event::Key(key)
+        if key.kind == KeyEventKind::Press
+            && key.code == KeyCode::Char('z')
+            && key.modifiers.contains(KeyModifiers::CONTROL))
+}
+
+/// Stops the process as Ctrl+Z does outside raw mode, where the key is
+/// only a key. The terminal is normal while the process is stopped, and
+/// raw again when the shell continues it (`fg`).
+#[cfg(unix)]
+pub(crate) fn suspend() -> io::Result<()> {
+    restore();
+    signal_hook::low_level::emulate_default_handler(signal_hook::consts::SIGTSTP)?;
+    raw()
+}
+
+#[cfg(not(unix))]
+pub(crate) fn suspend() -> io::Result<()> {
+    Ok(())
 }
 
 impl Drop for Raw {
@@ -550,6 +582,12 @@ fn restore_on_signal() {
 /// panic hook and on a kill signal, so a crash never leaves a broken
 /// terminal.
 pub(crate) fn restore() {
+    // Outside raw mode there is nothing to put back. A write here would
+    // also wait for stdout while the main thread is blocked in a write
+    // (output paused with Ctrl+S), so a kill signal would do nothing.
+    if !RAW.swap(false, std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
     let mut out = io::stdout();
     let _ = execute!(out, DisableBracketedPaste, cursor::Show);
     let _ = terminal::disable_raw_mode();

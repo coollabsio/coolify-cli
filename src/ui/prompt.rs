@@ -268,6 +268,17 @@ impl Session {
         self.region.draw(lines).map_err(terminal_error)
     }
 
+    /// The next key or paste. Ctrl+Z stops the CLI; when the shell
+    /// continues it, the step is drawn again under the shell's lines.
+    fn event(&mut self) -> Result<Event> {
+        let event = super::next_event().map_err(terminal_error)?;
+        if super::is_suspend(&event) {
+            self.region.finish().map_err(terminal_error)?;
+            super::suspend().map_err(terminal_error)?;
+        }
+        Ok(event)
+    }
+
     /// Keeps the current step on the screen, with the style's gap under it.
     fn keep(&mut self, lines: &[String]) -> Result<()> {
         let mut lines = lines.to_vec();
@@ -341,7 +352,7 @@ impl Session {
                 None => View::Editing(&text),
             };
             self.draw(&style::step(style, ui, &question, &view))?;
-            let event = super::next_event().map_err(terminal_error)?;
+            let event = self.event()?;
             if is_cancel(&event) {
                 return self.cancel();
             }
@@ -391,7 +402,7 @@ impl Session {
                 lines.extend(preview);
             }
             self.draw(&lines)?;
-            let event = super::next_event().map_err(terminal_error)?;
+            let event = self.event()?;
             if is_cancel(&event) {
                 return self.cancel();
             }
@@ -406,7 +417,7 @@ impl Session {
                 }
                 // A letter goes to the next item that starts with it: `y`
                 // then Enter answers a yes/no question.
-                KeyCode::Char(letter) => {
+                KeyCode::Char(letter) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
                     let starts = |i: &usize| {
                         items[*i]
                             .0
