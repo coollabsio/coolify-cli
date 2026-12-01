@@ -114,6 +114,49 @@ fn switching_keeps_a_linked_config() {
     assert_eq!(doc["instances"][1]["default"], true);
 }
 
+/// A pipe in place of the config file is refused. Reading it would wait
+/// for a writer without end, so the test stops the command after 10 s.
+#[cfg(unix)]
+#[test]
+fn a_pipe_as_config_is_refused() {
+    use std::{
+        process::{Command, Stdio},
+        time::{Duration, Instant},
+    };
+    let f = Fixture::new("https://two.invalid");
+    fs::remove_file(&f.path).unwrap();
+    assert!(
+        Command::new("mkfifo")
+            .arg(&f.path)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let mut child = Command::new(env!("CARGO_BIN_EXE_coolify"))
+        .args(["context", "list"])
+        .env("HOME", f.home.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if start.elapsed() > Duration::from_secs(10) {
+            child.kill().unwrap();
+            panic!("the command waits on the pipe");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(3));
+    let message = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        message.contains("config.json isn't a regular file."),
+        "{message}"
+    );
+}
+
 /// `--format pretty` prints the same JSON as `--format json`, indented.
 #[test]
 fn pretty_is_indented_json() {

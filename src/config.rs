@@ -37,6 +37,18 @@ pub fn path() -> Result<PathBuf> {
         })
 }
 
+/// Opens a config file for reading. Only a regular file is read: a pipe
+/// or a device in its place would make every command wait without end.
+pub fn open(path: &Path) -> io::Result<File> {
+    if !fs::metadata(path)?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "it isn't a regular file",
+        ));
+    }
+    File::open(path)
+}
+
 /// One saved Coolify instance. There is no `Debug`, so the token cannot be
 /// printed by accident.
 #[derive(Deserialize, Serialize)]
@@ -102,10 +114,13 @@ impl<'a> From<&'a Instance> for Summary<'a> {
 
 impl Config {
     pub fn load(path: &Path) -> Result<Self> {
-        let file = File::open(path).map_err(|e| {
+        let file = open(path).map_err(|e| {
             if e.kind() == io::ErrorKind::NotFound {
                 Error::config(format!("No contexts yet (nothing at {}).", path.display()))
                     .hint("Add one with coolify context add.")
+            } else if e.kind() == io::ErrorKind::InvalidInput {
+                Error::config(format!("{} isn't a regular file.", path.display()))
+                    .hint("Move it away, then add your contexts again.")
             } else {
                 Error::config(format!("Couldn't open {}.", path.display())).cause(e.to_string())
             }

@@ -9,7 +9,10 @@ use crate::{
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use std::{fs, path::PathBuf};
+use std::{
+    io::{self, Read},
+    path::{Path, PathBuf},
+};
 
 #[derive(Deserialize)]
 struct Prefs {
@@ -21,8 +24,14 @@ pub fn path() -> Result<PathBuf> {
     Ok(config::path()?.with_file_name("cli.json"))
 }
 
+fn read(path: &Path) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    config::open(path)?.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 fn load() -> Option<Prefs> {
-    let bytes = fs::read(path().ok()?).ok()?;
+    let bytes = read(&path().ok()?).ok()?;
     serde_json::from_slice(&bytes).ok()
 }
 
@@ -35,7 +44,7 @@ pub fn saved_style() -> Option<Style> {
 /// version. A file that isn't a JSON object stays as it is.
 pub fn save_style(style: Style) -> Result<()> {
     let (path, _lock) = config::lock(&path()?)?;
-    let mut doc = match fs::read(&path) {
+    let mut doc = match read(&path) {
         Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
             Ok(Value::Object(doc)) => doc,
             _ => {
