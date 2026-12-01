@@ -222,8 +222,9 @@ fn find(items: &[Value], key: &str, preview: bool, owner: &Owner, uuid: &str) ->
 
 /// Refuses a key that is there more than once. Coolify looks for the key
 /// and then adds the variable, without a lock: two clients that add a key
-/// at the same moment can both add it. A command by key would then work on
-/// one of them, and the user could not know which.
+/// at the same moment can both add it (seen with v4.5 and v4.6; the
+/// database of v4.7.10 refuses the second one). A command by key would
+/// then work on one of them, and the user could not know which.
 fn only_one(items: &[Value], key: &str, preview: bool, owner: &Owner, uuid: &str) -> Result<()> {
     let uuids: Vec<&str> = items
         .iter()

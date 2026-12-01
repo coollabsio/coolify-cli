@@ -52,7 +52,8 @@ fn count_of(live: &Live, app: &str, key: &str) -> usize {
 /// there once.
 ///
 /// Coolify looks for the key and then adds the variable, without a lock, so
-/// two clients can both add it (seen with Coolify 4.5 and 4.6). The CLI
+/// two clients can both add it (seen with Coolify 4.5 and 4.6; the database
+/// of 4.7.10 refuses the second one, and that client gets a 500). The CLI
 /// can't prevent that. What it must do then: refuse each command by key
 /// with the UUIDs, change nothing, and repair it with deletes by UUID.
 fn one_after_the_race(live: &Live, app: &str, key: &str) {
