@@ -97,6 +97,19 @@ impl Live {
         Self::start()
     }
 
+    /// The same Coolify with another token: one that the CI script made
+    /// for the tests of permissions and teams (`COOLIFY_TOKEN_READ`, …).
+    /// `None` on a Coolify that has no such token.
+    pub fn with_token(&self, variable: &str) -> Option<Self> {
+        let token = env::var(variable).ok().filter(|token| !token.is_empty())?;
+        Some(Self {
+            url: self.url.clone(),
+            token,
+            home: tempdir().unwrap(),
+            cleanup: RefCell::default(),
+        })
+    }
+
     /// A name that no other run uses.
     pub fn name(what: &str) -> String {
         let nanos = std::time::UNIX_EPOCH.elapsed().unwrap().subsec_nanos();

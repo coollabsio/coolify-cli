@@ -13,7 +13,9 @@
 # lets the key in /data/coolify/ssh/keys log in as root on this runner. It also makes a second
 # key that the server test uses to add this runner as another server.
 #
-# Output (key=value lines, for $GITHUB_ENV): COOLIFY_URL, COOLIFY_TOKEN, and for the server
+# Output (key=value lines, for $GITHUB_ENV): COOLIFY_URL, COOLIFY_TOKEN (root), the tokens for the
+# tests of permissions and teams (COOLIFY_TOKEN_READ, _WRITE, _DEPLOY, _SENSITIVE, _EXPIRED,
+# _OTHER, and COOLIFY_OTHER_TEAM), and for the server
 # test COOLIFY_TEST_SSH_HOST (this runner as the Coolify container reaches it, other than
 # host.docker.internal) and COOLIFY_TEST_SSH_KEY_FILE (the file of that key).
 set -euo pipefail
@@ -81,6 +83,9 @@ set_env PUSHER_BACKEND_PORT 6001
 set_env AUTOUPDATE false
 # The live tests send far more than the default 200 requests per minute (config/api.php).
 set_env API_RATE_LIMIT 1000000
+# The tests that prove a refusal get many 403 answers on purpose. 30 failed requests a minute
+# (the default) would block the token for some minutes (since Coolify v4.7).
+set_env API_FAILED_REQUEST_RATE_LIMIT 1000000
 # The root user (RootUserSeeder): the password needs upper and lower case, a digit and a
 # symbol, and must not be in a known breach list, so it is random.
 # Quoted as install.sh quotes them (dotenv).
@@ -116,14 +121,41 @@ if (! $user) {
 if (! $user->teams()->where("team_id", 0)->exists()) {
     $user->teams()->attach($team, ["role" => "owner"]);
 }
-echo $user->createToken("live-tests", ["root"], null, 0)->plainTextToken, PHP_EOL;
+echo "ROOT=", $user->createToken("live-tests", ["root"], null, 0)->plainTextToken, PHP_EOL;
+// For the tests of permissions and teams (tests/live_access.rs): tokens of the root team with
+// fewer abilities, one that is expired, and a second user with a team of its own, who is also
+// a member of the root team.
+$limited = ["READ" => ["read"], "WRITE" => ["read", "write"], "DEPLOY" => ["read", "deploy"],
+    "SENSITIVE" => ["read", "read:sensitive"]];
+foreach ($limited as $name => $abilities) {
+    echo $name, "=", $user->createToken("live-" . strtolower($name), $abilities, null, 0)->plainTextToken, PHP_EOL;
+}
+echo "EXPIRED=", $user->createToken("live-expired", ["root"], now()->subDay(), 0)->plainTextToken, PHP_EOL;
+$other = App\Models\User::where("email", "other@example.com")->first();
+if (! $other) {
+    $other = (new App\Models\User)->forceFill(["name" => "clitest-other", "email" => "other@example.com",
+        "password" => Illuminate\Support\Facades\Hash::make(Illuminate\Support\Str::random(40))]);
+    $other->save();
+}
+$own = $other->teams()->where("team_id", "!=", 0)->first();
+if (! $own) {
+    $own = App\Models\Team::create(["name" => "clitest-other team", "personal_team" => false]);
+    $other->teams()->attach($own, ["role" => "owner"]);
+}
+if (! $other->teams()->where("team_id", 0)->exists()) {
+    $other->teams()->attach($team, ["role" => "member"]);
+}
+echo "OTHER=", $other->createToken("live-other", ["read", "write", "deploy", "read:sensitive"], null, $own->id)->plainTextToken, PHP_EOL;
+echo "OTHER_TEAM=", $own->id, PHP_EOL;
 '
 token=""
 tinker_output=""
 for _ in $(seq 1 60); do
 	tinker_output="$(sudo docker exec coolify php artisan tinker --execute "$php" 2>&1 || true)"
-	token="$(grep -E '^[0-9]+\|' <<<"$tinker_output" | tail -n1 || true)"
-	[ -n "$token" ] && break
+	token="$(sed -n 's/^ROOT=//p' <<<"$tinker_output" | tail -n1)"
+	# The last line of the PHP code: with it, every token is there.
+	[ -n "$token" ] && grep -q '^OTHER_TEAM=' <<<"$tinker_output" && break
+	token=""
 	sleep 5
 done
 [ -n "$token" ] || { printf 'Could not create an API token. Last tinker output:\n%s\n' "$tinker_output" >&2; exit 1; }
@@ -158,5 +190,9 @@ echo "Coolify's container reaches this runner over SSH at $test_host" >&2
 
 echo "COOLIFY_URL=$url"
 echo "COOLIFY_TOKEN=$token"
+for name in READ WRITE DEPLOY SENSITIVE EXPIRED OTHER; do
+	echo "COOLIFY_TOKEN_$name=$(sed -n "s/^$name=//p" <<<"$tinker_output" | tail -n1)"
+done
+echo "COOLIFY_OTHER_TEAM=$(sed -n 's/^OTHER_TEAM=//p' <<<"$tinker_output" | tail -n1)"
 echo "COOLIFY_TEST_SSH_HOST=$test_host"
 echo "COOLIFY_TEST_SSH_KEY_FILE=$test_key_dir/id"

@@ -468,6 +468,7 @@ fn instance_switches() {
 
     // The image scan switch came with Coolify 4.7.
     if live.has("teams update --scan-images-on-new-servers", 4, 7) {
+        live.ok("teams update --scan-images-on-new-servers");
         assert_eq!(
             live.json("teams current")["scan_images_on_new_servers"],
             true
