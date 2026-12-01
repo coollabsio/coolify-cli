@@ -98,6 +98,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 ## Teams, keys, tokens, and storages
 
 - `resource list`, `teams` (`list`, `get`, `current`, `members list`, `update`), `private-key` (`list`, `get`, `add`, `update`, `remove`), `cloud-token` (`list`, `get`, `create`, `update`, `delete`, `validate`), `s3` (`list`, `get`, `create`, `update`, `delete`, `validate`), and `cloud-init` (`list`, `get`, `create`, `update`, `delete`) keep their names, arguments, and flags.
+- `cloud-init create` and `update`: `--script -` reads the script from stdin, as `-` does for other values; v1 saved the text `-`. `cloud-init list` leaves the scripts out; `get` and `--format json` show them.
 - **Breaking:** `private-key remove`, `cloud-token delete`, `s3 delete`, and `cloud-init delete` now ask first; v1 didn't. Without a terminal they need `--yes` (`-f` and `--force` work too).
 - Secrets no longer need to be arguments: `private-key add NAME -` reads the key from stdin, `cloud-token create --provider-token -` and `s3 create --secret -` read stdin, and at a terminal `cloud-token create` asks for the token, hidden.
 - `private-key list` and `get` hide the private key unless `-s` is set.

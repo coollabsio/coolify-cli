@@ -3012,7 +3012,7 @@ Save a cloud-init script for new cloud servers
 Usage: coolify cloud-init create [OPTIONS] --name <NAME> <--script <SCRIPT>|--script-file <SCRIPT_FILE>>
 
   --name <NAME>  (required)
-  --script <SCRIPT>  The script
+  --script <SCRIPT>  The script, or `-` to read it from stdin
   --script-file <SCRIPT_FILE>  A file with the script, or `-` for stdin
 
 ## coolify cloud-init update
@@ -3023,7 +3023,7 @@ Usage: coolify cloud-init update [OPTIONS] <--name <NAME>|--script <SCRIPT>|--sc
 
   <UUID>  (required)
   --name <NAME>  
-  --script <SCRIPT>  
+  --script <SCRIPT>  The script, or `-` to read it from stdin
   --script-file <SCRIPT_FILE>  A file with the script, or `-` for stdin
 
 ## coolify cloud-init delete

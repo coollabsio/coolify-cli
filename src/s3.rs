@@ -249,7 +249,7 @@ pub enum CloudInit {
     Create {
         #[arg(long)]
         name: String,
-        /// The script.
+        /// The script, or `-` to read it from stdin.
         #[arg(long)]
         script: Option<String>,
         /// A file with the script, or `-` for stdin.
@@ -265,6 +265,7 @@ pub enum CloudInit {
         target: Target,
         #[arg(long)]
         name: Option<String>,
+        /// The script, or `-` to read it from stdin.
         #[arg(long, conflicts_with = "script_file")]
         script: Option<String>,
         /// A file with the script, or `-` for stdin.
@@ -281,16 +282,23 @@ pub enum CloudInit {
     },
 }
 
+/// The script from `--script` (`-` reads stdin, as for other values) or
+/// from `--script-file` (a path, or `-` for stdin).
 fn script(text: Option<String>, file: Option<&str>) -> Result<Option<String>> {
     match (text, file) {
-        (Some(text), _) => Ok(Some(text)),
-        (None, Some("-")) => resource::value_or_stdin("-").map(Some),
-        (None, Some(path)) => std::fs::read_to_string(path)
-            .map(Some)
-            .map_err(|e| Error::config(format!("Couldn't read {path}.")).cause(e.to_string())),
+        (Some(text), _) => resource::value_or_stdin(&text).map(Some),
+        (None, Some(path)) => resource::read_text(path, 1 << 20).map(Some),
         (None, None) => Ok(None),
     }
 }
+
+/// The columns of `cloud-init list`; the scripts are long, so they are
+/// in `get` and `--format json` only.
+const SCRIPT_COLUMNS: &[Column] = &[
+    col("UUID", "uuid"),
+    col("NAME", "name"),
+    col("UPDATED", "updated_at"),
+];
 
 fn cloud_init_list(api: &ApiArgs, ui: Ui, json: bool) -> Result<()> {
     let noun = Noun("script", "scripts");
@@ -308,7 +316,7 @@ fn cloud_init_list(api: &ApiArgs, ui: Ui, json: bool) -> Result<()> {
     let items = value
         .as_array()
         .ok_or_else(|| Error::api(format!("{label} sent an answer this CLI can't read.")))?;
-    resource::auto_table(ui, &label, &noun, items);
+    resource::table(ui, &label, &noun, items, SCRIPT_COLUMNS);
     Ok(())
 }
 

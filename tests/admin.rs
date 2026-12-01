@@ -226,5 +226,25 @@ fn s3_and_cloud_init() {
         body(&sent),
         json!({"name": "base", "script": "#cloud-config\npackages: [htop]\n"})
     );
+    // `--script -` reads stdin, as `-` does everywhere else.
+    let (out, _, sent) = call(
+        &["cloud-init", "update", "ci1", "--script", "-"],
+        "#cloud-config\npackages: [curl]\n",
+        "200 OK",
+        "{}",
+    );
+    ok(&out);
+    assert_eq!(
+        body(&sent),
+        json!({"script": "#cloud-config\npackages: [curl]"})
+    );
+    // The list leaves the long scripts out.
+    let (out, _, _) = call(
+        &["cloud-init", "list"],
+        "",
+        "200 OK",
+        r##"[{"uuid":"ci1","name":"base","script":"#cloud-config\n...","created_at":"x","updated_at":"2026-11-27"}]"##,
+    );
+    assert_eq!(ok(&out), "UUID\tNAME\tUPDATED\nci1\tbase\t2026-11-27\n");
     needs_yes(&["cloud-init", "delete", "ci1"]);
 }
