@@ -13,9 +13,19 @@ FEATURES:
   (`vulnerabilities`, `server image-scanning`), and `server host-key` need v4.7.
 * `context add` and `context verify` warn when a Coolify is older than v4.5.1.
 
+BUG FIXES:
+
+* `env sync`: a quoted value of more than one line lost the spaces at the end of its first
+  line.
+* `teams update`, `s3`, and scheduled tasks: a flag that an older Coolify refuses now says
+  which Coolify version it needs.
+
 ## 0.1.0-alpha.2 (2026-12-01)
 
 The first release with every command. It is a test release: see [RELEASING.md](RELEASING.md).
+
+This version was tagged but never published: GitHub had no free runner for the macOS ARM
+package, twice. Version 0.1.0-alpha.3 has everything of it.
 
 NOTES:
 

@@ -538,8 +538,11 @@ fn parse_env(text: &str) -> Result<Vec<(String, String)>> {
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        let trimmed = trimmed.strip_prefix("export ").unwrap_or(trimmed);
-        let Some((key, value)) = trimmed.split_once('=') else {
+        // Only the start of the line is cut: a space at its end can be part
+        // of a quoted value that goes on in the next line.
+        let content = line.trim_start();
+        let content = content.strip_prefix("export ").unwrap_or(content);
+        let Some((key, value)) = content.split_once('=') else {
             return Err(Error::config(format!("Line {} has no `=`.", number + 1)));
         };
         let key = key.trim();
@@ -646,6 +649,16 @@ mod tests {
             assert!(!error.message().contains('\u{1b}'), "{bad}");
         }
         assert!(parse_env("_a.b1=x\nexport lower=y\n").is_ok());
+        // A quoted value of more lines keeps the spaces at the end of each
+        // of its lines; one that ends in its line loses what follows it.
+        assert_eq!(
+            parse_env("A=\"first \n second \n\"   \nB='x '  # note\nC=plain  \n").unwrap(),
+            [
+                ("A".into(), "first \n second \n".into()),
+                ("B".into(), "x ".into()),
+                ("C".into(), "plain".into())
+            ]
+        );
         // A value in quotes keeps a new line at its start and at its end
         // (Coolify removes them later, from a value of one line only).
         assert_eq!(
