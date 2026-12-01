@@ -215,7 +215,17 @@ fn a_volume_backup_goes_to_s3() {
         "app storage set-backup {app} {volume} --frequency weekly --enabled=false"
     ));
     live.fails(format!("app storage delete-backup {app} {volume}"), 2);
-    live.ok(format!("app storage delete-backup {app} {volume} --yes"));
+    // Coolify refuses the delete while one of the two backups is queued or
+    // runs, and says so.
+    wait_for("end of the storage backups", 5, || {
+        let out = live.run(format!("app storage delete-backup {app} {volume} --yes"));
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            out.status.success() || stderr.contains("queued or running storage backup"),
+            "{stderr}"
+        );
+        out.status.success().then_some(())
+    });
     // Without a schedule there is nothing to run or to delete.
     assert_ne!(
         live.run(format!("app storage delete-backup {app} {volume} --yes"))
