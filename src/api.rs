@@ -314,12 +314,18 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
                 Error::auth("That token only covers some projects, so it can't do this.")
                     .hint("Use a token for the whole team.")
             } else {
-                // For example "only the root team can do this".
-                let error = match &said {
-                    Some(said) => Error::auth(format!("{host} refused that (403): {said}")),
-                    None => Error::auth(format!("{host} turned that token away.")),
-                };
-                error.hint("Check the token's permissions and team in Coolify under Keys & Tokens.")
+                match &said {
+                    // For example "only the root team can do this".
+                    Some(said) => Error::auth(format!("{host} refused that (403): {said}")).hint(
+                        "Check the token's permissions and team in Coolify under Keys & Tokens.",
+                    ),
+                    // Coolify gives a reason with each 403 of its API. One
+                    // without a reason comes from in front of it: its web
+                    // server refuses a path with a part that starts with a
+                    // dot, and a firewall can refuse anything.
+                    None => Error::auth(format!("{host} refused the request (403) without a reason."))
+                        .hint("A web server or firewall in front of Coolify can do that, for example for a name that starts with a dot. Else check the token's permissions and team."),
+                }
             }
         }
         // Coolify says what is missing ("Project not found."); its catch-all

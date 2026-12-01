@@ -455,3 +455,33 @@ fn forgiving_input() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+/// A 403 without a reason does not come from Coolify's API: the message
+/// doesn't blame the token alone.
+#[test]
+fn a_403_without_a_reason_names_what_is_in_front() {
+    let (out, _, _) = common::exchange(
+        &["project", "environments", "get", "p1", "..hidden"],
+        "",
+        "403 Forbidden",
+        "<html><body>403 Forbidden</body></html>",
+    );
+    assert_eq!(out.status.code(), Some(4));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("refused the request (403) without a reason."),
+        "{stderr}"
+    );
+    assert!(stderr.contains("web server or firewall"), "{stderr}");
+    // With a reason from Coolify, the reason shows.
+    let (out, _, _) = common::exchange(
+        &["project", "list"],
+        "",
+        "403 Forbidden",
+        r#"{"message":"Only the root team can do this."}"#,
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("refused that (403): Only the root team can do this.")
+    );
+}
