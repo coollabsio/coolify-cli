@@ -86,7 +86,8 @@ const AUDIT_COLUMNS: &[Column] = &[
 ];
 
 /// Prints `value[key]` as a table: with `columns`, or with columns from
-/// the data.
+/// the data. Coolify v4.8 sends the list itself, without the object around
+/// it.
 fn print_items(
     value: &Value,
     key: &str,
@@ -98,8 +99,9 @@ fn print_items(
         outln!("{value}");
         return Ok(());
     }
-    let items = value[key]
+    let items = value
         .as_array()
+        .or_else(|| value[key].as_array())
         .ok_or_else(|| crate::resource::unreadable(label))?;
     match columns {
         Some(columns) => resource::table(ui, label, noun, items, columns),
@@ -308,6 +310,17 @@ pub fn audit(command: Audit, ui: Ui) -> Result<()> {
             (value["current_page"].as_u64(), value["last_page"].as_u64())
     {
         ui.note(&format!("Page {page} of {last}."));
+    }
+    // Coolify v4.8 sends one page of 25 events, without the page count.
+    if !ui.json()
+        && let Some(events) = value.as_array()
+        && events.len() >= per_page.map_or(25, |n| n as usize)
+    {
+        ui.note(&format!(
+            "Page {}; --page {} shows more.",
+            page.unwrap_or(1),
+            page.unwrap_or(1) + 1
+        ));
     }
     Ok(())
 }

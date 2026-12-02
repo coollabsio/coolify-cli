@@ -536,7 +536,9 @@ const NUMBER_FIELDS: &[&str] = &[
     "public_port",
     "public_port_timeout",
     "pull_request_id",
+    "replicas",
     "rolling_update_drain_seconds",
+    "sticky_session_max_age",
     "stop_grace_period",
     "timeout",
 ];

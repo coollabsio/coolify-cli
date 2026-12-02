@@ -372,8 +372,10 @@ fn executions(target: &mut Target, backup: &str, ui: Ui) -> Result<()> {
         outln!("{value}");
         return Ok(());
     }
-    let items = value["executions"]
+    // Coolify v4.8 sends the list itself, without the object around it.
+    let items = value
         .as_array()
+        .or_else(|| value["executions"].as_array())
         .ok_or_else(|| crate::resource::unreadable(&label))?;
     resource::table(ui, &label, &Noun("run", "runs"), items, EXECUTIONS);
     Ok(())
@@ -388,8 +390,7 @@ mod tests {
     fn columns_match_openapi() {
         let spec: Value = crate::openapi();
         let item = &spec["paths"]["/databases/{uuid}/backups/{scheduled_backup_uuid}/executions"]["get"]
-            ["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["executions"]
-            ["items"]["properties"];
+            ["responses"]["200"]["content"]["application/json"]["schema"]["items"]["properties"];
         for c in EXECUTIONS {
             assert!(!item[c.key].is_null(), "execution has no {}", c.key);
         }
