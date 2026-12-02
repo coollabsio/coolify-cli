@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the Coolify CLI on Linux or macOS from GitHub releases.
 #
-#   curl -fsSL https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.sh | sh
 #   curl -fsSL .../install.sh | sh -s -- --version 0.1.0-alpha.5 --dir "$HOME/.local/bin"
 #
 # Options (or environment variables):
@@ -20,7 +20,9 @@
 # checks that this repository's release workflow signed checksums.txt.
 set -eu
 
-REPO="ShadowArcanist/coolify-cli-v2"
+REPO="ShadowsWorkshop/coolify-cli-v2"
+# The repository before it moved. Its release workflow signed the releases up to 0.1.0-alpha.4.
+OLD_REPO="ShadowArcanist/coolify-cli-v2"
 
 say() { printf '%s\n' "$*" >&2; }
 die() {
@@ -135,15 +137,17 @@ if ! command -v cosign >/dev/null 2>&1; then
 elif ! fetch -o "$tmp/checksums.txt.sigstore.json" "$base_url/checksums.txt.sigstore.json" 2>/dev/null; then
   unsigned "this release has no signature"
 else
-  identity="https://github.com/$REPO/.github/workflows/release.yml@refs/tags/v$version"
   issuer="https://token.actions.githubusercontent.com"
   verify() {
+    identity="https://github.com/$1/.github/workflows/release.yml@refs/tags/v$version"
+    shift
     cosign verify-blob "$@" --bundle "$tmp/checksums.txt.sigstore.json" \
       --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" \
       "$tmp/checksums.txt" >/dev/null 2>&1
   }
   # cosign 3 reads the bundle as it is; cosign 2.4 to 2.6 needs the flag.
-  verify || verify --new-bundle-format ||
+  verify "$REPO" || verify "$REPO" --new-bundle-format ||
+    verify "$OLD_REPO" || verify "$OLD_REPO" --new-bundle-format ||
     die "the release signature is not valid; nothing was installed"
   say "The release signature is valid."
 fi
