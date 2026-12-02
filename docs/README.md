@@ -10,6 +10,7 @@
 
 ## For the team
 
-- [Development](internal/development.md): run the CLI, commits, the API schema, generated docs, and the workflow rules.
+- [Development](internal/development.md): run the CLI, commits, the API schema, and generated docs.
 - [Tests](internal/testing.md): the test groups, live tests against a real Coolify, fuzz, contract, and terminal tests.
-- [Releasing](internal/releasing.md): versions, the release steps, and the supported Coolify versions.
+- [Releasing](internal/releasing.md): versions, change files, the release steps, the `v5.x` branch and its builds, and the supported Coolify versions.
+- [Workflows](internal/workflows.md): what each GitHub workflow does, CI, and what to do when a workflow fails.

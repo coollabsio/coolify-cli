@@ -45,7 +45,7 @@ To find the latest release, `coolify update` asks the GitHub API. GitHub allows 
 
 ## Docker image
 
-Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/shadowsworkshop/coolify-cli-v2`. Tags: the exact version on every release, and `latest` on stable releases only. The image has only the static binary, runs as UID 65532, and has a GitHub build provenance attestation. The images of 0.1.0-alpha.4 and older are at `ghcr.io/shadowarcanist/coolify-cli-v2`.
+Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/shadowsworkshop/coolify-cli-v2`. Tags: the exact version on every release, and `latest` on stable releases only. Test builds for Coolify v5 have the tag `v5`. The image has only the static binary, runs as UID 65532, and has a GitHub build provenance attestation. The images of 0.1.0-alpha.4 and older are at `ghcr.io/shadowarcanist/coolify-cli-v2`.
 
 ```sh
 docker run --rm -e COOLIFY_URL -e COOLIFY_TOKEN \

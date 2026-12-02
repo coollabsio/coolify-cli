@@ -18,7 +18,7 @@ Use `cargo test --locked` to run the tests. Use `cargo build --release --locked`
 
 ## Changes of behavior
 
-Every change of behavior from the Go CLI (v1) goes into [the migration guide](../public/migrating.md), with a **Breaking** mark when it can stop a script that works with v1. Every change that users see gets a change file in `.changes/` (`scripts/change.sh`); a release writes them into [`CHANGELOG.md`](../../CHANGELOG.md), as [Releasing](releasing.md#how-to-release) says.
+Every change of behavior from the Go CLI (v1) goes into [the migration guide](../public/migrating.md), with a **Breaking** mark when it can stop a script that works with v1. Every change that users see gets a change file in `.changes/` (`scripts/change.sh`); a release writes them into [`CHANGELOG.md`](../../CHANGELOG.md), as [Releasing](releasing.md#change-files) says.
 
 ## Commits
 
@@ -42,15 +42,10 @@ The CLI pages of the [Coolify docs](https://coolify.io/docs/cli/what-is-the-cool
 - `llms-full.txt` stays in the root of this repository.
 - The script reads the format of the Go CLI's `llms-full.txt` today: a `## Command Reference` section with `Command:` blocks. The v2 file has another format, so the script must change before the docs use v2.
 
-## Workflow rules
+## Workflows
 
-- One workflow, [`ci.yml`](../../.github/workflows/ci.yml), has every check as a job: format and lint, the tests on three systems, the workflows and scripts, the dependencies, the fuzz tests, and the live tests. The release workflow calls it before it publishes, unless the CI run of the commit passes. [`merge-forward.yml`](../../.github/workflows/merge-forward.yml) and [`builds.yml`](../../.github/workflows/builds.yml) keep the `vN.x` branches, as [Releasing](releasing.md#branches-and-builds) says.
-- Every workflow has `permissions: {}`, and each job names the permissions that it needs. `cache-mode: none` keeps the Actions cache out of every build.
-- Each CI build starts from nothing, so `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` save time. The fuzz tests run in five jobs at the same time, and each live job builds its tests while its Coolify starts.
-- macOS ARM64 jobs run on Blacksmith runners (`blacksmith-6vcpu-macos-26`): GitHub's are often all busy. Its free minutes (2000) are few, so only these jobs use it.
-- Actions are locked in `.github/workflows/actions.lock`. After a change to a `uses:` line, run `gh actions-lock` (the `github/gh-actions-lock` extension) and commit the lock file.
-- `jactionlint` checks the workflows with the `pedantic` profile (`.github/jactionlint.yaml`), and `cargo deny` checks the dependencies for known vulnerabilities, licenses, and sources on each push and pull request. Between pushes, Dependabot alerts show a new vulnerability, and Dependabot proposes updates 7 days after a release ([`dependabot.yml`](../../.github/dependabot.yml)).
+[Workflows](workflows.md) has what each GitHub workflow does, the rules for all of them, and what to do when one fails.
 
 ## Releases
 
-[Releasing](releasing.md) has the plan for versions, releases, and the supported Coolify versions.
+[Releasing](releasing.md) has the versions, change files, the release steps, the `v5.x` branch and its builds, and the supported Coolify versions.
