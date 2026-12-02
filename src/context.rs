@@ -110,15 +110,16 @@ pub fn add(ui: Ui, args: AddArgs) -> Result<()> {
     if ui.can_prompt() {
         return add_guided(ui, &path, &existing, args, token);
     }
-    let (Some(url), Some(token), Some(name)) = (args.url, token, args.name) else {
-        return Err(Error::config(
-            "`context add` needs --url, --token, and --name here.",
-        ));
+    let (Some(url), Some(token)) = (args.url, token) else {
+        return Err(Error::config("`context add` needs --url and --token here."));
     };
     // Check what needs no network first, so a typo fails fast.
     let url = normalize_url(&url, args.insecure)?;
     check_token_text(&token)?;
-    let name = name.trim().to_owned();
+    let name = match args.name {
+        Some(name) => name.trim().to_owned(),
+        None => default_name(&host_name(&url), &existing),
+    };
     check_new_name(&name, &existing)?;
     let host = api::host_of(&url);
     ui.banner(Face::Idle, GREETING);

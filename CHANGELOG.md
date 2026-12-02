@@ -10,6 +10,8 @@ FEATURES:
 * `app create dockerimage` and `app update` take both names of the image flags:
   `--docker-registry-image-name` or `--docker-image`, and `--docker-registry-image-tag` or
   `--docker-tag`.
+* `context add` without a terminal takes the name from the address, as at a terminal, when
+  `--name` is not given.
 
 BUG FIXES:
 

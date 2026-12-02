@@ -249,7 +249,6 @@ fn missing_values_are_usage_errors_without_a_terminal() {
     for args in [
         &["context", "add", "--token", "t", "--name", "n"][..],
         &["context", "add", "--url", "x.example", "--name", "n"],
-        &["context", "add", "--url", "x.example", "--token", "t"],
         &["context", "use"],
     ] {
         let out = f.run(args);
@@ -257,6 +256,18 @@ fn missing_values_are_usage_errors_without_a_terminal() {
         let stderr = text(&out.stderr);
         assert!(stderr.contains("when it can't ask"), "{stderr}");
     }
+}
+
+/// Without a terminal, the name comes from the address, as the help says.
+#[test]
+fn the_name_comes_from_the_address() {
+    let (url, server) = serve_routes(coolify_routes(), 3);
+    let f = fresh();
+    let out = f.run(&["context", "add", "--url", &url, "--token", "t1"]);
+    server.join().unwrap();
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let config: Value = serde_json::from_str(&fs::read_to_string(&f.path).unwrap()).unwrap();
+    assert_eq!(config["instances"][0]["name"], "local");
 }
 
 #[test]

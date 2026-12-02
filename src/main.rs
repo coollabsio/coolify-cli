@@ -836,7 +836,7 @@ fn context(command: ContextCommand, ui: ui::Ui) -> error::Result<()> {
             insecure,
         } => {
             if !ui.can_prompt() {
-                for (value, flag) in [(&url, "--url"), (&token, "--token"), (&name, "--name")] {
+                for (value, flag) in [(&url, "--url"), (&token, "--token")] {
                     if value.is_none() {
                         missing("context add", flag);
                     }

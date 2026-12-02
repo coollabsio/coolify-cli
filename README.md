@@ -140,7 +140,7 @@ coolify project list --context production --format json
 
 `context add` asks one question at a time: the address (a bare host gets `https://`), an API token from `<address>/security/api-tokens`, and a name (suggested from the address, for example `example` for `coolify.example.com`). It checks the address with `GET /api/health` and the token with `GET /api/v1/version`, and reads the team name if the token may. A wrong answer never ends the flow: fix it and press Enter. The new context becomes the active one. Ctrl+C or Esc stops without saving (exit code 130).
 
-Give values as flags to skip their questions. Without a terminal, all three are required:
+Give values as flags to skip their questions. Without a terminal, `--url` and `--token` are required, and the name comes from the address unless you give `--name`:
 
 ```sh
 printf '%s' "$TOKEN" | coolify context add --url coolify.example.com --token - --name prod
