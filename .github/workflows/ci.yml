@@ -217,8 +217,8 @@ jobs:
         # One group for each tests/live_<group>.rs.
         group: [core, apps, databases, services, servers, inputs, access, backups, races]
         # The newest patch of each Coolify minor version that the CLI supports
-        # (RELEASING.md), and the commit of that release. A new Coolify version: a new line
-        # in both lists.
+        # (docs/internal/releasing.md), and the commit of that release. A new Coolify version:
+        # a new line in both lists.
         coolify: [v4.5.3, v4.6.0, v4.7.10]
         include:
           - {coolify: v4.5.3, commit: 70c1bcb1381de7d42fd290e6cd50bf9a5bcf714d}

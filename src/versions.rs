@@ -1,5 +1,6 @@
-//! The Coolify versions that the CLI works with (RELEASING.md), and the
-//! explanation for a command that the Coolify of the user is too old for.
+//! The Coolify versions that the CLI works with (docs/internal/releasing.md),
+//! and the explanation for a command that the Coolify of the user is too old
+//! for.
 //!
 //! The CLI does not read the version before each command: that would be one
 //! more request each time. Only when a command of the table fails does it

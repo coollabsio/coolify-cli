@@ -97,7 +97,7 @@ BUG FIXES:
 
 ## 0.1.0-alpha.2 (2026-12-01)
 
-The first release with every command. It is a test release: see [RELEASING.md](RELEASING.md).
+The first release with every command. It is a test release: see [Releasing](docs/internal/releasing.md).
 
 This version was tagged but never published: GitHub had no free runner for the macOS ARM
 package, twice. Version 0.1.0-alpha.3 has everything of it.
@@ -112,7 +112,7 @@ NOTES:
 
 BREAKING CHANGES (from the Go CLI, v1):
 
-* Every change of behavior from v1 is in [MIGRATING.md](MIGRATING.md), with a **Breaking** mark
+* Every change of behavior from v1 is in [the migration guide](docs/public/migrating.md), with a **Breaking** mark
   where a script must change.
 
 FEATURES:

@@ -29,8 +29,8 @@ follows the plan of the Coolify Terraform provider.
 ## How to release
 
 1. Set the version: `version` in `Cargo.toml`, then `cargo build` (updates `Cargo.lock`),
-   `UPDATE_SNAPSHOTS=1 cargo test --bin coolify`, and the version in `README.md`,
-   `scripts/install.sh`, and `examples/`.
+   `UPDATE_SNAPSHOTS=1 cargo test --bin coolify`, and the version in
+   `docs/public/install.md`, `scripts/install.sh`, and `examples/`.
 2. In `CHANGELOG.md`, give the section of the version a date: `## 0.1.0 (2026-12-01)`, not
    `(Unreleased)`. Commit and push to `main`. Wait for a green CI run.
 3. Tag that commit with a signed tag and push the tag:
@@ -49,6 +49,12 @@ follows the plan of the Coolify Terraform provider.
    `coolify update` from the release before.
 
 A release is never changed after it is published. A mistake gets a new version.
+
+The release workflow tests and packages the CLI for Linux, macOS, and Windows on x86-64 and
+ARM64. Linux binaries are static (musl), and Windows binaries need no Visual C++ runtime. Each
+release includes a CycloneDX SBOM, SHA-256 checksums, and GitHub artifact attestations. The
+publish job uses the `release` environment, so you can require an approval in the repository
+settings.
 
 ## A coming Coolify version (later)
 

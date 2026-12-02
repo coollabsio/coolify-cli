@@ -2,7 +2,7 @@ name: Release
 
 # A pushed version tag (v1.2.3, v1.2.3-alpha.1) on a commit of main releases the CLI: the tag
 # is checked, then every check of the CI workflow runs, then the archives are built, signed,
-# and published. RELEASING.md has the steps for a person.
+# and published. docs/internal/releasing.md has the steps for a person.
 on:
   push:
     tags: ['v*']
@@ -22,7 +22,7 @@ defaults:
     shell: bash
 
 jobs:
-  # Before anything is built: the tag must be a release that RELEASING.md allows.
+  # Before anything is built: the tag must be a release that docs/internal/releasing.md allows.
   plan:
     name: Check the tag
     permissions:
