@@ -53,7 +53,7 @@ use std::{env, process::ExitCode};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Command-line interface for Coolify.
+/// Command-line interface for Coolify. Connect your first instance with `coolify context add`.
 #[derive(Parser)]
 #[command(
     name = "coolify",
@@ -229,6 +229,8 @@ Load it when your shell starts:
 enum ContextCommand {
     /// List saved contexts.
     List,
+    /// Show the effective target and its selection source without connecting.
+    Current(ApiArgs),
     /// Show one context.
     Get {
         /// Context name.
@@ -243,6 +245,7 @@ enum ContextCommand {
     /// Connect a Coolify instance and make it the active context. At a
     /// terminal it asks for the values that are not given.
     #[command(after_help = "\
+Create an API token in Coolify under Keys & Tokens (/security/api-tokens).
 A token passed as --token VALUE shows up in shell history and process
 lists. Prefer --token - and pipe it in.
 
@@ -386,10 +389,31 @@ fn arguments(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<std::ffi::Os
             };
         }
     }
+    if args.get(i).is_some_and(|word| word == "login") {
+        args.splice(i..=i, ["context".into(), "add".into()]);
+    }
     // Before a `--`: what follows that is never an option.
     let end = args.iter().position(|a| a == "--").unwrap_or(args.len());
     args.splice(end..end, moved);
     args
+}
+
+// A failed clap parse has no matches from which to read the global format.
+fn json_requested() -> bool {
+    let mut args = env::args_os().skip(1).take_while(|arg| arg != "--");
+    let mut json = false;
+    while let Some(arg) = args.next() {
+        let arg = arg.to_string_lossy();
+        let value = if arg == "--format" {
+            args.next().and_then(|v| v.into_string().ok())
+        } else {
+            arg.strip_prefix("--format=").map(str::to_owned)
+        };
+        if let Some(value) = value {
+            json = value.eq_ignore_ascii_case("json") || value.eq_ignore_ascii_case("pretty");
+        }
+    }
+    json
 }
 
 /// Prints an argument error of clap and ends. clap repeats a wrong value in
@@ -400,6 +424,16 @@ fn parse_error(error: &clap::Error) -> ! {
     let text = error.render().to_string();
     let safe: Vec<String> = text.split('\n').map(ui::safe).collect();
     let safe = safe.join("\n");
+    if error.use_stderr() && error.exit_code() == 2 && json_requested() {
+        let detail = safe.trim().strip_prefix("error: ").unwrap_or(safe.trim());
+        let (message, guidance) = detail.split_once("\n\n").unwrap_or((detail, ""));
+        let mut failure = error::Error::new(error::Kind::Usage, message);
+        if !guidance.is_empty() {
+            failure = failure.hint(guidance.trim());
+        }
+        eprintln!("{}", failure.to_json(false));
+        std::process::exit(2);
+    }
     if !error.use_stderr() || safe == text {
         error.exit();
     }
@@ -498,6 +532,19 @@ fn main() -> ExitCode {
 /// `--context`, then `COOLIFY_URL` with `COOLIFY_TOKEN`, then the active
 /// context.
 fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
+    let (row, source) = target(args)?;
+    let saved = source != "environment";
+    if saved
+        && api::unencrypted(&row.fqdn)
+        && let Some(ui) = ui::current()
+    {
+        context::warn_unencrypted(ui);
+    }
+    let client = api::Client::new(&row.fqdn, row.token.as_deref(), saved || args.insecure)?;
+    Ok((client, row.name))
+}
+
+fn target(args: &ApiArgs) -> error::Result<(config::Instance, &'static str)> {
     if args.context.is_none() {
         let var = |name| env::var(name).ok().filter(|v: &String| !v.is_empty());
         match (var("COOLIFY_URL"), var("COOLIFY_TOKEN")) {
@@ -505,8 +552,10 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
                 // The same rules as `context add --url`: a bare host gets
                 // https://, and a pasted /api/v1 is dropped.
                 let url = context::normalize_url(&url, args.insecure)?;
-                let client = api::Client::new(&url, Some(&token), args.insecure)?;
-                return Ok((client, api::host_of(&url)));
+                return Ok((
+                    config::Instance::new(api::host_of(&url), url, token),
+                    "environment",
+                ));
             }
             (None, None) => {}
             _ => {
@@ -517,17 +566,15 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
         }
     }
     let cfg = config::Config::load(&config::path()?)?;
-    let row = cfg.select(args.context.as_deref())?;
-    // A saved http:// address keeps working (`context add` saves one for a
-    // remote host only with --insecure, and v1 saved them too), but every
-    // command says that the token goes out unencrypted.
-    if api::unencrypted(&row.fqdn)
-        && let Some(ui) = ui::current()
-    {
-        context::warn_unencrypted(ui);
-    }
-    let client = api::Client::new(&row.fqdn, row.token.as_deref(), true)?;
-    Ok((client, row.name.clone()))
+    let row = cfg.select(args.context.as_deref())?.clone();
+    Ok((
+        row,
+        if args.context.is_some() {
+            "explicit"
+        } else {
+            "default"
+        },
+    ))
 }
 
 fn api_request(request: ApiRequest, ui: ui::Ui) -> error::Result<()> {
@@ -557,6 +604,21 @@ fn api_request(request: ApiRequest, ui: ui::Ui) -> error::Result<()> {
 
 fn context(command: ContextCommand, ui: ui::Ui) -> error::Result<()> {
     match command {
+        ContextCommand::Current(args) => {
+            let (row, source) = target(&args)?;
+            if ui.json() {
+                outln!(
+                    "{}",
+                    serde_json::json!({"name":row.name,"fqdn":row.fqdn,"source":source})
+                );
+            } else {
+                ui.table(
+                    &["NAME", "URL", "SOURCE"],
+                    &[vec![row.name, row.fqdn, source.into()]],
+                );
+            }
+            Ok(())
+        }
         ContextCommand::List => context::list(ui),
         ContextCommand::Get { name } => context::get(ui, &name),
         ContextCommand::Use { name } => {
@@ -638,7 +700,7 @@ fn usage_error(command: &str, kind: clap::error::ErrorKind, message: &str) -> ! 
             .find_subcommand_mut(word)
             .expect("the subcommand was just found");
     }
-    at.error(kind, message).exit()
+    parse_error(&at.error(kind, message))
 }
 
 /// A usage error for flags that don't go together.

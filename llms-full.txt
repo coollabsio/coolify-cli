@@ -4,7 +4,7 @@
 
 ## coolify
 
-Command-line interface for Coolify
+Command-line interface for Coolify. Connect your first instance with `coolify context add`
 
 Usage: coolify [OPTIONS] [COMMAND]
 
@@ -25,6 +25,12 @@ Usage: coolify context [OPTIONS] <COMMAND>
 List saved contexts
 
 Usage: coolify context list [OPTIONS]
+
+## coolify context current
+
+Show the effective target and its selection source without connecting
+
+Usage: coolify context current [OPTIONS]
 
 ## coolify context get
 

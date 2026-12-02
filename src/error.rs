@@ -11,6 +11,7 @@ const CAUSE_LIMIT: usize = 500;
 /// (usage) is reserved for argument errors, which clap reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    Usage,
     /// The API answered with an unexpected status or response body.
     Api,
     /// The local config is missing, invalid, or has no usable context.
@@ -135,6 +136,7 @@ impl Error {
     pub fn exit_code(&self) -> u8 {
         match self.kind {
             Kind::Api => 1,
+            Kind::Usage => 2,
             Kind::Config => 3,
             Kind::Auth => 4,
             Kind::NotFound => 5,
@@ -146,6 +148,7 @@ impl Error {
     pub fn kind_name(&self) -> &'static str {
         match self.kind {
             Kind::Api => "api",
+            Kind::Usage => "usage",
             Kind::Config => "config",
             Kind::Auth => "auth",
             Kind::NotFound => "not_found",

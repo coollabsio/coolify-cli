@@ -565,8 +565,7 @@ pub fn check_output(args: &[String], out: &Output) -> i32 {
                 .unwrap_or_else(|e| panic!("coolify {args:?} printed no JSON ({e}): {line}"));
         }
     }
-    // Usage errors (2) are plain text; every other error is one JSON line.
-    if json && code != 0 && code != 2 {
+    if json && code != 0 {
         let error: Value = serde_json::from_str(stderr.lines().last().unwrap_or_default())
             .unwrap_or_else(|e| panic!("coolify {args:?} printed no JSON error ({e}): {stderr}"));
         assert!(

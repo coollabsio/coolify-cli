@@ -256,3 +256,58 @@ fn writers_at_the_same_time_keep_the_config_whole() {
         .collect();
     assert!(left.is_empty(), "{left:?}");
 }
+
+#[test]
+fn current_reports_the_effective_target_offline() {
+    let f = Fixture::new("https://two.invalid");
+    let env = [
+        ("COOLIFY_URL", "env.invalid"),
+        ("COOLIFY_TOKEN", "test-secret"),
+    ];
+    let args = ["context", "current", "--format", "json", "--show-sensitive"];
+    for (out, source, url) in [
+        (f.run(&args), "default", "https://one.invalid"),
+        (
+            f.run_with_env(&args, &env),
+            "environment",
+            "https://env.invalid",
+        ),
+        (
+            f.run_with_env(&[args.as_slice(), &["--context", "second"]].concat(), &env),
+            "explicit",
+            "https://two.invalid",
+        ),
+    ] {
+        assert!(out.status.success());
+        assert_eq!(out.stderr.as_slice(), b"");
+        let target: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(target["source"], source);
+        assert_eq!(target["fqdn"], url);
+        assert_eq!(target.as_object().unwrap().len(), 3);
+        assert!(target["name"].is_string());
+    }
+}
+
+#[test]
+fn machine_usage_errors_and_login_help() {
+    let f = Fixture::new("https://two.invalid");
+    for args in [
+        vec!["--format", "json", "projet", "list"],
+        vec!["projet", "list", "--format=pretty"],
+        vec!["context", "add", "--format", "json"],
+    ] {
+        let out = f.run(&args);
+        assert_eq!(out.status.code(), Some(2));
+        assert_eq!(out.stdout.as_slice(), b"");
+        let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(error["error"]["kind"], "usage");
+        assert!(error["error"]["message"].is_string());
+    }
+    let out = f.run(&["login", "--help"]);
+    assert!(out.status.success());
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("/security/api-tokens")
+    );
+}

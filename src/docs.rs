@@ -309,7 +309,7 @@ const LLMS_HEAD: &str = "# Coolify CLI
 
 - Use `--format json` to read output. Data goes to stdout; errors go to
   stderr as `{\"error\":{\"kind\":\"…\",\"message\":\"…\",\"hint\":\"…\"}}`.
-  Argument errors (exit 2) are plain text. A warning is
+  Argument errors (exit 2) use kind `usage`. A warning is
   `{\"warning\":{…}}` on stderr; the command still worked.
 - Exit codes: 0 success, 1 API error, 2 usage, 3 config, 4 token rejected,
   5 not found, 6 network, 130 stopped.

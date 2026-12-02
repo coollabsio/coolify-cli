@@ -51,7 +51,7 @@ pub fn open(path: &Path) -> io::Result<File> {
 
 /// One saved Coolify instance. There is no `Debug`, so the token cannot be
 /// printed by accident.
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Instance {
     pub name: String,
     pub fqdn: String,

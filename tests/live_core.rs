@@ -58,6 +58,12 @@ fn a_saved_context_reaches_the_instance() {
         &live.token,
     );
     assert_eq!(code, 0, "{stderr}");
+    let (code, stdout, stderr) = saved("context current --format json", "");
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&stdout).unwrap()["source"],
+        "default"
+    );
     let (code, stdout, stderr) = saved("context verify --format json", "");
     assert_eq!(code, 0, "{stderr}");
     assert_eq!(
