@@ -119,6 +119,14 @@ printf '%s' "$PAT" | coolify server registry login UUID --registry ghcr.io -u me
 coolify server proxy restart UUID
 ```
 
+With Coolify v4.8, `metrics` shows what Sentinel records: for a server (`--types cpu,memory,disk,network,load`), an application, or a database. `traffic` shows the requests to an application or a service, from the proxy access log. The table sums up each series; `--format json` gives every point.
+
+```sh
+coolify server metrics UUID --minutes 60 --types cpu,memory,disk
+coolify app metrics UUID --from 2026-11-20T08:00:00Z --to 2026-11-20T09:00:00Z
+coolify app traffic UUID --range 7d
+```
+
 Servers at cloud providers: `server hetzner`, `digitalocean`, `vultr`, and `hostinger` list what you can choose (locations, types, images, keys) and `create` a server. Each needs the UUID of a cloud provider token saved in Coolify. `hostinger create` buys a VPS, so it asks first.
 
 ```sh
@@ -209,7 +217,7 @@ A failed command says what went wrong in plain words on stderr, for example `Tha
 
 ## Coolify versions
 
-The CLI supports Coolify v4.5.3 and newer: the three newest minor versions of Coolify v4. When Coolify releases a new minor version, a new CLI release supports it, and the oldest one leaves. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, and Gitea apps, image scanning, and `server host-key` with v4.7. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
+The CLI supports Coolify v4.5.3 and newer: the three newest minor versions of Coolify v4. When Coolify releases a new minor version, a new CLI release supports it, and the oldest one leaves. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, Gitea apps, image scanning, and `server host-key` with v4.7, and `metrics` and `traffic` with v4.8. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
 
 ## AI agents
 

@@ -85,6 +85,22 @@ pub use crate::resource::Target;
 pub enum Command {
     #[command(flatten)]
     Core(Core),
+    /// CPU, memory, disk, network, and load of a server, from Sentinel:
+    /// one row for each series. --format json gives the `[unix_ms, value]`
+    /// points.
+    #[command(after_help = "\
+Examples:
+  coolify server metrics UUID --minutes 60 --types cpu,memory,disk,network,load
+  coolify server metrics UUID --from 2026-11-20T08:00:00Z --to 2026-11-20T09:00:00Z")]
+    Metrics {
+        #[command(flatten)]
+        target: Target,
+        #[command(flatten)]
+        window: crate::metrics::Window,
+        /// The kinds of metrics. Coolify's default is cpu,memory.
+        #[arg(long, value_enum, value_delimiter = ',')]
+        types: Vec<crate::metrics::Kind>,
+    },
     /// Docker cleanup: when and what Coolify removes on a server.
     #[command(subcommand)]
     DockerCleanup(settings::DockerCleanup),
@@ -356,6 +372,11 @@ impl Core {
 pub fn run(command: Command, ui: Ui) -> Result<()> {
     match command {
         Command::Core(core) => run_core(core, ui),
+        Command::Metrics {
+            mut target,
+            window,
+            types,
+        } => crate::metrics::server(&OWNER, &mut target, &window, &types, ui),
         Command::DockerCleanup(c) => settings::docker_cleanup(c, ui),
         Command::ImageScanning(c) => settings::image_scanning(c, ui),
         Command::LogDrains(c) => settings::log_drains(c, ui),

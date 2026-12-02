@@ -74,6 +74,24 @@ pub enum Command {
     },
     /// Show an application.
     Get(Target),
+    /// CPU and memory of the application's container, from Sentinel: one row
+    /// for each series. --format json gives the `[unix_ms, value]` points.
+    Metrics {
+        #[command(flatten)]
+        target: Target,
+        #[command(flatten)]
+        window: crate::metrics::Window,
+    },
+    /// Requests to the application from the proxy access log, from Sentinel: the
+    /// top paths and the top values of each dimension (country, browser,
+    /// status). --format json gives the whole answer with its time series.
+    Traffic {
+        #[command(flatten)]
+        target: Target,
+        /// The time range.
+        #[arg(long, value_enum, default_value = "24h")]
+        range: crate::metrics::Range,
+    },
     /// Create an application from Git, a Dockerfile, or a Docker image.
     #[command(subcommand)]
     Create(create::Create),
@@ -303,6 +321,12 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
                 |tag| format!("/applications?tag={}", resource::encode(&tag)),
             );
             resource::list(client, &label, ui, &NOUN, &path, COLUMNS)
+        }
+        Command::Metrics { mut target, window } => {
+            crate::metrics::container(&OWNER, &mut target, &window, ui)
+        }
+        Command::Traffic { mut target, range } => {
+            crate::metrics::traffic(&OWNER, &mut target, range, ui)
         }
         Command::Get(mut t) => {
             let (client, label) = t.connect(&OWNER)?;

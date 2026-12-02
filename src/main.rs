@@ -44,6 +44,7 @@ mod envs;
 mod error;
 mod git_apps;
 mod keys;
+mod metrics;
 mod misc;
 mod prefs;
 mod project;

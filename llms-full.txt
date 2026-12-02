@@ -236,6 +236,26 @@ Usage: coolify app get [OPTIONS] <UUID>
 
   <UUID>  The UUID or the name, from `list` (required)
 
+## coolify app metrics
+
+CPU and memory of the application's container, from Sentinel: one row for each series. --format json gives the `[unix_ms, value]` points
+
+Usage: coolify app metrics [OPTIONS] <UUID>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  --minutes <MINUTES>  Minutes of history before now. Coolify's default is 10
+  --from <FROM>  The start of the history, in ISO 8601: 2026-11-20T08:00:00Z
+  --to <TO>  The end of the history, in ISO 8601. The default is now
+
+## coolify app traffic
+
+Requests to the application from the proxy access log, from Sentinel: the top paths and the top values of each dimension (country, browser, status). --format json gives the whole answer with its time series
+
+Usage: coolify app traffic [OPTIONS] <UUID>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  --range <RANGE>  The time range (default: 24h; values: 24h, 7d, 30d)
+
 ## coolify app create
 
 Create an application from Git, a Dockerfile, or a Docker image
@@ -1358,6 +1378,15 @@ Usage: coolify service get [OPTIONS] <UUID>
 
   <UUID>  The UUID or the name, from `list` (required)
 
+## coolify service traffic
+
+Requests to the service from the proxy access log, from Sentinel: the top paths and the top values of each dimension (country, browser, status). --format json gives the whole answer with its time series
+
+Usage: coolify service traffic [OPTIONS] <UUID>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  --range <RANGE>  The time range (default: 24h; values: 24h, 7d, 30d)
+
 ## coolify service create
 
 Create a one-click service by type, or a service from a Docker Compose file
@@ -2284,6 +2313,17 @@ Usage: coolify database clone [OPTIONS] --destination <DESTINATION> <UUID>
   --destination <DESTINATION>  The destination of the copy (required)
   --name <NAME>  A name for the copy
   --clone-volumes  Also copy the data of the volumes
+
+## coolify database metrics
+
+CPU and memory of the database's container, from Sentinel: one row for each series. --format json gives the `[unix_ms, value]` points
+
+Usage: coolify database metrics [OPTIONS] <UUID>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  --minutes <MINUTES>  Minutes of history before now. Coolify's default is 10
+  --from <FROM>  The start of the history, in ISO 8601: 2026-11-20T08:00:00Z
+  --to <TO>  The end of the history, in ISO 8601. The default is now
 
 ## coolify database backup
 
@@ -3762,6 +3802,18 @@ List the domains of the resources on a server
 Usage: coolify server domains [OPTIONS] <UUID>
 
   <UUID>  The UUID or the name of the server, from `server list` (required)
+
+## coolify server metrics
+
+CPU, memory, disk, network, and load of a server, from Sentinel: one row for each series. --format json gives the `[unix_ms, value]` points
+
+Usage: coolify server metrics [OPTIONS] <UUID>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  --minutes <MINUTES>  Minutes of history before now. Coolify's default is 10
+  --from <FROM>  The start of the history, in ISO 8601: 2026-11-20T08:00:00Z
+  --to <TO>  The end of the history, in ISO 8601. The default is now
+  --types <TYPES>  The kinds of metrics. Coolify's default is cpu,memory (values: cpu, memory, disk, network, load)
 
 ## coolify server docker-cleanup
 

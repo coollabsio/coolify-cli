@@ -42,6 +42,16 @@ pub enum Command {
     List(ApiArgs),
     /// Show a service.
     Get(Target),
+    /// Requests to the service from the proxy access log, from Sentinel: the
+    /// top paths and the top values of each dimension (country, browser,
+    /// status). --format json gives the whole answer with its time series.
+    Traffic {
+        #[command(flatten)]
+        target: Target,
+        /// The time range.
+        #[arg(long, value_enum, default_value = "24h")]
+        range: crate::metrics::Range,
+    },
     /// Create a one-click service by type, or a service from a Docker
     /// Compose file.
     #[command(after_help = "\
@@ -307,6 +317,9 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
         Command::List(api) => {
             let (client, label) = crate::client(&api)?;
             resource::list(client, &label, ui, &NOUN, "/services", COLUMNS)
+        }
+        Command::Traffic { mut target, range } => {
+            crate::metrics::traffic(&OWNER, &mut target, range, ui)
         }
         Command::Get(mut t) => {
             let (client, label) = t.connect(&OWNER)?;

@@ -83,6 +83,14 @@ pub enum Command {
     Lifecycle(Lifecycle),
     #[command(flatten)]
     Relocate(crate::relocate::Relocate),
+    /// CPU and memory of the database's container, from Sentinel: one row
+    /// for each series. --format json gives the `[unix_ms, value]` points.
+    Metrics {
+        #[command(flatten)]
+        target: Target,
+        #[command(flatten)]
+        window: crate::metrics::Window,
+    },
     /// Scheduled backups of a database, and their runs.
     #[command(subcommand, alias = "backups")]
     Backup(backups::Backup),
@@ -250,6 +258,9 @@ fn send(
 pub fn run(command: Command, ui: Ui) -> Result<()> {
     match command {
         Command::Core(command) => core(command, ui),
+        Command::Metrics { mut target, window } => {
+            crate::metrics::container(&OWNER, &mut target, &window, ui)
+        }
         Command::Lifecycle(command) => lifecycle(command, ui),
         Command::Relocate(command) => crate::relocate::run(&OWNER, command, ui),
         Command::Backup(command) => backups::run(command, ui),

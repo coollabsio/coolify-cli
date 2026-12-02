@@ -90,6 +90,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `server registry logout` asks first, like v1. `-f` and `--force` still skip the question; `--yes` (`-y`) does the same.
 - `server registry login` asks for the password, hidden, at a terminal. Elsewhere it needs `--password-stdin`, as in v1.
 - New: `server image-scanning`, `server host-key reset`, `server migrate` (move a server to another instance), and `server transfer status` / `complete`.
+- `server metrics`, `app metrics`, `database metrics`, `app traffic`, and `service traffic` keep their flags: `--minutes`, `--from`, `--to`, `--types`, and `--range`. They need Coolify v4.8. `--format json` prints the answer of Coolify, as in v1. The metrics table has the columns `SERIES`, `UNIT`, `POINTS`, `LATEST`, `AVERAGE`, and `MAX` (v1: series, points, latest, avg, max, unit). `traffic` prints one table of the top paths and the top values of each dimension, with the columns `GROUP`, `VALUE`, `REQUESTS`, and `BYTES OUT`; at a terminal the totals (requests, visitors, errors, latency, status codes) show above it. v1 printed a table of the totals and one table for each dimension. When traffic analytics is off, v1 printed a line on stdout; v2 says so only at a terminal.
 
 ## Projects
 
@@ -218,13 +219,13 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (for example the `metrics` and `traffic` commands, `deploy FOLDER`, and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
+v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (`deploy FOLDER`, and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
 
 ## Not available yet
 
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
-- `server metrics`, `app metrics`, `database metrics`, `app traffic`, `service traffic`, `deploy FOLDER`, and `config` (coolify.json): their API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
+- `deploy FOLDER` and `config` (coolify.json): their API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
 ## Not in v2
 
 v2 doesn't have v1's commands for Coolify v5:
