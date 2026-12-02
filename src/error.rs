@@ -34,6 +34,8 @@ pub struct Error {
     message: String,
     hint: Option<String>,
     cause: Option<String>,
+    /// The JSON answer of a 400 or 422, for the commands that read it.
+    answer: Option<serde_json::Value>,
 }
 
 /// The text without escape codes and other control characters (except new
@@ -61,6 +63,7 @@ impl Error {
             message: plain(&message.into()),
             hint: None,
             cause: None,
+            answer: None,
         }
     }
 
@@ -109,6 +112,17 @@ impl Error {
             .collect();
         self.cause = Some(cause);
         self
+    }
+
+    /// Keeps the JSON answer that came with the error.
+    #[must_use]
+    pub fn with_answer(mut self, answer: serde_json::Value) -> Self {
+        self.answer = Some(answer);
+        self
+    }
+
+    pub fn answer(&self) -> Option<&serde_json::Value> {
+        self.answer.as_ref()
     }
 
     pub fn raw_cause(&self) -> Option<&str> {

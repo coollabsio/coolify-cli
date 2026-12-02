@@ -195,6 +195,13 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `app deployments logs --format json` prints `{"logs": …}`, the same shape as `app logs`, and `-n all` works as in the other log commands. `storage update` takes the storage as an argument (`storage update APP STORAGE`), as the other storage commands do; `--uuid` still works.
 - `app deployments list` adds `--take` and `--skip`. `app deployments logs` keeps `-n`, `-f`, and `--debuglogs`; with `--follow` it prints only new lines. **Breaking:** `--follow` ends when the deployment is finished, failed, or cancelled; v1 kept polling until Ctrl-C. It also stops with an error when the token is rejected or the deployment is gone.
 
+## coolify.json
+
+- `config` without a sub-command prints the path of the config file, as in v1.
+- `config export`, `plan`, `link create`, `get`, `update`, and `delete`, `revisions`, `apply`, `suspend`, `resume`, `approve`, `release`, and `retry` keep their arguments and flags. They need Coolify v4.8. New: `--source-type gitlab_app`, and `--delete-data` also takes a comma-separated list.
+- `config link delete` and `config approve --delete-data` take `--yes` (`-f` and `--force` still work). Without a terminal they need it; v1 read the answer from stdin.
+- Links and revisions show as a list of fields; `--format json` prints the answer of Coolify. The plan of a revision shows only at a terminal. A plan prints its changes on stdout, and its warnings and missing values on stderr. The errors of a plan, and the reason of a failed revision, are the error of the command (exit code 1); v1 printed them on stdout. `config export -o FILE` prints nothing on stdout without a terminal; v1 printed `Exported to FILE.`
+
 ## Cloud providers
 
 - `server hetzner`, `digitalocean` (also `do`), `vultr`, and `hostinger` keep their list commands, `create`, and the `create` flags (`--cloud-token`, `--private-key`, `--name`, `--cloud-init`, `--validate`, and the provider flags).
@@ -219,13 +226,8 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (`config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
+Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `deploy FOLDER`, and `config` need v4.8. On an older Coolify, such a command says which version it needs.
 
-## Not available yet
-
-These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
-
-- `config` (coolify.json): its API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
 ## Not in v2
 
 v2 doesn't have v1's commands for Coolify v5:

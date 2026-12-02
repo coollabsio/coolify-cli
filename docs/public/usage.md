@@ -102,6 +102,20 @@ A deployment command ends when Coolify has queued the deployment. `--wait` (on `
 
 `deploy FOLDER` packs the folder and deploys it as a static site. It skips `node_modules` and hidden files and folders, except `.well-known`, and refuses symlinks. Put `index.html` at the root of the folder. The first deploy creates the application on the only usable server and in the only project (else give `--server` and `--project`), and writes `.coolify.json` in the current folder. Later deploys from that folder, with the same context, update that application. `--app UUID` deploys to another one, and `--no-link` writes no link file.
 
+## coolify.json
+
+With Coolify v4.8, a coolify.json file defines the resources of an environment. `config` exports, plans, and applies it:
+
+```sh
+coolify config export ENVIRONMENT -o coolify.json
+coolify config plan ENVIRONMENT                 # exit 1 when the file has errors
+coolify config link create --project shop --environment production
+coolify config apply LINK -f coolify.json
+coolify config approve REVISION                 # a plan with destructive changes
+```
+
+A link connects an environment to the file. An api link applies the files of `config apply`; a git link (`--mode git`) reads the file from its branch on each push. A plan without destructive changes applies at once; one with them waits for `config approve`. `config revisions LINK` lists what the link applied. `config` without a sub-command prints the path of the CLI's config file.
+
 ## Servers
 
 ```sh
@@ -220,7 +234,7 @@ A failed command says what went wrong in plain words on stderr, for example `Tha
 
 ## Coolify versions
 
-The CLI supports Coolify v4.5.3 and newer: the three newest minor versions of Coolify v4. When Coolify releases a new minor version, a new CLI release supports it, and the oldest one leaves. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, Gitea apps, image scanning, and `server host-key` with v4.7, and `metrics`, `traffic`, and `deploy FOLDER` with v4.8. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
+The CLI supports Coolify v4.5.3 and newer: the three newest minor versions of Coolify v4. When Coolify releases a new minor version, a new CLI release supports it, and the oldest one leaves. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, Gitea apps, image scanning, and `server host-key` with v4.7, and `metrics`, `traffic`, `deploy FOLDER`, and `config` with v4.8. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
 
 ## AI agents
 

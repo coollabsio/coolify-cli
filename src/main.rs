@@ -48,6 +48,7 @@ mod metrics;
 mod misc;
 mod prefs;
 mod project;
+mod project_config;
 mod relocate;
 mod resource;
 mod s3;
@@ -117,6 +118,10 @@ enum Command {
     /// Manage projects and their environments.
     #[command(subcommand, alias = "projects")]
     Project(project::Command),
+    /// Manage coolify.json, the file that defines the resources of an
+    /// environment: export, plan, link, and apply it. Without a
+    /// sub-command, print the path of the CLI's config file.
+    Config(project_config::Command),
     /// Manage applications.
     #[command(subcommand, aliases = ["apps", "application", "applications"])]
     App(app::Command),
@@ -729,6 +734,7 @@ fn run(
         Command::Service(command) => service::run(command, ui),
         Command::Destination(command) => destination::run(command, ui),
         Command::Project(command) => project::run(command, ui),
+        Command::Config(command) => project_config::run(command, ui),
     }
 }
 

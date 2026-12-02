@@ -214,6 +214,142 @@ Usage: coolify project update-environment [OPTIONS] <--name <NAME>|--description
   --name <NAME>  The new name of the environment
   --description <DESCRIPTION>  The new description
 
+## coolify config
+
+Manage coolify.json, the file that defines the resources of an environment: export, plan, link, and apply it. Without a sub-command, print the path of the CLI's config file
+
+Usage: coolify config [OPTIONS] [COMMAND]
+
+## coolify config export
+
+Print an environment as a coolify.json file. The file has no secret values; the token needs the read:sensitive permission
+
+Usage: coolify config export [OPTIONS] <ENVIRONMENT>
+
+  <ENVIRONMENT>  The UUID of the environment (required)
+  -o, --output <FILE>  Write the file here (readable only by you) instead of to stdout
+
+## coolify config plan
+
+Compare a coolify.json file with an environment: the changes, errors, warnings, and missing values. Nothing changes. Exits with 1 when the file has errors
+
+Usage: coolify config plan [OPTIONS] <ENVIRONMENT>
+
+  <ENVIRONMENT>  The UUID of the environment (required)
+  -f, --file <FILE>  The coolify.json file; `-` reads stdin (default: coolify.json)
+
+## coolify config link
+
+Link an environment to coolify.json, and manage the link
+
+Usage: coolify config link [OPTIONS] <COMMAND>
+
+## coolify config link create
+
+Link an environment to coolify.json. A project or environment that doesn't exist is created. Team admins only. An api link applies the files of `config apply`; a git link reads the file from its branch on each push
+
+Usage: coolify config link create [OPTIONS] --project <PROJECT> --environment <ENVIRONMENT>
+
+  --project <PROJECT>  The project name (required)
+  --environment <ENVIRONMENT>  The environment name (required)
+  --mode <MODE>  Where the file comes from (default: api; values: api, git)
+  --auto-apply[=<BOOL>]  Apply plans without destructive changes on their own
+  --repository <REPOSITORY>  The repository of a git link: a URL, or owner/name for a git app
+  --branch <BRANCH>  The branch of a git link
+  --file-path <FILE_PATH>  The path of the file in the repository. Coolify's default is coolify.json
+  --source-type <SOURCE_TYPE>  How Coolify reads the repository of a git link (values: public, github_app, gitlab_app, gitea_app, deploy_key)
+  --source-uuid <SOURCE_UUID>  The UUID of the git app or the deploy key
+  --server-uuid <SERVER_UUID>  The server that reads the file (git link), and that runs the resources that name no server
+  --destination-uuid <DESTINATION_UUID>  The destination on that server, when it has more than one
+
+## coolify config link get
+
+Show a link
+
+Usage: coolify config link get [OPTIONS] <LINK>
+
+  <LINK>  The UUID of the link (required)
+
+## coolify config link update
+
+Change auto apply or the server of a link. A new server plans the file again; resources that move wait for approval
+
+Usage: coolify config link update [OPTIONS] <--auto-apply[=<BOOL>]|--server-uuid <SERVER_UUID>|--destination-uuid <DESTINATION_UUID>> <LINK>
+
+  <LINK>  The UUID of the link (required)
+  --auto-apply[=<BOOL>]  Apply plans without destructive changes on their own
+  --server-uuid <SERVER_UUID>  The new default server. The token needs the deploy permission
+  --destination-uuid <DESTINATION_UUID>  The destination on that server, when it has more than one
+
+## coolify config link delete
+
+Remove a link. The resources stay, and can be edited in Coolify again
+
+Usage: coolify config link delete [OPTIONS] <LINK>
+
+  <LINK>  The UUID of the link (required)
+  -y, --yes  Don't ask first. Needed without a terminal
+
+## coolify config revisions
+
+List the revisions of a link, newest first (the last 50)
+
+Usage: coolify config revisions [OPTIONS] <LINK>
+
+  <LINK>  The UUID of the link (required)
+
+## coolify config apply
+
+Plan and apply coolify.json. A plan without destructive changes applies now; one with them waits for `config approve`. A git link takes no file: Coolify plans the head of its branch. Exits with 1 when the revision fails
+
+Usage: coolify config apply [OPTIONS] <LINK>
+
+  <LINK>  The UUID of the link (required)
+  -f, --file <FILE>  The coolify.json file of an api link; `-` reads stdin
+
+## coolify config suspend
+
+Pause the sync of a link. Its resources can be edited in Coolify again. Team admins only
+
+Usage: coolify config suspend [OPTIONS] <LINK>
+
+  <LINK>  The UUID of the link (required)
+
+## coolify config resume
+
+Show the plan of the latest file of a paused link; with --confirm, resume the sync and apply it. Team admins only
+
+Usage: coolify config resume [OPTIONS] <LINK>
+
+  <LINK>  The UUID of the link (required)
+  --confirm  Resume and apply the file. The token needs the deploy permission
+
+## coolify config approve
+
+Approve a revision that waits for approval, and apply it. Removed resources keep their data, except those of --delete-data
+
+Usage: coolify config approve [OPTIONS] <REVISION>
+
+  <REVISION>  The UUID of the revision (required)
+  --delete-data <KEY>  Delete the data of this removed resource too, by its key in the file. Comma-separated or repeated. This can't be undone
+  -y, --yes  Don't ask before --delete-data. Needed without a terminal
+
+## coolify config release
+
+Release an apply that is stuck, so the link can apply again. Team admins only
+
+Usage: coolify config release [OPTIONS] <REVISION>
+
+  <REVISION>  The UUID of the revision (required)
+
+## coolify config retry
+
+Plan the file of a revision again
+
+Usage: coolify config retry [OPTIONS] <REVISION>
+
+  <REVISION>  The UUID of the revision (required)
+
 ## coolify app
 
 Manage applications

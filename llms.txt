@@ -46,6 +46,7 @@
 
 - `coolify context`: Manage local Coolify contexts
 - `coolify project`: Manage projects and their environments
+- `coolify config`: Manage coolify.json, the file that defines the resources of an environment: export, plan, link, and apply it. Without a sub-command, print the path of the CLI's config file
 - `coolify app`: Manage applications
 - `coolify deploy`: Deploy a folder as a static site, or resources by UUID, name, or tag, and follow deployments
 - `coolify service`: Manage services: one-click services and Docker Compose services

@@ -14,6 +14,19 @@ cloud-token delete
 cloud-token update
 cloud-token validate
 completion
+config apply
+config approve
+config export
+config link create
+config link delete
+config link get
+config link update
+config plan
+config release
+config resume
+config retry
+config revisions
+config suspend
 context get
 context use
 database metrics

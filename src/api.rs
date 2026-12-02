@@ -1,6 +1,6 @@
 use crate::error::{Error, Kind, Result};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::{
     io,
     net::IpAddr,
@@ -276,7 +276,19 @@ pub fn network_error(host: &str, error: &ureq::Error) -> Error {
 /// characters and cut short, so server text cannot take over a terminal.
 fn field_errors(body: &[u8]) -> Option<String> {
     let value: Value = serde_json::from_slice(body).ok()?;
-    let errors = value["errors"].as_object()?;
+    // coolify.json errors are a list of `{path, message}`.
+    let listed: Map<String, Value>;
+    let errors = match &value["errors"] {
+        Value::Object(errors) => errors,
+        Value::Array(list) => {
+            listed = list
+                .iter()
+                .filter_map(|e| Some((e["path"].as_str()?.to_owned(), e["message"].clone())))
+                .collect();
+            &listed
+        }
+        _ => return None,
+    };
     let text = errors
         .iter()
         .take(5)
@@ -372,10 +384,16 @@ pub fn status_error(status: u16, body: &[u8], host: &str) -> Error {
         },
         400 | 422 => {
             let error = Error::api(format!("{host} turned the request down ({status})."));
-            match (field_errors(body), said) {
+            let error = match (field_errors(body), said) {
                 (Some(fields), _) => error.hint(fields),
                 (None, Some(said)) => error.hint(said),
                 (None, None) => error.hint("Check the values against the API reference."),
+            };
+            // Some answers say more: a failed coolify.json revision.
+            if parsed.is_object() {
+                error.with_answer(parsed)
+            } else {
+                error
             }
         }
         300..=399 => Error::api(format!("{host} redirected the request ({status})."))

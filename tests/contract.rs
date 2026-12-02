@@ -284,6 +284,11 @@ fn value(flag: &Flag, file: &str) -> String {
     if let Some(first) = flag.choices.first() {
         return first.clone();
     }
+    // A file that the command writes: not the file that others read.
+    if flag.name == "--output" {
+        let output = Path::new(file).with_file_name("output.json");
+        return output.to_str().unwrap_or(file).to_owned();
+    }
     if flag.value_name == "FILE" || flag.name.ends_with("-file") {
         return file.to_owned();
     }
@@ -444,6 +449,13 @@ const KNOWN: &[&str] = &[
     "server vultr plans: GET /vultr/plans: the query parameter cloud_provider_token_uuid is not in the schema",
     "server vultr regions: GET /vultr/regions: the query parameter cloud_provider_token_uuid is not in the schema",
     "server vultr ssh-keys: GET /vultr/ssh-keys: the query parameter cloud_provider_token_uuid is not in the schema",
+    // The controller takes the fields of a git link; the schema of the
+    // request lists only those of an api link.
+    "config link create: POST /config/links: the field branch is not in the schema",
+    "config link create: POST /config/links: the field file_path is not in the schema",
+    "config link create: POST /config/links: the field repository is not in the schema",
+    "config link create: POST /config/links: the field source_type is not in the schema",
+    "config link create: POST /config/links: the field source_uuid is not in the schema",
 ];
 
 /// The commands that send a request but can't end with success here.
@@ -453,6 +465,7 @@ const NO_SUCCESS: &[&str] = &[
     // live tests read the real answers of the first six.
     "app destinations list",
     "cloud-init list",
+    "config revisions",
     "database backup list",
     "shared-env environment list",
     "shared-env project list",
@@ -485,6 +498,8 @@ const NO_REQUEST: &[&str] = &[
     "completion",
     "style",
     "version",
+    // It prints the path of the config file.
+    "config",
     // They read and change the config file, which is empty here.
     "context delete",
     "context get",
