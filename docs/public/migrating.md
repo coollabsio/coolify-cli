@@ -219,6 +219,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 - `coolify api PATH` sends a request to any endpoint of the API, like `gh api`. It works for everything that doesn't have its own command yet.
 - A name works in place of a UUID, as `list` shows it: `coolify app logs shop`. v1 needed the UUID everywhere except `deploy name`. When two resources have the name, the command lists their UUIDs and exits with code 3.
+- `app exec` and `server exec` run one shell command in a container or on a server (Coolify v4.8), and end with its exit code.
 - `coolify style` chooses the look at a terminal.
 - `coolify completion SHELL` prints a completion script for bash, zsh, fish, elvish, or PowerShell.
 - `coolify update` (also `upgrade`) installs the latest release, as in v1. It installs a release only when its SHA-256 matches the release's `checksums.txt`, and only after the new binary runs and reports the expected version; v1 checked neither. New: `coolify update VERSION` installs that version (also an older one), `--check` only says if a newer release is available, and `COOLIFY_DOWNLOAD_URL` sets a mirror, as for the install scripts; it must be an `https://` address (plain `http://` only for localhost). Without a stable release, it uses the newest pre-release. It needs `tar`, which Linux, macOS, and Windows 10 and later have. When cosign is installed, it also checks the keyless signature of the release; `--require-signature` stops when that check can't be done.
@@ -226,7 +227,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `deploy FOLDER`, and `config` need v4.8. On an older Coolify, such a command says which version it needs.
+Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, and `config` need v4.8. On an older Coolify, such a command says which version it needs.
 
 ## Not in v2
 

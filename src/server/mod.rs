@@ -101,6 +101,19 @@ Examples:
         #[arg(long, value_enum, value_delimiter = ',')]
         types: Vec<crate::metrics::Kind>,
     },
+    /// Run one shell command on the server over Coolify's SSH, without
+    /// input, for at most 10 seconds. The CLI ends with its exit code. The
+    /// server needs terminal access on.
+    #[command(after_help = "\
+Examples:
+  coolify server exec UUID -- df -h
+  coolify server exec UUID --timeout 5 'docker ps --format {{.Names}}'")]
+    Exec {
+        #[command(flatten)]
+        target: Target,
+        #[command(flatten)]
+        command: crate::exec::Command,
+    },
     /// Docker cleanup: when and what Coolify removes on a server.
     #[command(subcommand)]
     DockerCleanup(settings::DockerCleanup),
@@ -377,6 +390,10 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
             window,
             types,
         } => crate::metrics::server(&OWNER, &mut target, &window, &types, ui),
+        Command::Exec {
+            mut target,
+            command,
+        } => crate::exec::run(&OWNER, &mut target, &command, serde_json::Map::new(), ui),
         Command::DockerCleanup(c) => settings::docker_cleanup(c, ui),
         Command::ImageScanning(c) => settings::image_scanning(c, ui),
         Command::LogDrains(c) => settings::log_drains(c, ui),

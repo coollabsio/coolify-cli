@@ -76,6 +76,17 @@ coolify app env list UUID --all
 
 `app update` has flags for the common fields and settings. `--set key=value` and `--json` change any other field that the API accepts.
 
+### Run a command
+
+With Coolify v4.8, `app exec` runs one shell command in the container of an application, and `server exec` on a server:
+
+```sh
+coolify app exec shop -- php artisan migrate:status
+coolify server exec UUID 'df -h | head -n 3'
+```
+
+The command gets no input and stops after 10 seconds (`--timeout` sets fewer). Its output goes to stdout and stderr, and the CLI ends with its exit code, as `docker exec` does; 124 means it timed out. Put the flags of the CLI before the command: the words after it are the command. When an application has more than one container, `--container` (and `--server`) chooses one; the error lists them. The server needs terminal access on in Coolify.
+
 ## Services
 
 ```sh
@@ -234,7 +245,7 @@ A failed command says what went wrong in plain words on stderr, for example `Tha
 
 ## Coolify versions
 
-The CLI supports Coolify v4.5.3 and newer: the three newest minor versions of Coolify v4. When Coolify releases a new minor version, a new CLI release supports it, and the oldest one leaves. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, Gitea apps, image scanning, and `server host-key` with v4.7, and `metrics`, `traffic`, `deploy FOLDER`, and `config` with v4.8. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
+The CLI supports Coolify v4.5.3 and newer: the three newest minor versions of Coolify v4. When Coolify releases a new minor version, a new CLI release supports it, and the oldest one leaves. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, Gitea apps, image scanning, and `server host-key` with v4.7, and `metrics`, `traffic`, `exec`, `deploy FOLDER`, and `config` with v4.8. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
 
 ## AI agents
 

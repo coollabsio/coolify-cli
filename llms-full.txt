@@ -392,6 +392,19 @@ Usage: coolify app traffic [OPTIONS] <UUID>
   <UUID>  The UUID or the name, from `list` (required)
   --range <RANGE>  The time range (default: 24h; values: 24h, 7d, 30d)
 
+## coolify app exec
+
+Run one shell command in the application's container, without input, for at most 10 seconds. The CLI ends with its exit code. The server needs terminal access on
+
+Usage: coolify app exec [OPTIONS] <UUID> <COMMAND>...
+
+  <UUID>  The UUID or the name, from `list` (required)
+  --container <CONTAINER>  The container, when the application has more than one running
+  --server <SERVER>  The server, when the application runs on more than one
+  --pr <ID>  The container of this preview deployment
+  <COMMAND>  The command, run by a shell. Its words are joined with spaces; quote it as one argument for pipes and redirects. Put the flags of the CLI before it (required)
+  --timeout <SECONDS>  Stop the command after this many seconds, 1 to 10. Coolify's default is 10
+
 ## coolify app create
 
 Create an application from Git, a Dockerfile, or a Docker image
@@ -3963,6 +3976,16 @@ Usage: coolify server metrics [OPTIONS] <UUID>
   --from <FROM>  The start of the history, in ISO 8601: 2026-11-20T08:00:00Z
   --to <TO>  The end of the history, in ISO 8601. The default is now
   --types <TYPES>  The kinds of metrics. Coolify's default is cpu,memory (values: cpu, memory, disk, network, load)
+
+## coolify server exec
+
+Run one shell command on the server over Coolify's SSH, without input, for at most 10 seconds. The CLI ends with its exit code. The server needs terminal access on
+
+Usage: coolify server exec [OPTIONS] <UUID> <COMMAND>...
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <COMMAND>  The command, run by a shell. Its words are joined with spaces; quote it as one argument for pipes and redirects. Put the flags of the CLI before it (required)
+  --timeout <SECONDS>  Stop the command after this many seconds, 1 to 10. Coolify's default is 10
 
 ## coolify server docker-cleanup
 

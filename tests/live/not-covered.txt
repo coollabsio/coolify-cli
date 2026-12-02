@@ -1,5 +1,6 @@
 app create gitea
 app create github
+app exec
 app metrics
 app migrate
 app rollback run
@@ -56,6 +57,7 @@ server digitalocean regions
 server digitalocean sizes
 server digitalocean ssh-keys
 server docker-cleanup run
+server exec
 server hetzner create
 server hetzner firewalls
 server hetzner images

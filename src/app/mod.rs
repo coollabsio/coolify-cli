@@ -92,6 +92,21 @@ pub enum Command {
         #[arg(long, value_enum, default_value = "24h")]
         range: crate::metrics::Range,
     },
+    /// Run one shell command in the application's container, without
+    /// input, for at most 10 seconds. The CLI ends with its exit code. The
+    /// server needs terminal access on.
+    #[command(after_help = "\
+Examples:
+  coolify app exec shop -- php artisan migrate:status
+  coolify app exec shop --container web-1 'ls -la /app | head'")]
+    Exec {
+        #[command(flatten)]
+        target: Target,
+        #[command(flatten)]
+        place: crate::exec::Place,
+        #[command(flatten)]
+        command: crate::exec::Command,
+    },
     /// Create an application from Git, a Dockerfile, or a Docker image.
     #[command(subcommand)]
     Create(create::Create),
@@ -328,6 +343,11 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
         Command::Traffic { mut target, range } => {
             crate::metrics::traffic(&OWNER, &mut target, range, ui)
         }
+        Command::Exec {
+            mut target,
+            place,
+            command,
+        } => crate::exec::run(&OWNER, &mut target, &command, place.fields(), ui),
         Command::Get(mut t) => {
             let (client, label) = t.connect(&OWNER)?;
             let path = format!("/applications/{}", t.uuid);
@@ -637,7 +657,7 @@ pub(crate) fn print_logs(text: &str) {
 /// parameters, and one last character. Only those are taken out as a
 /// whole, so `\x1b[31m` leaves nothing behind. Of every other control
 /// character only the character goes: no text of a log line is hidden.
-fn clean(text: &str) -> String {
+pub(crate) fn clean(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
