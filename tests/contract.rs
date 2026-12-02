@@ -483,6 +483,7 @@ const NO_REQUEST: &[&str] = &[
     // They read and change the config file, which is empty here.
     "context delete",
     "context get",
+    "context current",
     "context list",
     "context use",
 ];
