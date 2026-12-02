@@ -186,7 +186,8 @@ fn start<T: Send + 'static>(
             io::Read::read_exact(&mut reader, &mut body).unwrap();
             let request = Seen {
                 head,
-                body: String::from_utf8(body).unwrap(),
+                // Lossy: an upload can be binary, such as a .tar.gz.
+                body: String::from_utf8_lossy(&body).into_owned(),
             };
             // The CLI can close the connection early, for example on a large body.
             (&stream).write_all(&answer(seen.len(), &request)).ok();

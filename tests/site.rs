@@ -86,14 +86,14 @@ fn the_first_deploy_creates_a_site_and_links_it() {
             "POST /api/v1/applications/archive"
         ]
     );
-    // The archive goes as a .tar, for no application yet, without .env.
+    // The archive goes as a .tar.gz, for no application yet. The unit
+    // tests of `pack` read what is in it.
     let upload = &requests[2].1;
     assert!(
-        upload.contains("filename=\"site-") && upload.contains(".tar\""),
+        upload.contains("filename=\"site-") && upload.contains(".tar.gz\""),
         "{upload}"
     );
-    assert!(upload.contains("index.html") && upload.contains("css/site.css"));
-    assert!(!upload.contains("SECRET") && !upload.contains("application_uuid"));
+    assert!(!upload.contains("application_uuid"));
     let body: Value = serde_json::from_str(&requests[3].1).unwrap();
     assert_eq!(body["project_uuid"], "p1");
     assert_eq!(body["server_uuid"], "s1");

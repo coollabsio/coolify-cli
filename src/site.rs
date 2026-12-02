@@ -12,6 +12,7 @@ use crate::{
     ui::{Face, Ui},
 };
 use clap::Args;
+use flate2::{Compression, write::GzEncoder};
 use serde_json::{Map, Value, json};
 use std::{
     fs,
@@ -409,7 +410,7 @@ fn write_link(value: &Value) -> Result<()> {
     file.write_all(format!("{text}\n").as_bytes()).map_err(fail)
 }
 
-/// A folder packed into a tar archive in a temporary file.
+/// A folder packed into a gzip tar archive in a temporary file.
 struct Packed {
     archive: tempfile::NamedTempFile,
     files: u64,
@@ -424,7 +425,7 @@ fn skipped(name: &str) -> bool {
     name == "node_modules" || (name.starts_with('.') && name != ".well-known")
 }
 
-/// Writes the regular files and folders of `folder` into a tar archive,
+/// Writes the regular files and folders of `folder` into a gzip tar archive,
 /// with paths relative to it. A symbolic link or another special file is
 /// an error, so the archive has only what is in the folder.
 fn pack(folder: &Path) -> Result<Packed> {
@@ -432,7 +433,7 @@ fn pack(folder: &Path) -> Result<Packed> {
     let root = fs::canonicalize(folder).map_err(fail)?;
     let archive = tempfile::Builder::new()
         .prefix("site-")
-        .suffix(".tar")
+        .suffix(".tar.gz")
         .tempfile()
         .map_err(fail)?;
     let mut packed = Packed {
@@ -442,7 +443,8 @@ fn pack(folder: &Path) -> Result<Packed> {
         index: false,
         skipped: Vec::new(),
     };
-    let mut out = io::BufWriter::new(packed.archive.as_file().try_clone().map_err(fail)?);
+    let file = packed.archive.as_file().try_clone().map_err(fail)?;
+    let mut out = io::BufWriter::new(GzEncoder::new(file, Compression::default()));
     let mut open = vec![(root, String::new())];
     while let Some((dir, prefix)) = open.pop() {
         let mut entries: Vec<fs::DirEntry> = fs::read_dir(&dir)
@@ -511,7 +513,11 @@ fn pack(folder: &Path) -> Result<Packed> {
     }
     // The end of the archive: two empty blocks.
     out.write_all(&[0; 1024]).map_err(fail)?;
-    out.flush().map_err(fail)?;
+    out.into_inner()
+        .map_err(|e| fail(e.into_error()))?
+        .finish()
+        .and_then(|mut file| file.flush())
+        .map_err(fail)?;
     Ok(packed)
 }
 

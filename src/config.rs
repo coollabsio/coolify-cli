@@ -20,15 +20,16 @@ use tempfile::NamedTempFile;
 
 pub fn path() -> Result<PathBuf> {
     #[cfg(windows)]
-    let base = env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData/Roaming")));
+    let base = env::var_os("APPDATA").map(PathBuf::from).or_else(|| {
+        env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData").join("Roaming"))
+    });
     #[cfg(not(windows))]
     let base = env::var_os("HOME")
         .map(PathBuf::from)
         .map(|p| p.join(".config"));
     base.filter(|p| p.is_absolute())
-        .map(|p| p.join("coolify/config.json"))
+        // One part at a time: Windows paths then have only `\`.
+        .map(|p| p.join("coolify").join("config.json"))
         .ok_or_else(|| {
             let variable = if cfg!(windows) { "APPDATA" } else { "HOME" };
             Error::config("Can't find the Coolify config folder.").hint(format!(
