@@ -23,7 +23,7 @@ The default is the latest stable release, or the newest pre-release if there is 
 
 ## Check a download
 
-Each release is signed without a stored key ([Sigstore](https://www.sigstore.dev) keyless signing): the release workflow signs `checksums.txt` with its GitHub identity. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the install scripts and `coolify update` check that signature, and stop if it isn't valid. Without cosign they check the SHA-256 only and say so. To insist on the signature, set `COOLIFY_REQUIRE_SIGNATURE=1` for the scripts, or use `coolify update --require-signature`. Releases up to 0.1.0-alpha.4 have no signature.
+Each release is signed without a stored key ([Sigstore](https://www.sigstore.dev) keyless signing): the release workflow signs `checksums.txt` with its GitHub identity. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the install scripts and `coolify update` check that signature, and stop if it isn't valid. Without cosign they check the SHA-256 only and say so. To insist on the signature, set `COOLIFY_REQUIRE_SIGNATURE=1` for the scripts, or use `coolify update --require-signature`. Only 0.1.0-alpha.1 has no signature.
 
 To check a download by hand:
 
