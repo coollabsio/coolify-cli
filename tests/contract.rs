@@ -303,6 +303,7 @@ fn value(flag: &Flag, file: &str) -> String {
         "--ports-mappings" => "8080:80",
         "--mount-path" | "--fs-path" | "--base-directory" | "--publish-directory" => "/data",
         "--metadata" => r#"{"a":"b"}"#,
+        "--commit" => "0123456789abcdef0123456789abcdef01234567",
         "--public-ipv4" | "--ip" => "203.0.113.7",
         "--public-ipv6" => "2001:db8::1",
         _ => "1",

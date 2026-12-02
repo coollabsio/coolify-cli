@@ -22,6 +22,21 @@ const COLUMNS: &[Column] = &[
     col("UUID", "uuid"),
 ];
 
+/// The detail view: the columns, and the approval of a fork pull request
+/// (Coolify v4.8; an older Coolify doesn't send them, so they have no row).
+const FIELDS: &[Column] = &[
+    col("PR", "pull_request_id"),
+    col("STATUS", "status"),
+    col("DOMAINS", "domains"),
+    col("GIT", "git_type"),
+    col("URL", "pull_request_html_url"),
+    col("UUID", "uuid"),
+    col("APPROVAL", "approval_status"),
+    col("PENDING COMMIT", "pending_approval_commit"),
+    col("APPROVED COMMIT", "approved_commit"),
+    col("APPROVED", "approved_at"),
+];
+
 #[derive(Clone, Copy, ValueEnum, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GitType {
@@ -84,6 +99,18 @@ pub enum Previews {
         #[arg(long)]
         force_domain_override: bool,
     },
+    /// Approve the commit of a fork pull request that waits for approval,
+    /// and deploy it. Give the commit that you reviewed: `previews get`
+    /// shows it as PENDING COMMIT. Coolify refuses another commit.
+    Approve {
+        #[command(flatten)]
+        target: Target,
+        /// The pull request number.
+        pr: u32,
+        /// The full SHA of the commit that you reviewed.
+        #[arg(long, value_parser = sha)]
+        commit: String,
+    },
     /// Delete a preview. It asks first; --yes skips the question.
     Delete {
         #[command(flatten)]
@@ -138,7 +165,7 @@ pub fn run(command: Previews, ui: Ui) -> Result<()> {
         Previews::Get { mut target, pr } => {
             let (client, label) = target.connect(&super::OWNER)?;
             let path = format!("/applications/{}/previews/{pr}", target.uuid);
-            resource::show(client, &label, ui, &NOUN, &path, COLUMNS)
+            resource::show(client, &label, ui, &NOUN, &path, FIELDS)
         }
         Previews::Create {
             target,
@@ -192,6 +219,7 @@ pub fn run(command: Previews, ui: Ui) -> Result<()> {
             )?;
             Ok(())
         }
+        Previews::Approve { target, pr, commit } => approve(target, pr, &commit, ui),
         Previews::Delete { target, pr, yes } => {
             let question = format!("Delete the preview of pull request {pr}?");
             resource::confirm(ui, yes, "app previews delete", &question)?;
@@ -225,6 +253,30 @@ pub fn run(command: Previews, ui: Ui) -> Result<()> {
             }
             logs(&client, &label, ui, &path, follow)
         }
+    }
+}
+
+/// `previews approve`: the commit that was reviewed, and its deployment.
+fn approve(target: Target, pr: u32, commit: &str, ui: Ui) -> Result<()> {
+    let mut body = Map::new();
+    put(&mut body, "commit", Some(commit));
+    let message = format!("Approved commit {} of pull request {pr}.", &commit[..7]);
+    let answer = send(
+        target,
+        ui,
+        (Method::POST, format!("/{pr}/approve"), Some(body)),
+        &message,
+    )?;
+    super::print_uuid(ui, &answer["deployment_uuid"], "The deployment");
+    Ok(())
+}
+
+/// A full commit SHA: 40 hex characters, or 64 for SHA-256 repositories.
+fn sha(input: &str) -> std::result::Result<String, String> {
+    if matches!(input.len(), 40 | 64) && input.chars().all(|c| c.is_ascii_hexdigit()) {
+        Ok(input.to_ascii_lowercase())
+    } else {
+        Err("give the full SHA of the commit: 40 hex characters (64 for SHA-256)".to_owned())
     }
 }
 

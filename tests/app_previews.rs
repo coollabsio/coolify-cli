@@ -127,3 +127,47 @@ fn preview_changes() {
         assert_eq!(f.run(args).status.code(), Some(2), "{args:?}");
     }
 }
+
+/// A fork pull request waits for approval of the commit that was
+/// reviewed (Coolify v4.8).
+#[test]
+fn a_reviewed_commit_is_approved() {
+    let sha = "0123456789ABCDEF0123456789abcdef01234567";
+    let (out, line, sent) = call(
+        &["app", "previews", "approve", "a1", "12", "--commit", sha],
+        "200 OK",
+        r#"{"message":"Commit approved.","deployment_uuid":"d9"}"#,
+    );
+    assert_eq!(line, "POST /api/v1/applications/a1/previews/12/approve");
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap(),
+        json!({"commit": sha.to_ascii_lowercase()})
+    );
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "Approved commit 0123456 of pull request 12.\nd9\n"
+    );
+
+    // Only a full SHA, and never without one: no guess at what was reviewed.
+    let f = Fixture::new("http://127.0.0.1:1");
+    for args in [
+        &["app", "previews", "approve", "a1", "12"][..],
+        &[
+            "app", "previews", "approve", "a1", "12", "--commit", "0123456",
+        ],
+    ] {
+        assert_eq!(f.run(args).status.code(), Some(2), "{args:?}");
+    }
+
+    // `get` shows the commit that waits.
+    let preview = json!({"uuid":"p1","pull_request_id":12,"status":"queued",
+        "approval_status":"waiting_for_approval","pending_approval_commit":sha,"approved_commit":null});
+    let (out, _, _) = call(
+        &["app", "previews", "get", "a1", "12"],
+        "200 OK",
+        &preview.to_string(),
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains(&format!("PENDING COMMIT\t{sha}\n")), "{text}");
+    assert!(text.contains("APPROVAL\twaiting_for_approval\n"), "{text}");
+}

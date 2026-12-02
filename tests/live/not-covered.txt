@@ -1,8 +1,10 @@
 app create gitea
 app create github
+app destinations deploy
 app exec
 app metrics
 app migrate
+app previews approve
 app rollback run
 app secret-manager get
 app secret-manager import
