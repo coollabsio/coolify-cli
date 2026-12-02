@@ -55,6 +55,7 @@ mod secrets;
 mod server;
 mod service;
 mod shared_env;
+mod site;
 mod storage;
 mod styles;
 mod tags;
@@ -119,9 +120,10 @@ enum Command {
     /// Manage applications.
     #[command(subcommand, aliases = ["apps", "application", "applications"])]
     App(app::Command),
-    /// Deploy resources by UUID, name, or tag, and follow deployments.
-    #[command(subcommand, alias = "deployment")]
-    Deploy(deploy::Deploy),
+    /// Deploy a folder as a static site, or resources by UUID, name, or
+    /// tag, and follow deployments.
+    #[command(alias = "deployment")]
+    Deploy(deploy::Command),
     /// Manage services: one-click services and Docker Compose services.
     #[command(subcommand, aliases = ["services", "svc"])]
     Service(service::Command),
@@ -703,7 +705,7 @@ fn run(
         Command::Style { name, list } => styles::run(ui, name, list, current, style_warning),
         Command::Api(request) => api_request(request, ui),
         Command::App(command) => app::run(command, ui),
-        Command::Deploy(command) => deploy::run(command, ui),
+        Command::Deploy(command) => deploy::run_command(command, ui),
         Command::Database(command) => database::run(command, ui),
         Command::Resource(command) => teams::resources(command, ui),
         Command::Teams(command) => teams::teams(command, ui),

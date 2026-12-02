@@ -47,7 +47,7 @@
 - `coolify context`: Manage local Coolify contexts
 - `coolify project`: Manage projects and their environments
 - `coolify app`: Manage applications
-- `coolify deploy`: Deploy resources by UUID, name, or tag, and follow deployments
+- `coolify deploy`: Deploy a folder as a static site, or resources by UUID, name, or tag, and follow deployments
 - `coolify service`: Manage services: one-click services and Docker Compose services
 - `coolify database`: Manage standalone databases
 - `coolify resource`: List every resource: applications, services, and databases

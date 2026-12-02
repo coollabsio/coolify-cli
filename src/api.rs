@@ -113,6 +113,35 @@ fn agent(local: bool) -> Agent {
     builder.build().into()
 }
 
+/// Sends `file` with one PUT to a presigned URL of an upload storage (S3)
+/// that Coolify gave, with the headers that Coolify gave. The API token
+/// never goes there.
+pub fn put_presigned(url: &str, headers: &[(String, String)], file: std::fs::File) -> Result<()> {
+    let local = check_transport(url, false)?;
+    let host = host_of(url);
+    let mut request = Request::builder().method(Method::PUT).uri(url);
+    for (name, value) in headers {
+        request = request.header(name.as_str(), value.as_str());
+    }
+    let request = request.body(file).map_err(|e| {
+        Error::api(format!("{host} isn't an upload address this CLI can use.")).cause(e.to_string())
+    })?;
+    let agent = agent(local);
+    let request = agent
+        .configure_request(request)
+        .timeout_global(Some(UPLOAD_TIMEOUT))
+        .build();
+    let response = agent.run(request).map_err(|e| network_error(&host, &e))?;
+    let status = response.status().as_u16();
+    if !(200..=299).contains(&status) {
+        return Err(Error::api(format!(
+            "The upload storage {host} refused the upload ({status})."
+        ))
+        .cause(format!("HTTP {status}")));
+    }
+    Ok(())
+}
+
 /// Checks that `base` runs Coolify with `GET /api/health`, which needs no
 /// token. Coolify answers `OK`, or 503 while its migrations run.
 pub fn health(base: &str, insecure: bool) -> Result<()> {

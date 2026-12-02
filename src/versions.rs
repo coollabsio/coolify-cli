@@ -63,6 +63,7 @@ const NEEDS: &[Need] = &[
     // Sentinel metrics and traffic analytics: v4.8.
     command("* metrics", (4, 8, 0)),
     command("* traffic", (4, 8, 0)),
+    flag("deploy", "folder", (4, 8, 0)),
     // Fields that an older Coolify refuses ("This field is not allowed.").
     flag("teams update", "scan_images_on_new_servers", (4, 7, 0)),
     flag("s3", "kind", (4, 7, 0)),

@@ -1275,9 +1275,22 @@ Usage: coolify app destinations remove [OPTIONS] <UUID> <DESTINATION>
 
 ## coolify deploy
 
-Deploy resources by UUID, name, or tag, and follow deployments
+Deploy a folder as a static site, or resources by UUID, name, or tag, and follow deployments
 
-Usage: coolify deploy [OPTIONS] <COMMAND>
+Usage: coolify deploy [OPTIONS] [FOLDER]
+       coolify deploy <COMMAND>
+
+  <FOLDER>  A folder of static files to deploy as a static site, such as ./dist
+  --app <APP>  Deploy to this static site application instead of the linked one
+  --no-link  Don't write the link file .coolify.json
+  --server <SERVER>  The server of a new application. The default is the only usable server
+  --project <PROJECT>  The project of a new application. The default is the only project
+  --environment <ENVIRONMENT>  The environment of a new application (default: production)
+  --name <NAME>  The name of a new application. The default is the name of the current folder and a random suffix
+  --domain <DOMAIN>  The domains of a new application, comma-separated. The default is a generated domain
+  --spa  Serve index.html for unknown paths (a single-page app). For a new application
+  --wait  Wait until the deployments end. Exits with 1 when one fails or is cancelled
+  --timeout <SECONDS>  With --wait: stop waiting after this many seconds, with exit code 1. The deployment goes on
 
 ## coolify deploy uuid
 

@@ -384,6 +384,35 @@ fn deploy(
     options.wait.run(client, label, ui, &deployments)
 }
 
+/// `coolify deploy`: a folder of static files, or a sub-command.
+#[derive(Args)]
+#[command(
+    args_conflicts_with_subcommands = true,
+    after_help = "\
+Examples:
+  coolify deploy ./dist                    # the first time: a new static site, linked in .coolify.json
+  coolify deploy ./dist --server S --project P --domain https://site.example.com
+  coolify deploy ./dist --app UUID --wait
+  coolify deploy uuid UUID --force
+
+A folder is packed without node_modules and hidden files and folders (.env, .git), except
+.well-known. Symbolic links are refused. Static sites need Coolify v4.8."
+)]
+pub struct Command {
+    #[command(subcommand)]
+    command: Option<Deploy>,
+    #[command(flatten)]
+    site: crate::site::Site,
+}
+
+pub fn run_command(command: Command, ui: Ui) -> Result<()> {
+    match (command.command, command.site.folder.clone()) {
+        (Some(command), _) => run(command, ui),
+        (None, Some(folder)) => crate::site::run(&command.site, &folder, ui),
+        (None, None) => crate::needs("deploy", "a folder or a sub-command"),
+    }
+}
+
 pub fn run(command: Deploy, ui: Ui) -> Result<()> {
     match command {
         Deploy::Uuid { uuids, options } => {

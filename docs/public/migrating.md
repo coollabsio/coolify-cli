@@ -189,7 +189,8 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `deploy uuid` takes more than one UUID, comma-separated, and `deploy batch` sends one request for all names. `deploy name` stops when two resources have the same name; deploy those by UUID.
 - New: `deploy tag` (every resource with a tag), `--cancel-previous none|queued|building`, and `--pr` for `--pull-request-id`.
 - `deploy cancel` asks first, like v1; `-f` and `--force` skip the question.
-- **Breaking:** `deploy FOLDER` (upload a folder as a static site) is not available. It needs API endpoints that are not in a Coolify release yet; see [Coolify versions](#coolify-versions).
+- `deploy FOLDER` uploads a folder as a static site and needs Coolify v4.8. It keeps `--app`, `--no-link`, `--server`, `--project`, `--environment`, `--name`, `--domain`, and `--spa`, and the link file `.coolify.json`. It skips `node_modules` and hidden files and folders except `.well-known`, and refuses symlinks, as v1 does. New: `--wait`, the aliases `--server-uuid`, `--project-uuid`, `--environment-name`, and `--domains`, and instances that keep uploads in S3 (v1 stopped with an error there). The archive is a `.tar`, not a `.tar.gz`. The link file can be read only by its owner. The default output is the deployment UUID on its own line; `--format json` prints the same fields as in v1.
+- **Breaking:** `coolify deploy` without a folder or a sub-command is a usage error. v1 deployed the current folder, so a command in the wrong folder could publish its files. Give the folder: `coolify deploy .`.
 - `deploy tag` lowercases the tag (Coolify saves tags in lowercase) and reads the deployments from the answer; v1 and earlier v2 builds printed none. **Breaking:** `deploy tag` refuses `--pull-request-id` and `--docker-tag` (Coolify refuses them for a tag), and `--pull-request-id 0` is a usage error (Coolify would deploy production). An entry that isn't a deployment (a service, or a preview that doesn't exist) and a UUID that Coolify skipped show as messages on stderr.
 - `app deployments logs --format json` prints `{"logs": …}`, the same shape as `app logs`, and `-n all` works as in the other log commands. `storage update` takes the storage as an argument (`storage update APP STORAGE`), as the other storage commands do; `--uuid` still works.
 - `app deployments list` adds `--take` and `--skip`. `app deployments logs` keeps `-n`, `-f`, and `--debuglogs`; with `--follow` it prints only new lines. **Breaking:** `--follow` ends when the deployment is finished, failed, or cancelled; v1 kept polling until Ctrl-C. It also stops with an error when the token is rejected or the deployment is gone.
@@ -218,13 +219,13 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (`deploy FOLDER`, and `config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
+v2 follows the API of the latest Coolify release. Some v1 commands use API endpoints that are not in a Coolify release yet (`config` for coolify.json). v2 adds them when they ship in a release. On an instance that runs a newer development version, `coolify api` reaches them now.
 
 ## Not available yet
 
 These v1 commands come in later v2 releases. Until then, `coolify api` reaches the same endpoints.
 
-- `deploy FOLDER` and `config` (coolify.json): their API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
+- `config` (coolify.json): its API endpoints are not in a Coolify release yet (see [Coolify versions](#coolify-versions))
 ## Not in v2
 
 v2 doesn't have v1's commands for Coolify v5:

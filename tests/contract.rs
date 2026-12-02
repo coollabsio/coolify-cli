@@ -337,6 +337,11 @@ fn arguments(command: &Cli, flags: Flags, text: &str, file: &str) -> Vec<String>
             // `api` takes any path: give it one that the schema has.
             "PATH" if command.path == ["api"] => "/version",
             "FILE" => file,
+            // The home folder of the test, with a file in it.
+            "FOLDER" => Path::new(file)
+                .parent()
+                .and_then(Path::to_str)
+                .unwrap_or(file),
             "REPOSITORY" | "REPO" => "owner/name",
             _ => text,
         };
