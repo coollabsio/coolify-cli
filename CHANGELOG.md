@@ -6,6 +6,10 @@ FEATURES:
   context or of `COOLIFY_TOKEN`, and the address stays. `--token -` reads the first line of
   stdin, so `--value -` of the same command still gets the rest; at a terminal it asks for
   the token, hidden. The saved token does not change.
+* `--tail` is another name for `--lines` on the logs commands, as in `docker logs`.
+* `app create dockerimage` and `app update` take both names of the image flags:
+  `--docker-registry-image-name` or `--docker-image`, and `--docker-registry-image-tag` or
+  `--docker-tag`.
 
 BUG FIXES:
 

@@ -51,10 +51,10 @@ pub struct Fields {
     #[arg(long)]
     pub dockerfile: Option<String>,
     /// The Docker image name.
-    #[arg(long)]
+    #[arg(long, alias = "docker-registry-image-name")]
     pub docker_image: Option<String>,
     /// The Docker image tag.
-    #[arg(long)]
+    #[arg(long, alias = "docker-registry-image-tag")]
     pub docker_tag: Option<String>,
     /// The Dockerfile build stage to use.
     #[arg(long)]

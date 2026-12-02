@@ -322,3 +322,12 @@ fn update_sends_the_dockerfile_base64_encoded() {
     let body: Value = serde_json::from_str(&sent).unwrap();
     assert_eq!(body["dockerfile"], "RlJPTSBuZ2lueDphbHBpbmUK");
 }
+
+/// `--tail` is another name for `--lines`, as in `docker logs`.
+#[test]
+fn logs_take_tail() {
+    let logs = r#"{"logs":"one"}"#;
+    let (out, line, _) = call(&["app", "logs", "a1", "--tail", "5"], "", "200 OK", logs);
+    assert!(out.status.success());
+    assert_eq!(line, "GET /api/v1/applications/a1/logs?lines=5 HTTP/1.1");
+}

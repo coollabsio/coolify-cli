@@ -163,7 +163,7 @@ pub enum AppDeployments {
         #[arg(value_parser = resource::uuid)]
         deployment: Option<String>,
         /// Only the last lines. `all` (the default) shows every line.
-        #[arg(long, short = 'n', default_value = "all", value_parser = log_lines)]
+        #[arg(long, short = 'n', alias = "tail", default_value = "all", value_parser = log_lines)]
         lines: usize,
         /// Keep showing new lines until Ctrl+C.
         #[arg(long, short)]

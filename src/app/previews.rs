@@ -101,7 +101,7 @@ pub enum Previews {
         /// The pull request number.
         pr: u32,
         /// How many lines from the end, or `all`.
-        #[arg(long, short = 'n', default_value = "100", value_parser = lines, allow_hyphen_values = true)]
+        #[arg(long, short = 'n', alias = "tail", default_value = "100", value_parser = lines, allow_hyphen_values = true)]
         lines: String,
         /// Keep showing new lines until Ctrl+C.
         #[arg(long, short)]

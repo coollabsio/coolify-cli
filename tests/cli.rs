@@ -89,6 +89,30 @@ fn flag_typos_get_the_nearest_flag() {
             None => assert!(!said.contains("tip:"), "{said}"),
         }
     }
+    // The image flags of `app create dockerimage` and `app update` work on both.
+    for args in [
+        &["app", "update", "x", "--docker-registry-image-tag", "1"][..],
+        &[
+            "app",
+            "update",
+            "x",
+            "--docker-registry-image-name",
+            "nginx",
+        ],
+        &[
+            "app",
+            "create",
+            "dockerimage",
+            "--docker-image",
+            "nginx",
+            "--docker-tag",
+            "1",
+            "--help",
+        ],
+    ] {
+        let said = String::from_utf8_lossy(&run(args).stderr).into_owned();
+        assert!(!said.contains("unexpected argument"), "{args:?}: {said}");
+    }
 }
 
 #[test]

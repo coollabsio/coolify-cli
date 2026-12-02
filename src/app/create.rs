@@ -179,10 +179,10 @@ pub struct ImageApp {
     #[command(flatten)]
     place: Place,
     /// The image name, for example ghcr.io/me/shop.
-    #[arg(long)]
+    #[arg(long, alias = "docker-image")]
     docker_registry_image_name: String,
     /// The image tag. The default is latest.
-    #[arg(long)]
+    #[arg(long, alias = "docker-tag")]
     docker_registry_image_tag: Option<String>,
     #[command(flatten)]
     fields: flags::CreateFields,
