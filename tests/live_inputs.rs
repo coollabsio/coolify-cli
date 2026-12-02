@@ -24,8 +24,21 @@ fn texts(random: &mut Random, longest: usize) -> Vec<String> {
     texts
 }
 
+/// What Coolify keeps of a text field: its `TrimStrings` middleware (Laravel's
+/// `Str::trim`) takes whitespace and the characters of
+/// `Str::INVISIBLE_CHARACTERS` off both ends, such as U+200D and U+206D.
+fn coolify_trim(text: &str) -> &str {
+    text.trim_matches(|c: char| {
+        c.is_whitespace()
+            || matches!(c, '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}'
+                | '\u{17b5}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2065}'
+                | '\u{206a}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}'
+                | '\u{1d159}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0020}')
+    })
+}
+
 /// Names that Coolify refuses give an error with the reason; names that it
-/// takes come back as they were sent.
+/// takes come back as they were sent, without what `coolify_trim` takes off.
 #[test]
 fn strange_project_names() {
     let Some(live) = Live::start() else { return };
@@ -51,7 +64,11 @@ fn strange_project_names() {
             .to_owned();
         live.later(format!("project delete {project} --yes"));
         let saved = live.json(format!("project get {project}"));
-        assert_eq!(saved["name"].as_str().unwrap(), name.trim(), "{name:?}");
+        assert_eq!(
+            saved["name"].as_str().unwrap(),
+            coolify_trim(&name),
+            "{name:?}"
+        );
         // The name can't break the table or the terminal.
         check_table(&live.any("project list").1);
         live.any(format!("project get {project}"));
@@ -374,7 +391,7 @@ fn strange_field_values() {
         if code == 0 {
             let saved = live.json(format!("project get {project}"));
             let saved = saved["description"].as_str().unwrap_or_default();
-            assert_eq!(saved, description.trim(), "{description:?}");
+            assert_eq!(saved, coolify_trim(&description), "{description:?}");
         }
     }
     let app = live.create(format!(
