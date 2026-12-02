@@ -170,7 +170,6 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `service logs` keeps `--sub-service-name`, `-n`, and `--show-timestamps`, and adds `--follow`.
 - `service application` and `service database` (also `app`, `db`) keep `list`, `get`, `update`, `logs`, `start`, `restart`, and `stop`. `application update` adds `--force-https-enabled`, `--redirect`, and `--max-restart-count`.
 - New: `service update`, `service migrate`, `service stop --no-docker-cleanup`, `service restart --latest`, and `service secret-manager`.
-- `service traffic` is not available yet; see [Coolify versions](#coolify-versions).
 
 ## Databases
 
