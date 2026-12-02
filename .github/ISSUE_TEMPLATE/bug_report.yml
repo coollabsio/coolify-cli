@@ -11,7 +11,7 @@ body:
     attributes:
       label: CLI version
       description: The output of `coolify version`.
-      placeholder: 0.1.0-alpha.4
+      placeholder: 0.1.0-alpha.5
     validations:
       required: true
   - type: input

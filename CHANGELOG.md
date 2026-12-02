@@ -1,4 +1,9 @@
-## Unreleased
+## 0.1.0-alpha.5 (2026-12-02)
+
+NOTES:
+
+* Supports Coolify v4.5.1 and newer, as before. The live tests run on v4.5.3, v4.6.0, and
+  v4.7.10.
 
 FEATURES:
 
