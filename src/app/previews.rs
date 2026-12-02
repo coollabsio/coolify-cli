@@ -108,7 +108,7 @@ pub enum Previews {
         /// The pull request number.
         pr: u32,
         /// The full SHA of the commit that you reviewed.
-        #[arg(long, value_parser = sha)]
+        #[arg(long, value_parser = resource::sha)]
         commit: String,
     },
     /// Delete a preview. It asks first; --yes skips the question.
@@ -269,15 +269,6 @@ fn approve(target: Target, pr: u32, commit: &str, ui: Ui) -> Result<()> {
     )?;
     super::print_uuid(ui, &answer["deployment_uuid"], "The deployment");
     Ok(())
-}
-
-/// A full commit SHA: 40 hex characters, or 64 for SHA-256 repositories.
-fn sha(input: &str) -> std::result::Result<String, String> {
-    if matches!(input.len(), 40 | 64) && input.chars().all(|c| c.is_ascii_hexdigit()) {
-        Ok(input.to_ascii_lowercase())
-    } else {
-        Err("give the full SHA of the commit: 40 hex characters (64 for SHA-256)".to_owned())
-    }
 }
 
 #[cfg(test)]

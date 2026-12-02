@@ -212,6 +212,15 @@ pub fn uuid(input: &str) -> std::result::Result<String, String> {
     Ok(input.to_owned())
 }
 
+/// A full commit SHA: 40 hex characters, or 64 for SHA-256 repositories.
+pub fn sha(input: &str) -> std::result::Result<String, String> {
+    if matches!(input.len(), 40 | 64) && input.chars().all(|c| c.is_ascii_hexdigit()) {
+        Ok(input.to_ascii_lowercase())
+    } else {
+        Err("give the full SHA of the commit: 40 hex characters (64 for SHA-256)".to_owned())
+    }
+}
+
 /// Adds `value` to a request body under `key` when it is given.
 pub fn put(body: &mut Map<String, Value>, key: &str, value: Option<impl Serialize>) {
     if let Some(value) = value {
