@@ -3780,7 +3780,7 @@ Show the settings of a notification channel. Secrets show with -s
 
 Usage: coolify notification get [OPTIONS] <CHANNEL>
 
-  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, webhook)
+  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, ntfy, webhook)
 
 ## coolify notification update
 
@@ -3788,7 +3788,7 @@ Change the settings of a notification channel with a JSON object of the fields t
 
 Usage: coolify notification update [OPTIONS] --json <JSON> <CHANNEL>
 
-  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, webhook)
+  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, ntfy, webhook)
   --json <JSON>  The fields to change, or `-` to read them from stdin (required)
 
 ## coolify settings

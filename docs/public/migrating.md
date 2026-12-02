@@ -126,7 +126,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Notifications, settings, and more
 
-- `notification` (also `notifications`) keeps `get CHANNEL` and `update CHANNEL --json`; `settings email get` and `update --json`, `audit list` (with `--per-page`, `--page`, `--search`, `--action`, `--source`), and `mcp enable` and `disable` stay too.
+- `notification` (also `notifications`) keeps `get CHANNEL` and `update CHANNEL --json`, and adds the `ntfy` channel (Coolify v4.8); `settings email get` and `update --json`, `audit list` (with `--per-page`, `--page`, `--search`, `--action`, `--source`), and `mcp enable` and `disable` stay too.
 - `--json -` reads the JSON from stdin. Webhook URLs, tokens, and keys in the settings show as `********` unless `-s` is set.
 - New: `vulnerabilities list` and `vulnerabilities show app|service|database UUID`, and `dns` (`zones`, `get`, `create`, `replace`, `release`) for Cloudflare records of domains. `dns release` deletes the Cloudflare record only with `--delete-record`, and a record that exists already (409) shows the `--record-id` and `--current` that `dns replace` needs.
 
@@ -228,7 +228,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, `app destinations deploy`, and `database create influxdb` need v4.8. On an older Coolify, such a command says which version it needs.
+Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, `app destinations deploy`, `database create influxdb`, and `notification get ntfy` and `update ntfy` need v4.8. On an older Coolify, such a command says which version it needs.
 
 ## Not in v2
 

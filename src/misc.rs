@@ -18,6 +18,8 @@ pub enum Channel {
     Slack,
     Telegram,
     Pushover,
+    /// Coolify v4.8.
+    Ntfy,
     Webhook,
 }
 
@@ -29,6 +31,7 @@ impl Channel {
             Self::Slack => "slack",
             Self::Telegram => "telegram",
             Self::Pushover => "pushover",
+            Self::Ntfy => "ntfy",
             Self::Webhook => "webhook",
         }
     }

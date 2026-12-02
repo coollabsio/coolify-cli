@@ -86,6 +86,7 @@ const NEEDS: &[Need] = &[
     command("app previews approve", (4, 8, 0)),
     command("app destinations deploy", (4, 8, 0)),
     value("database create", "engine", "influxdb", (4, 8, 0)),
+    value("notification", "channel", "ntfy", (4, 8, 0)),
     // coolify.json: v4.8.
     command("config", (4, 8, 0)),
     flag("deploy", "folder", (4, 8, 0)),
@@ -330,6 +331,7 @@ mod tests {
             Some(("`coolify database create influxdb`".to_owned(), (4, 8, 0)))
         );
         assert_eq!(find(&create.replace("ENGINE", "redis")), None);
+        assert_eq!(find("notification get ntfy").unwrap().1, (4, 8, 0));
         assert_eq!(words("server list"), ["server", "list"]);
     }
 }

@@ -32,6 +32,16 @@ fn notifications_and_settings() {
     );
     assert_eq!(line, "PATCH /api/v1/notifications/slack");
     assert_eq!(sent, r#"{"slack_enabled":true}"#);
+    // ntfy (Coolify v4.8): the password and the token are secrets.
+    let (out, line, _) = call(
+        &["notification", "get", "ntfy"],
+        "",
+        r#"{"ntfy_enabled":true,"ntfy_username":"me","ntfy_password":"pw","ntfy_token":"tk"}"#,
+    );
+    assert_eq!(line, "GET /api/v1/notifications/ntfy");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("ntfy_username\tme"), "{text}");
+    assert!(!text.contains("pw") && !text.contains("tk"), "{text}");
     let (_, line, _) = call(
         &["settings", "email", "get"],
         "",
