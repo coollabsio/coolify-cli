@@ -117,9 +117,10 @@ fn find(client: &Client, label: &str, kind: Owner, input: &str) -> Result<String
     }
     let found: Vec<&Value> = items.iter().filter(|item| item["name"] == input).collect();
     match found.as_slice() {
+        // The UUID goes into request paths, so it must look like one.
         [one] => one["uuid"]
             .as_str()
-            .map(str::to_owned)
+            .and_then(|found| uuid(found).ok())
             .ok_or_else(|| unreadable(label)),
         [] => Err(Error::not_found(format!(
             "{label} has no {} with the UUID or name {}.",

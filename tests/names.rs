@@ -118,3 +118,21 @@ fn an_unknown_name_says_where_the_names_are() {
     );
     assert!(said.contains("coolify server list"), "{said}");
 }
+
+#[test]
+fn a_found_uuid_that_isnt_one_never_goes_into_a_path() {
+    // `../x` is a name that Coolify allows. The list answer is checked: a
+    // "UUID" with a path in it makes the answer unreadable.
+    let (url, server) = serve_requests(
+        vec![(
+            "GET /api/v1/servers",
+            response("200 OK", br#"[{"uuid":"../../teams","name":"../x"}]"#),
+        )],
+        1,
+    );
+    let (out, said) = run(&url, &["server", "get", "../x"]);
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("can't read"), "{said}");
+}

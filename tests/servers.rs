@@ -161,7 +161,7 @@ fn validate_can_install_docker() {
 fn bad_input_fails_before_the_network() {
     let f = Fixture::new("http://127.0.0.1:1");
     for args in [
-        &["server", "get", "../x"][..],
+        &["server", "get", ""][..],
         &["server", "update", "s1"],
         &["server", "add", "n", "1.2.3.4", "k1", "--role", "boss"],
     ] {
@@ -169,7 +169,13 @@ fn bad_input_fails_before_the_network() {
         assert_eq!(out.status.code(), Some(2), "{args:?}");
     }
     let (out, _, _) = run(
-        &["server", "get", "s1", "--format", "json"],
+        &[
+            "server",
+            "get",
+            "s1s1s1s1s1s1s1s1s1s1s1s1",
+            "--format",
+            "json",
+        ],
         "404 Not Found",
         "{}",
     );
