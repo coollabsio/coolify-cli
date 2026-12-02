@@ -89,6 +89,24 @@ fn flag_typos_get_the_nearest_flag() {
             None => assert!(!said.contains("tip:"), "{said}"),
         }
     }
+    // A subcommand with the same meaning, not only the same spelling.
+    for (args, tip) in [
+        (&["context", "remove", "devbox"][..], Some("'delete'")),
+        (&["app", "ls"], Some("'list'")),
+        (&["project", "show", "x"], Some("'get'")),
+        (&["context", "zzzz"], None),
+    ] {
+        let output = run(args);
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {said}");
+        match tip {
+            Some(tip) => assert!(
+                said.contains(&format!("similar subcommand exists: {tip}")),
+                "{said}"
+            ),
+            None => assert!(!said.contains("tip:"), "{said}"),
+        }
+    }
     // The image flags of `app create dockerimage` and `app update` work on both.
     for args in [
         &["app", "update", "x", "--docker-registry-image-tag", "1"][..],

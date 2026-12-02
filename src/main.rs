@@ -450,6 +450,9 @@ fn json_requested() -> bool {
 /// or nothing.
 fn nearest_flag(mut error: clap::Error) -> clap::Error {
     use clap::error::{ContextKind, ContextValue, ErrorKind};
+    if error.kind() == ErrorKind::InvalidSubcommand {
+        return same_meaning(error);
+    }
     if error.kind() != ErrorKind::UnknownArgument || error.get(ContextKind::SuggestedArg).is_some()
     {
         return error;
@@ -474,13 +477,7 @@ fn nearest_flag(mut error: clap::Error) -> clap::Error {
     let given = given.split('=').next().unwrap_or(given).to_owned();
     let mut root = Cli::command();
     root.build();
-    let mut command = &root;
-    for word in env::args_os().skip(1) {
-        if let Some(sub) = word.to_str().and_then(|w| command.find_subcommand(w)) {
-            command = sub;
-        }
-    }
-    let nearest = command
+    let nearest = invoked(&root)
         .get_arguments()
         .filter(|arg| !arg.is_hide_set())
         .filter_map(|arg| {
@@ -495,6 +492,55 @@ fn nearest_flag(mut error: clap::Error) -> clap::Error {
         error.insert(
             ContextKind::SuggestedArg,
             ContextValue::String(format!("--{long}")),
+        );
+    }
+    error
+}
+
+/// The deepest command that the arguments name.
+fn invoked(root: &clap::Command) -> &clap::Command {
+    let mut command = root;
+    for word in env::args_os().skip(1) {
+        if let Some(sub) = word.to_str().and_then(|w| command.find_subcommand(w)) {
+            command = sub;
+        }
+    }
+    command
+}
+
+/// Words that mean the same as a subcommand of this CLI.
+const SAME_MEANING: &[&[&str]] = &[
+    &["delete", "remove", "rm", "del", "destroy"],
+    &["list", "ls"],
+    &["get", "show", "view", "describe", "info"],
+    &["create", "add", "new"],
+    &["update", "edit", "change", "modify"],
+];
+
+/// clap suggests only a subcommand that is spelled almost the same. This
+/// also suggests one with the same meaning (`context remove`: `delete`).
+fn same_meaning(mut error: clap::Error) -> clap::Error {
+    use clap::error::{ContextKind, ContextValue};
+    if error.get(ContextKind::SuggestedSubcommand).is_some() {
+        return error;
+    }
+    let Some(ContextValue::String(given)) = error.get(ContextKind::InvalidSubcommand) else {
+        return error;
+    };
+    let given = given.to_lowercase();
+    let mut root = Cli::command();
+    root.build();
+    let found = invoked(&root).get_subcommands().find_map(|sub| {
+        let name = sub.get_name();
+        SAME_MEANING
+            .iter()
+            .any(|words| words.contains(&given.as_str()) && words.contains(&name))
+            .then(|| name.to_owned())
+    });
+    if let Some(name) = found {
+        error.insert(
+            ContextKind::SuggestedSubcommand,
+            ContextValue::Strings(vec![name]),
         );
     }
     error

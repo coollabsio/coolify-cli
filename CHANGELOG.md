@@ -9,6 +9,12 @@ FEATURES:
   have, such as a space. When two resources have the name, the command lists their UUIDs
   with project and environment, and exits with code 3.
 
+BUG FIXES:
+
+* An unknown subcommand gets a subcommand with the same meaning, not only one with nearly the
+  same spelling: `context remove` suggests `delete`, `app ls` suggests `list`, and
+  `project show` suggests `get`.
+
 ## 0.1.0-alpha.5 (2026-12-02)
 
 NOTES:
