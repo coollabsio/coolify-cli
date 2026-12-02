@@ -206,6 +206,14 @@ echo "Coolify's container reaches this runner over SSH at $test_host" >&2
 # development setup (docker-compose-maxio.dev.yml), with keys of this run and one bucket.
 s3_key="clitest$(openssl rand -hex 6)"
 s3_secret="$(openssl rand -hex 20)"
+# A registry can end a download early (EOF): pull each image with a few tries first.
+for image in ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z ghcr.io/coollabsio/mx:0.1.0; do
+	for try in 1 2 3; do
+		sudo docker pull --quiet "$image" >&2 && break
+		[ "$try" -lt 3 ] || exit 1
+		sleep 10
+	done
+done
 sudo docker run -d --name clitest-s3 --network coolify \
 	-e MINIO_ACCESS_KEY="$s3_key" -e MINIO_SECRET_KEY="$s3_secret" \
 	ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z server /data >/dev/null
