@@ -352,6 +352,14 @@ fn arguments(command: &Cli, flags: Flags, text: &str, file: &str) -> Vec<String>
         };
         args.push(choices.first().cloned().unwrap_or_else(|| text.to_owned()));
     }
+    // The words of a command (`exec`) take in all that follows them, so
+    // the flags go before it.
+    let command_words = command
+        .positional_names
+        .last()
+        .is_some_and(|name| name == "COMMAND")
+        .then(|| args.pop())
+        .flatten();
     let mut one_more = flags == Flags::NeededAndOne;
     for flag in &command.flags {
         let needed = flag.required || flag.name == "--yes";
@@ -373,6 +381,7 @@ fn arguments(command: &Cli, flags: Flags, text: &str, file: &str) -> Vec<String>
             args.push(value(flag, file));
         }
     }
+    args.extend(command_words);
     args
 }
 
@@ -464,6 +473,10 @@ const NO_SUCCESS: &[&str] = &[
     // for the list of backups), so the test server can't make one. The
     // live tests read the real answers of the first six.
     "app destinations list",
+    // The exit code in the answer of the schema isn't 0, and exec ends
+    // with the exit code of the command.
+    "app exec",
+    "server exec",
     "cloud-init list",
     "config revisions",
     "database backup list",
