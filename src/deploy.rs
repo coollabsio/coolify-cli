@@ -205,6 +205,7 @@ pub enum Deploy {
     },
     /// Deploy a resource by its name.
     Name {
+        /// The name of the resource, as `resource list` shows it.
         name: String,
         #[command(flatten)]
         options: Options,

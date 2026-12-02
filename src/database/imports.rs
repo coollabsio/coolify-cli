@@ -29,6 +29,7 @@ pub enum Import {
     /// Upload a local backup file (up to 10 GiB) in chunks. It prints the
     /// upload ID for `import start --upload-id`.
     Upload {
+        /// The database, from `list`.
         #[arg(value_parser = resource::uuid)]
         database: String,
         /// The backup file.
@@ -38,6 +39,7 @@ pub enum Import {
     },
     /// Start an import. Give exactly one source.
     Start {
+        /// The database, from `list`.
         #[arg(value_parser = resource::uuid)]
         database: String,
         #[command(flatten)]
@@ -45,6 +47,7 @@ pub enum Import {
     },
     /// Show the state of an import.
     Status {
+        /// The database, from `list`.
         #[arg(value_parser = resource::uuid)]
         database: String,
         /// The import ID that `import start` printed.
@@ -62,8 +65,10 @@ pub enum ServiceImport {
     /// Upload a local backup file (up to 10 GiB) in chunks. It prints the
     /// upload ID for `import start --upload-id`.
     Upload {
+        /// The service, from `service list`.
         #[arg(value_parser = resource::uuid)]
         service: String,
+        /// The database of the service, from `service database list`.
         #[arg(value_parser = resource::uuid)]
         database: String,
         /// The backup file.
@@ -73,8 +78,10 @@ pub enum ServiceImport {
     },
     /// Start an import. Give exactly one source.
     Start {
+        /// The service, from `service list`.
         #[arg(value_parser = resource::uuid)]
         service: String,
+        /// The database of the service, from `service database list`.
         #[arg(value_parser = resource::uuid)]
         database: String,
         #[command(flatten)]
@@ -82,8 +89,10 @@ pub enum ServiceImport {
     },
     /// Show the state of an import.
     Status {
+        /// The service, from `service list`.
         #[arg(value_parser = resource::uuid)]
         service: String,
+        /// The database of the service, from `service database list`.
         #[arg(value_parser = resource::uuid)]
         database: String,
         /// The import ID that `import start` printed.

@@ -32,8 +32,10 @@ pub enum Command {
     Get(Target),
     /// Create a project.
     Create {
+        /// The name of the project.
         #[arg(long)]
         name: String,
+        /// The description.
         #[arg(long)]
         description: Option<String>,
         #[command(flatten)]
@@ -44,8 +46,10 @@ pub enum Command {
     Update {
         #[command(flatten)]
         target: Target,
+        /// The new name.
         #[arg(long)]
         name: Option<String>,
+        /// The new description.
         #[arg(long)]
         description: Option<String>,
     },
@@ -67,8 +71,10 @@ pub enum Command {
         target: Target,
         /// The environment, by name or UUID.
         environment: String,
+        /// The new name of the environment.
         #[arg(long)]
         name: Option<String>,
+        /// The new description.
         #[arg(long)]
         description: Option<String>,
     },
@@ -89,6 +95,7 @@ pub enum Environments {
     Create {
         #[command(flatten)]
         target: Target,
+        /// The name of the environment, for example staging.
         #[arg(long)]
         name: String,
     },
@@ -99,8 +106,10 @@ pub enum Environments {
         target: Target,
         /// The environment, by name or UUID.
         environment: String,
+        /// The new name of the environment.
         #[arg(long)]
         name: Option<String>,
+        /// The new description.
         #[arg(long)]
         description: Option<String>,
     },

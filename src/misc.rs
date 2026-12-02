@@ -127,6 +127,7 @@ fn patch_json(api: &ApiArgs, path: String, fields: &str, message: &str, ui: Ui) 
 pub enum Notification {
     /// Show the settings of a notification channel. Secrets show with -s.
     Get {
+        /// The notification channel.
         #[arg(value_enum)]
         channel: Channel,
         #[command(flatten)]
@@ -139,6 +140,7 @@ Example:
   coolify notification update discord --json '{\"discord_enabled\": true}'
 Pass `--json -` and pipe the JSON in when it holds a secret.")]
     Update {
+        /// The notification channel.
         #[arg(value_enum)]
         channel: Channel,
         /// The fields to change, or `-` to read them from stdin.
@@ -247,6 +249,7 @@ pub enum Audit {
         /// Events per page (1 to 100).
         #[arg(long)]
         per_page: Option<u32>,
+        /// The page, from 1.
         #[arg(long)]
         page: Option<u32>,
         /// Search text.
@@ -347,8 +350,10 @@ pub enum Vulnerabilities {
     },
     /// Show the vulnerabilities of an application, service, or database.
     Show {
+        /// The kind of resource.
         #[arg(value_enum)]
         kind: Kind,
+        /// The UUID of the resource.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
         /// Only findings in this state.
@@ -360,10 +365,13 @@ pub enum Vulnerabilities {
         /// Only findings in this image.
         #[arg(long)]
         image: Option<String>,
+        /// Search text.
         #[arg(long)]
         search: Option<String>,
+        /// The page, from 1.
         #[arg(long)]
         page: Option<u32>,
+        /// Findings per page.
         #[arg(long)]
         per_page: Option<u32>,
         #[command(flatten)]
@@ -474,10 +482,14 @@ impl Owner {
 /// A DNS record of a domain of an application or service.
 #[derive(Args)]
 pub struct Record {
+    /// The kind of resource that has the domain.
     #[arg(value_enum)]
     owner: Owner,
+    /// The UUID of the application or service.
     #[arg(value_parser = resource::uuid)]
     uuid: String,
+    /// The host name of the record, one of the resource's domains, for
+    /// example shop.example.com.
     #[arg(long)]
     hostname: String,
     /// The Cloudflare integration token to use.
@@ -510,8 +522,10 @@ pub enum Dns {
     Zones(ApiArgs),
     /// Show the DNS records of the domains of an application or service.
     Get {
+        /// The kind of resource that has the domain.
         #[arg(value_enum)]
         owner: Owner,
+        /// The UUID of the application or service.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
         #[command(flatten)]
@@ -534,10 +548,14 @@ pub enum Dns {
     /// Release the DNS record of a hostname that is no longer used. It asks
     /// first; --yes skips the question.
     Release {
+        /// The kind of resource that has the domain.
         #[arg(value_enum)]
         owner: Owner,
+        /// The UUID of the application or service.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
+        /// The host name that is no longer used, for example
+        /// old.example.com.
         hostname: String,
         /// Also delete the record at Cloudflare (only if Coolify made it).
         #[arg(long)]

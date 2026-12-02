@@ -74,6 +74,7 @@ Examples:
     RunStorageBackup {
         #[command(flatten)]
         target: Target,
+        /// The volume, from `storage list`.
         #[arg(value_parser = resource::uuid)]
         storage: String,
     },
@@ -164,19 +165,25 @@ pub struct CreateArgs {
     /// stdin.
     #[arg(long)]
     docker_compose: Option<String>,
+    /// The server to deploy to.
     #[arg(long, value_parser = resource::uuid)]
     server_uuid: String,
+    /// The project.
     #[arg(long, value_parser = resource::uuid)]
     project_uuid: String,
+    /// The environment, by name.
     #[arg(long)]
     environment_name: Option<String>,
+    /// The environment, by UUID.
     #[arg(long, value_parser = resource::uuid)]
     environment_uuid: Option<String>,
     /// The destination, when the server has more than one.
     #[arg(long, value_parser = resource::uuid)]
     destination_uuid: Option<String>,
+    /// The name of the service.
     #[arg(long)]
     name: Option<String>,
+    /// The description.
     #[arg(long)]
     description: Option<String>,
     /// Start it right away.
@@ -200,8 +207,10 @@ pub struct CreateArgs {
 pub struct UpdateArgs {
     #[command(flatten)]
     target: Target,
+    /// The new name.
     #[arg(long)]
     name: Option<String>,
+    /// The new description.
     #[arg(long)]
     description: Option<String>,
     /// A new Docker Compose file: the content, or `-` for stdin.

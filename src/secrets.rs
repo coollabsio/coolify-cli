@@ -49,6 +49,7 @@ Create the token first with: coolify integration-token create")]
     Reference {
         #[command(flatten)]
         target: Target,
+        /// The key in the secret manager, from `keys`.
         key: String,
     },
     /// Add a `{{vault.KEY}}` variable for every key that has none yet.

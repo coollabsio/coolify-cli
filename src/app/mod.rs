@@ -128,6 +128,7 @@ Examples:
     RunStorageBackup {
         #[command(flatten)]
         target: resource::Target,
+        /// The volume, from `storage list`.
         #[arg(value_parser = resource::uuid)]
         storage: String,
     },
@@ -235,6 +236,7 @@ pub enum Destinations {
     Add {
         #[command(flatten)]
         target: Target,
+        /// The destination, from `coolify destination list`.
         #[arg(long, value_parser = resource::uuid)]
         destination: String,
     },
@@ -243,6 +245,7 @@ pub enum Destinations {
     Remove {
         #[command(flatten)]
         target: Target,
+        /// The destination, from `app destinations list`.
         #[arg(value_parser = resource::uuid)]
         destination: String,
         /// Don't ask. Needed without a terminal.

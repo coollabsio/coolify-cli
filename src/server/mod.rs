@@ -150,6 +150,7 @@ pub enum Core {
     List(ApiArgs),
     /// Show a server.
     Get {
+        /// The UUID of the server, from `server list`.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
         /// Show the resources on the server instead of its details.
@@ -171,6 +172,7 @@ Examples:
     /// question.
     #[command(alias = "delete")]
     Remove {
+        /// The UUID of the server, from `server list`.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
         /// Also delete the resources on the server.
@@ -196,6 +198,7 @@ Examples:
     },
     /// Check the SSH connection and Docker on a server.
     Validate {
+        /// The UUID of the server, from `server list`.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
         /// Install Docker if it is missing.
@@ -207,6 +210,7 @@ Examples:
     /// List the domains of the resources on a server.
     #[command(alias = "domain")]
     Domains {
+        /// The UUID of the server, from `server list`.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
         #[command(flatten)]
@@ -229,6 +233,7 @@ pub struct AddArgs {
     /// The SSH user.
     #[arg(long, default_value = "root")]
     user: String,
+    /// The description.
     #[arg(long)]
     description: Option<String>,
     /// What the server does.
@@ -252,20 +257,28 @@ pub struct AddArgs {
     "wildcard_domain", "timezone", "public_ipv4", "public_ipv6",
 ])))]
 pub struct UpdateArgs {
+    /// The UUID of the server, from `server list`.
     #[arg(value_parser = resource::uuid)]
     uuid: String,
+    /// The new name.
     #[arg(long)]
     name: Option<String>,
+    /// The new description.
     #[arg(long)]
     description: Option<String>,
+    /// The new IP address or host name.
     #[arg(long)]
     ip: Option<String>,
+    /// The SSH port.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
     port: Option<u16>,
+    /// The SSH user.
     #[arg(long)]
     user: Option<String>,
+    /// The UUID of the private key that Coolify connects with.
     #[arg(long, value_parser = resource::uuid)]
     private_key_uuid: Option<String>,
+    /// What the server does.
     #[arg(long, value_enum)]
     role: Option<Role>,
     /// Changing it starts the new proxy on the server.

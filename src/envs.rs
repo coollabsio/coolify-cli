@@ -70,6 +70,7 @@ A value in an argument shows up in shell history. Pipe it in instead:
     Create {
         #[command(flatten)]
         target: Target,
+        /// The name of the variable, for example `API_KEY`.
         #[arg(long, value_parser = resource::text)]
         key: String,
         /// The value, or `-` to read it from stdin.

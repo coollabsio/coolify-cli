@@ -78,6 +78,7 @@ pub enum Part {
     Get {
         #[command(flatten)]
         target: Target,
+        /// The application or database of the service, from `list`.
         #[arg(value_parser = resource::uuid)]
         part: String,
     },
@@ -85,6 +86,7 @@ pub enum Part {
     Logs {
         #[command(flatten)]
         target: Target,
+        /// The application or database of the service, from `list`.
         #[arg(value_parser = resource::uuid)]
         part: String,
         /// How many lines from the end, or `all`.
@@ -98,6 +100,7 @@ pub enum Part {
     Start {
         #[command(flatten)]
         target: Target,
+        /// The application or database of the service, from `list`.
         #[arg(value_parser = resource::uuid)]
         part: String,
         /// Rebuild it.
@@ -111,6 +114,7 @@ pub enum Part {
     Restart {
         #[command(flatten)]
         target: Target,
+        /// The application or database of the service, from `list`.
         #[arg(value_parser = resource::uuid)]
         part: String,
     },
@@ -118,6 +122,7 @@ pub enum Part {
     Stop {
         #[command(flatten)]
         target: Target,
+        /// The application or database of the service, from `list`.
         #[arg(value_parser = resource::uuid)]
         part: String,
     },
@@ -157,13 +162,16 @@ pub enum Redirect {
 pub struct ApplicationUpdate {
     #[command(flatten)]
     target: Target,
+    /// The application or database of the service, from `list`.
     #[arg(value_parser = resource::uuid)]
     part: String,
     /// The public URLs, comma-separated.
     #[arg(long)]
     url: Option<String>,
+    /// The name that Coolify shows.
     #[arg(long)]
     human_name: Option<String>,
+    /// The new description.
     #[arg(long)]
     description: Option<String>,
     /// The container image.
@@ -172,10 +180,13 @@ pub struct ApplicationUpdate {
     /// Leave it out of the service status.
     #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
     exclude_from_status: Option<bool>,
+    /// The log drain.
     #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
     log_drain_enabled: Option<bool>,
+    /// Gzip compression.
     #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
     gzip_enabled: Option<bool>,
+    /// Strip the path prefix.
     #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
     stripprefix_enabled: Option<bool>,
     /// Redirect HTTP to HTTPS.
@@ -198,10 +209,13 @@ pub struct ApplicationUpdate {
 pub struct DatabaseUpdate {
     #[command(flatten)]
     target: Target,
+    /// The application or database of the service, from `list`.
     #[arg(value_parser = resource::uuid)]
     part: String,
+    /// The name that Coolify shows.
     #[arg(long)]
     human_name: Option<String>,
+    /// The new description.
     #[arg(long)]
     description: Option<String>,
     /// The container image.
@@ -210,6 +224,7 @@ pub struct DatabaseUpdate {
     /// Leave it out of the service status.
     #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
     exclude_from_status: Option<bool>,
+    /// The log drain.
     #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
     log_drain_enabled: Option<bool>,
     /// Reach the database from the internet.

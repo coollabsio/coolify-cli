@@ -38,6 +38,7 @@ pub enum Task {
     Create {
         #[command(flatten)]
         target: Target,
+        /// The name of the task.
         #[arg(long)]
         name: String,
         /// The command to run.
@@ -53,8 +54,10 @@ pub enum Task {
     Update {
         #[command(flatten)]
         target: Target,
+        /// The task, from `task list`.
         #[arg(value_parser = resource::uuid)]
         task: String,
+        /// The new name.
         #[arg(long)]
         name: Option<String>,
         /// The command to run.
@@ -70,6 +73,7 @@ pub enum Task {
     Delete {
         #[command(flatten)]
         target: Target,
+        /// The task, from `task list`.
         #[arg(value_parser = resource::uuid)]
         task: String,
         /// Don't ask. Needed without a terminal.
@@ -80,6 +84,7 @@ pub enum Task {
     Executions {
         #[command(flatten)]
         target: Target,
+        /// The task, from `task list`.
         #[arg(value_parser = resource::uuid)]
         task: String,
     },
@@ -88,6 +93,7 @@ pub enum Task {
     Execute {
         #[command(flatten)]
         target: Target,
+        /// The task, from `task list`.
         #[arg(value_parser = resource::uuid)]
         task: String,
     },

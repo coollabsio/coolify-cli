@@ -37,6 +37,7 @@ pub enum Backup {
     Update {
         #[command(flatten)]
         target: Target,
+        /// The scheduled backup, from `backup list`.
         #[arg(value_parser = resource::uuid)]
         backup: String,
         /// When to back up.
@@ -49,6 +50,7 @@ pub enum Backup {
     Trigger {
         #[command(flatten)]
         target: Target,
+        /// The scheduled backup, from `backup list`.
         #[arg(value_parser = resource::uuid)]
         backup: String,
     },
@@ -56,6 +58,7 @@ pub enum Backup {
     Delete {
         #[command(flatten)]
         target: Target,
+        /// The scheduled backup, from `backup list`.
         #[arg(value_parser = resource::uuid)]
         backup: String,
         /// Also delete the backup files on S3.
@@ -69,6 +72,7 @@ pub enum Backup {
     Executions {
         #[command(flatten)]
         target: Target,
+        /// The scheduled backup, from `backup list`.
         #[arg(value_parser = resource::uuid)]
         backup: String,
     },
@@ -77,8 +81,10 @@ pub enum Backup {
     DeleteExecution {
         #[command(flatten)]
         target: Target,
+        /// The scheduled backup, from `backup list`.
         #[arg(value_parser = resource::uuid)]
         backup: String,
+        /// The run, from `backup executions`.
         #[arg(value_parser = resource::uuid)]
         execution: String,
         /// Also delete the backup file on S3.

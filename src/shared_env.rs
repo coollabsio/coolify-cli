@@ -22,11 +22,13 @@ const COLUMNS: &[Column] = &[
 /// The values of a shared variable; one that isn't given keeps its value.
 #[derive(Args)]
 pub struct Fields {
+    /// The name of the variable, for example `API_KEY`.
     #[arg(long)]
     key: Option<String>,
     /// The value, or `-` to read it from stdin.
     #[arg(long)]
     value: Option<String>,
+    /// A comment.
     #[arg(long)]
     comment: Option<String>,
     /// Use the value as it is, without resolving variables in it.
@@ -87,6 +89,7 @@ macro_rules! scope {
             /// change.
             Update {
                 $(#[doc = $help] $owner: String,)*
+                /// The ID of the variable, from `list`.
                 id: u64,
                 #[command(flatten)]
                 fields: Fields,
@@ -97,6 +100,7 @@ macro_rules! scope {
             /// the question.
             Delete {
                 $(#[doc = $help] $owner: String,)*
+                /// The ID of the variable, from `list`.
                 id: u64,
                 /// Don't ask. Needed without a terminal.
                 #[arg(long, short, alias = "force", short_alias = 'f')]

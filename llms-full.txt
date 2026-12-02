@@ -128,8 +128,8 @@ Create a project
 
 Usage: coolify project create [OPTIONS] --name <NAME>
 
-  --name <NAME>  (required)
-  --description <DESCRIPTION>  
+  --name <NAME>  The name of the project (required)
+  --description <DESCRIPTION>  The description
 
 ## coolify project update
 
@@ -138,8 +138,8 @@ Change a project. Only the given values change
 Usage: coolify project update [OPTIONS] <--name <NAME>|--description <DESCRIPTION>> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  
-  --description <DESCRIPTION>  
+  --name <NAME>  The new name
+  --description <DESCRIPTION>  The new description
 
 ## coolify project delete
 
@@ -180,7 +180,7 @@ Create an environment
 Usage: coolify project environments create [OPTIONS] --name <NAME> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  (required)
+  --name <NAME>  The name of the environment, for example staging (required)
 
 ## coolify project environments update
 
@@ -190,8 +190,8 @@ Usage: coolify project environments update [OPTIONS] <--name <NAME>|--descriptio
 
   <UUID>  The UUID, from `list` (required)
   <ENVIRONMENT>  The environment, by name or UUID (required)
-  --name <NAME>  
-  --description <DESCRIPTION>  
+  --name <NAME>  The new name of the environment
+  --description <DESCRIPTION>  The new description
 
 ## coolify project environments delete
 
@@ -211,8 +211,8 @@ Usage: coolify project update-environment [OPTIONS] <--name <NAME>|--description
 
   <UUID>  The UUID, from `list` (required)
   <ENVIRONMENT>  The environment, by name or UUID (required)
-  --name <NAME>  
-  --description <DESCRIPTION>  
+  --name <NAME>  The new name of the environment
+  --description <DESCRIPTION>  The new description
 
 ## coolify app
 
@@ -773,7 +773,7 @@ Add a variable
 Usage: coolify app env create [OPTIONS] --key <KEY> --value <VALUE> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --key <KEY>  (required)
+  --key <KEY>  The name of the variable, for example `API_KEY` (required)
   --value <VALUE>  The value, or `-` to read it from stdin (required)
   --preview[=<BOOL>]  Only for preview deployments (applications only)
   --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
@@ -848,7 +848,7 @@ Add a storage
 Usage: coolify app storage create [OPTIONS] --type <KIND> --mount-path <MOUNT_PATH> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --type <KIND>  (required; values: persistent, file)
+  --type <KIND>  The kind of storage: a Docker volume, or a file or directory from the host (required; values: persistent, file)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container (required)
   --name <NAME>  The volume name (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
@@ -865,7 +865,7 @@ Usage: coolify app storage update [OPTIONS] --type <KIND> <UUID> [STORAGE]
   <UUID>  The UUID, from `list` (required)
   <STORAGE>  The storage, from `storage list`
   --uuid <STORAGE>  The storage, as in v1. The same as the STORAGE argument
-  --type <KIND>  (required; values: persistent, file)
+  --type <KIND>  The kind of storage: a Docker volume, or a file or directory from the host (required; values: persistent, file)
   --is-preview-suffix-enabled[=<BOOL>]  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container
@@ -878,7 +878,7 @@ Delete a storage. It asks first; --yes skips the question
 Usage: coolify app storage delete [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify app storage set-backup
@@ -888,7 +888,7 @@ Set the backup schedule of a volume, replacing the old one
 Usage: coolify app storage set-backup [OPTIONS] --frequency <FREQUENCY> <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The volume, from `storage list` (required)
   --frequency <FREQUENCY>  When to back up: a cron expression or a word such as daily (required)
   --enabled[=<BOOL>]  Run the schedule. On by default
   --save-s3[=<BOOL>]  Also save backups to S3
@@ -912,7 +912,7 @@ Delete the backup schedule of a volume. It asks first; --yes skips the question
 Usage: coolify app storage delete-backup [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify app storage run-backup
@@ -922,7 +922,7 @@ Back a volume up now
 Usage: coolify app storage run-backup [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The storage, from `storage list` (required)
 
 ## coolify app tag
 
@@ -977,7 +977,7 @@ Add a scheduled task
 Usage: coolify app task create [OPTIONS] --name <NAME> --command <COMMAND> --frequency <FREQUENCY> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  (required)
+  --name <NAME>  The name of the task (required)
   --command <COMMAND>  The command to run (required)
   --frequency <FREQUENCY>  When to run it: a cron expression or a word such as daily (required)
   --container <CONTAINER>  The container to run the command in
@@ -992,8 +992,8 @@ Change a scheduled task. Only the given values change
 Usage: coolify app task update [OPTIONS] <UUID> <TASK>
 
   <UUID>  The UUID, from `list` (required)
-  <TASK>  (required)
-  --name <NAME>  
+  <TASK>  The task, from `task list` (required)
+  --name <NAME>  The new name
   --command <COMMAND>  The command to run
   --frequency <FREQUENCY>  When to run it: a cron expression or a word such as daily
   --container <CONTAINER>  The container to run the command in
@@ -1008,7 +1008,7 @@ Delete a scheduled task. It asks first; --yes skips the question
 Usage: coolify app task delete [OPTIONS] <UUID> <TASK>
 
   <UUID>  The UUID, from `list` (required)
-  <TASK>  (required)
+  <TASK>  The task, from `task list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify app task executions
@@ -1018,7 +1018,7 @@ List the past runs of a scheduled task
 Usage: coolify app task executions [OPTIONS] <UUID> <TASK>
 
   <UUID>  The UUID, from `list` (required)
-  <TASK>  (required)
+  <TASK>  The task, from `task list` (required)
 
 ## coolify app task execute
 
@@ -1027,7 +1027,7 @@ Run a scheduled task now
 Usage: coolify app task execute [OPTIONS] <UUID> <TASK>
 
   <UUID>  The UUID, from `list` (required)
-  <TASK>  (required)
+  <TASK>  The task, from `task list` (required)
 
 ## coolify app run-storage-backup
 
@@ -1036,7 +1036,7 @@ Back a volume up now (the same as `storage run-backup`)
 Usage: coolify app run-storage-backup [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The volume, from `storage list` (required)
 
 ## coolify app previews
 
@@ -1187,7 +1187,7 @@ Add a `{{vault.KEY}}` variable for one key of the source
 Usage: coolify app secret-manager reference [OPTIONS] <UUID> <KEY>
 
   <UUID>  The UUID, from `list` (required)
-  <KEY>  (required)
+  <KEY>  The key in the secret manager, from `keys` (required)
 
 ## coolify app secret-manager import
 
@@ -1241,7 +1241,7 @@ Also deploy the application to another destination
 Usage: coolify app destinations add [OPTIONS] --destination <DESTINATION> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --destination <DESTINATION>  (required)
+  --destination <DESTINATION>  The destination, from `coolify destination list` (required)
 
 ## coolify app destinations remove
 
@@ -1250,7 +1250,7 @@ Stop deploying to a destination and remove the application there. It asks first;
 Usage: coolify app destinations remove [OPTIONS] <UUID> <DESTINATION>
 
   <UUID>  The UUID, from `list` (required)
-  <DESTINATION>  (required)
+  <DESTINATION>  The destination, from `app destinations list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify deploy
@@ -1279,7 +1279,7 @@ Deploy a resource by its name
 
 Usage: coolify deploy name [OPTIONS] <NAME>
 
-  <NAME>  (required)
+  <NAME>  The name of the resource, as `resource list` shows it (required)
   --force  Rebuild without the build cache
   --pull-request-id <PULL_REQUEST_ID>  Deploy the preview of this pull request
   --docker-tag <DOCKER_TAG>  The image tag of a Docker image preview (needs --pull-request-id)
@@ -1366,13 +1366,13 @@ Usage: coolify service create [OPTIONS] --server-uuid <SERVER_UUID> --project-uu
 
   <SERVICE_TYPE>  The one-click service type, for example ghost
   --docker-compose <DOCKER_COMPOSE>  A Docker Compose file instead of a type: the content, or `-` for stdin
-  --server-uuid <SERVER_UUID>  (required)
-  --project-uuid <PROJECT_UUID>  (required)
-  --environment-name <ENVIRONMENT_NAME>  
-  --environment-uuid <ENVIRONMENT_UUID>  
+  --server-uuid <SERVER_UUID>  The server to deploy to (required)
+  --project-uuid <PROJECT_UUID>  The project (required)
+  --environment-name <ENVIRONMENT_NAME>  The environment, by name
+  --environment-uuid <ENVIRONMENT_UUID>  The environment, by UUID
   --destination-uuid <DESTINATION_UUID>  The destination, when the server has more than one
-  --name <NAME>  
-  --description <DESCRIPTION>  
+  --name <NAME>  The name of the service
+  --description <DESCRIPTION>  The description
   --instant-deploy  Start it right away
   --url <SERVICE=URLS>  The URLs of one container: `SERVICE=URL[,URL]`. Repeat it for more containers
   --force-domain-override  Save the URLs even when another resource uses them
@@ -1389,8 +1389,8 @@ Change a service. Only the given values change
 Usage: coolify service update [OPTIONS] <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  
-  --description <DESCRIPTION>  
+  --name <NAME>  The new name
+  --description <DESCRIPTION>  The new description
   --docker-compose <DOCKER_COMPOSE>  A new Docker Compose file: the content, or `-` for stdin
   --instant-deploy  Deploy the change right away
   --include-coolify-default-variables[=<BOOL>]  Add the predefined `COOLIFY_*` variables to the environment
@@ -1508,7 +1508,7 @@ Show one
 Usage: coolify service application get [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
 
 ## coolify service application logs
 
@@ -1517,7 +1517,7 @@ Show the logs of one
 Usage: coolify service application logs [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
   -n, --lines <LINES>  How many lines from the end, or `all` (default: 100)
   -f, --follow  Keep showing new lines until Ctrl+C
 
@@ -1528,7 +1528,7 @@ Start or redeploy one
 Usage: coolify service application start [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
   --force  Rebuild it
   --latest  Pull the latest image first
 
@@ -1539,7 +1539,7 @@ Restart one
 Usage: coolify service application restart [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
 
 ## coolify service application stop
 
@@ -1548,7 +1548,7 @@ Stop one
 Usage: coolify service application stop [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
 
 ## coolify service application update
 
@@ -1557,15 +1557,15 @@ Change an application of a service. Only the given values change
 Usage: coolify service application update [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
   --url <URL>  The public URLs, comma-separated
-  --human-name <HUMAN_NAME>  
-  --description <DESCRIPTION>  
+  --human-name <HUMAN_NAME>  The name that Coolify shows
+  --description <DESCRIPTION>  The new description
   --image <IMAGE>  The container image
   --exclude-from-status[=<BOOL>]  Leave it out of the service status
-  --log-drain-enabled[=<BOOL>]  
-  --gzip-enabled[=<BOOL>]  
-  --stripprefix-enabled[=<BOOL>]  
+  --log-drain-enabled[=<BOOL>]  The log drain
+  --gzip-enabled[=<BOOL>]  Gzip compression
+  --stripprefix-enabled[=<BOOL>]  Strip the path prefix
   --force-https-enabled[=<BOOL>]  Redirect HTTP to HTTPS
   --redirect <REDIRECT>  How to treat www and non-www domains (values: both, www, non-www)
   --max-restart-count <MAX_RESTART_COUNT>  How often a crashed container restarts (0: no limit)
@@ -1594,7 +1594,7 @@ Show one
 Usage: coolify service database get [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
 
 ## coolify service database logs
 
@@ -1603,7 +1603,7 @@ Show the logs of one
 Usage: coolify service database logs [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
   -n, --lines <LINES>  How many lines from the end, or `all` (default: 100)
   -f, --follow  Keep showing new lines until Ctrl+C
 
@@ -1614,7 +1614,7 @@ Start or redeploy one
 Usage: coolify service database start [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
   --force  Rebuild it
   --latest  Pull the latest image first
 
@@ -1625,7 +1625,7 @@ Restart one
 Usage: coolify service database restart [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
 
 ## coolify service database stop
 
@@ -1634,7 +1634,7 @@ Stop one
 Usage: coolify service database stop [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
+  <PART>  The application or database of the service, from `list` (required)
 
 ## coolify service database update
 
@@ -1643,12 +1643,12 @@ Change a database of a service. Only the given values change
 Usage: coolify service database update [OPTIONS] <UUID> <PART>
 
   <UUID>  The UUID, from `list` (required)
-  <PART>  (required)
-  --human-name <HUMAN_NAME>  
-  --description <DESCRIPTION>  
+  <PART>  The application or database of the service, from `list` (required)
+  --human-name <HUMAN_NAME>  The name that Coolify shows
+  --description <DESCRIPTION>  The new description
   --image <IMAGE>  The container image
   --exclude-from-status[=<BOOL>]  Leave it out of the service status
-  --log-drain-enabled[=<BOOL>]  
+  --log-drain-enabled[=<BOOL>]  The log drain
   --public[=<BOOL>]  Reach the database from the internet
   --public-port <PUBLIC_PORT>  The public port
   --public-port-timeout <PUBLIC_PORT_TIMEOUT>  The timeout of the public proxy, in seconds
@@ -1667,8 +1667,8 @@ Upload a local backup file (up to 10 GiB) in chunks. It prints the upload ID for
 
 Usage: coolify service database import upload [OPTIONS] <SERVICE> <DATABASE> <FILE>
 
-  <SERVICE>  (required)
-  <DATABASE>  (required)
+  <SERVICE>  The service, from `service list` (required)
+  <DATABASE>  The database of the service, from `service database list` (required)
   <FILE>  The backup file (required)
 
 ## coolify service database import start
@@ -1677,8 +1677,8 @@ Start an import. Give exactly one source
 
 Usage: coolify service database import start [OPTIONS] <--file <FILE>|--upload-id <UPLOAD_ID>|--s3-storage-uuid <S3_STORAGE_UUID>|--server-path <SERVER_PATH>> <SERVICE> <DATABASE>
 
-  <SERVICE>  (required)
-  <DATABASE>  (required)
+  <SERVICE>  The service, from `service list` (required)
+  <DATABASE>  The database of the service, from `service database list` (required)
   --file <FILE>  Upload this local backup file, then import it
   --upload-id <UPLOAD_ID>  Import a file uploaded with `import upload`
   --s3-storage-uuid <S3_STORAGE_UUID>  Import from this S3 storage (with --s3-path)
@@ -1699,8 +1699,8 @@ Show the state of an import
 
 Usage: coolify service database import status [OPTIONS] <SERVICE> <DATABASE> <ACTIVITY>
 
-  <SERVICE>  (required)
-  <DATABASE>  (required)
+  <SERVICE>  The service, from `service list` (required)
+  <DATABASE>  The database of the service, from `service database list` (required)
   <ACTIVITY>  The import ID that `import start` printed (required)
   --wait  Wait until the import ends. Exits with an error if it fails
   --poll-interval <POLL_INTERVAL>  Seconds between two status checks with --wait (3 or 3s) (default: 3)
@@ -1738,7 +1738,7 @@ Add a variable
 Usage: coolify service env create [OPTIONS] --key <KEY> --value <VALUE> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --key <KEY>  (required)
+  --key <KEY>  The name of the variable, for example `API_KEY` (required)
   --value <VALUE>  The value, or `-` to read it from stdin (required)
   --preview[=<BOOL>]  Only for preview deployments (applications only)
   --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
@@ -1813,7 +1813,7 @@ Add a storage
 Usage: coolify service storage create [OPTIONS] --type <KIND> --mount-path <MOUNT_PATH> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --type <KIND>  (required; values: persistent, file)
+  --type <KIND>  The kind of storage: a Docker volume, or a file or directory from the host (required; values: persistent, file)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container (required)
   --name <NAME>  The volume name (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
@@ -1830,7 +1830,7 @@ Usage: coolify service storage update [OPTIONS] --type <KIND> <UUID> [STORAGE]
   <UUID>  The UUID, from `list` (required)
   <STORAGE>  The storage, from `storage list`
   --uuid <STORAGE>  The storage, as in v1. The same as the STORAGE argument
-  --type <KIND>  (required; values: persistent, file)
+  --type <KIND>  The kind of storage: a Docker volume, or a file or directory from the host (required; values: persistent, file)
   --is-preview-suffix-enabled[=<BOOL>]  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container
@@ -1843,7 +1843,7 @@ Delete a storage. It asks first; --yes skips the question
 Usage: coolify service storage delete [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify service storage set-backup
@@ -1853,7 +1853,7 @@ Set the backup schedule of a volume, replacing the old one
 Usage: coolify service storage set-backup [OPTIONS] --frequency <FREQUENCY> <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The volume, from `storage list` (required)
   --frequency <FREQUENCY>  When to back up: a cron expression or a word such as daily (required)
   --enabled[=<BOOL>]  Run the schedule. On by default
   --save-s3[=<BOOL>]  Also save backups to S3
@@ -1877,7 +1877,7 @@ Delete the backup schedule of a volume. It asks first; --yes skips the question
 Usage: coolify service storage delete-backup [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify service storage run-backup
@@ -1887,7 +1887,7 @@ Back a volume up now
 Usage: coolify service storage run-backup [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The storage, from `storage list` (required)
 
 ## coolify service run-storage-backup
 
@@ -1896,7 +1896,7 @@ Back a volume up now (the same as `storage run-backup`)
 Usage: coolify service run-storage-backup [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The volume, from `storage list` (required)
 
 ## coolify service tag
 
@@ -1951,7 +1951,7 @@ Add a scheduled task
 Usage: coolify service task create [OPTIONS] --name <NAME> --command <COMMAND> --frequency <FREQUENCY> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  (required)
+  --name <NAME>  The name of the task (required)
   --command <COMMAND>  The command to run (required)
   --frequency <FREQUENCY>  When to run it: a cron expression or a word such as daily (required)
   --container <CONTAINER>  The container to run the command in
@@ -1966,8 +1966,8 @@ Change a scheduled task. Only the given values change
 Usage: coolify service task update [OPTIONS] <UUID> <TASK>
 
   <UUID>  The UUID, from `list` (required)
-  <TASK>  (required)
-  --name <NAME>  
+  <TASK>  The task, from `task list` (required)
+  --name <NAME>  The new name
   --command <COMMAND>  The command to run
   --frequency <FREQUENCY>  When to run it: a cron expression or a word such as daily
   --container <CONTAINER>  The container to run the command in
@@ -1982,7 +1982,7 @@ Delete a scheduled task. It asks first; --yes skips the question
 Usage: coolify service task delete [OPTIONS] <UUID> <TASK>
 
   <UUID>  The UUID, from `list` (required)
-  <TASK>  (required)
+  <TASK>  The task, from `task list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify service task executions
@@ -1992,7 +1992,7 @@ List the past runs of a scheduled task
 Usage: coolify service task executions [OPTIONS] <UUID> <TASK>
 
   <UUID>  The UUID, from `list` (required)
-  <TASK>  (required)
+  <TASK>  The task, from `task list` (required)
 
 ## coolify service task execute
 
@@ -2001,7 +2001,7 @@ Run a scheduled task now
 Usage: coolify service task execute [OPTIONS] <UUID> <TASK>
 
   <UUID>  The UUID, from `list` (required)
-  <TASK>  (required)
+  <TASK>  The task, from `task list` (required)
 
 ## coolify service secret-manager
 
@@ -2051,7 +2051,7 @@ Add a `{{vault.KEY}}` variable for one key of the source
 Usage: coolify service secret-manager reference [OPTIONS] <UUID> <KEY>
 
   <UUID>  The UUID, from `list` (required)
-  <KEY>  (required)
+  <KEY>  The key in the secret manager, from `keys` (required)
 
 ## coolify service secret-manager import
 
@@ -2088,10 +2088,10 @@ Create a database. Without password flags, Coolify generates them
 Usage: coolify database create [OPTIONS] --server-uuid <SERVER_UUID> --project-uuid <PROJECT_UUID> <--environment-name <ENVIRONMENT_NAME>|--environment-uuid <ENVIRONMENT_UUID>> <ENGINE>
 
   <ENGINE>  The database engine (required; values: postgresql, clickhouse, dragonfly, redis, keydb, mariadb, mysql, mongodb, sqlite)
-  --server-uuid <SERVER_UUID>  (required)
-  --project-uuid <PROJECT_UUID>  (required)
-  --environment-name <ENVIRONMENT_NAME>  
-  --environment-uuid <ENVIRONMENT_UUID>  
+  --server-uuid <SERVER_UUID>  The server to deploy to (required)
+  --project-uuid <PROJECT_UUID>  The project (required)
+  --environment-name <ENVIRONMENT_NAME>  The environment, by name
+  --environment-uuid <ENVIRONMENT_UUID>  The environment, by UUID
   --destination-uuid <DESTINATION_UUID>  The destination, when the server has more than one
   --instant-deploy  Start it right away
   --tag <TAG>  A tag. Repeat it for more tags
@@ -2331,7 +2331,7 @@ Change a scheduled backup. Only the given values change
 Usage: coolify database backup update [OPTIONS] <UUID> <BACKUP>
 
   <UUID>  The UUID, from `list` (required)
-  <BACKUP>  (required)
+  <BACKUP>  The scheduled backup, from `backup list` (required)
   --frequency <FREQUENCY>  When to back up
   --enabled[=<BOOL>]  Run the schedule
   --save-s3[=<BOOL>]  Also save backups to S3
@@ -2357,7 +2357,7 @@ Back up now
 Usage: coolify database backup trigger [OPTIONS] <UUID> <BACKUP>
 
   <UUID>  The UUID, from `list` (required)
-  <BACKUP>  (required)
+  <BACKUP>  The scheduled backup, from `backup list` (required)
 
 ## coolify database backup delete
 
@@ -2366,7 +2366,7 @@ Delete a scheduled backup. It asks first; --yes skips the question
 Usage: coolify database backup delete [OPTIONS] <UUID> <BACKUP>
 
   <UUID>  The UUID, from `list` (required)
-  <BACKUP>  (required)
+  <BACKUP>  The scheduled backup, from `backup list` (required)
   --delete-s3  Also delete the backup files on S3
   -y, --yes  Don't ask. Needed without a terminal
 
@@ -2377,7 +2377,7 @@ List the runs of a scheduled backup
 Usage: coolify database backup executions [OPTIONS] <UUID> <BACKUP>
 
   <UUID>  The UUID, from `list` (required)
-  <BACKUP>  (required)
+  <BACKUP>  The scheduled backup, from `backup list` (required)
 
 ## coolify database backup delete-execution
 
@@ -2386,8 +2386,8 @@ Delete one run and its backup file. It asks first; --yes skips the question
 Usage: coolify database backup delete-execution [OPTIONS] <UUID> <BACKUP> <EXECUTION>
 
   <UUID>  The UUID, from `list` (required)
-  <BACKUP>  (required)
-  <EXECUTION>  (required)
+  <BACKUP>  The scheduled backup, from `backup list` (required)
+  <EXECUTION>  The run, from `backup executions` (required)
   --delete-s3  Also delete the backup file on S3
   -y, --yes  Don't ask. Needed without a terminal
 
@@ -2403,7 +2403,7 @@ Upload a local backup file (up to 10 GiB) in chunks. It prints the upload ID for
 
 Usage: coolify database import upload [OPTIONS] <DATABASE> <FILE>
 
-  <DATABASE>  (required)
+  <DATABASE>  The database, from `list` (required)
   <FILE>  The backup file (required)
 
 ## coolify database import start
@@ -2412,7 +2412,7 @@ Start an import. Give exactly one source
 
 Usage: coolify database import start [OPTIONS] <--file <FILE>|--upload-id <UPLOAD_ID>|--s3-storage-uuid <S3_STORAGE_UUID>|--server-path <SERVER_PATH>> <DATABASE>
 
-  <DATABASE>  (required)
+  <DATABASE>  The database, from `list` (required)
   --file <FILE>  Upload this local backup file, then import it
   --upload-id <UPLOAD_ID>  Import a file uploaded with `import upload`
   --s3-storage-uuid <S3_STORAGE_UUID>  Import from this S3 storage (with --s3-path)
@@ -2433,7 +2433,7 @@ Show the state of an import
 
 Usage: coolify database import status [OPTIONS] <DATABASE> <ACTIVITY>
 
-  <DATABASE>  (required)
+  <DATABASE>  The database, from `list` (required)
   <ACTIVITY>  The import ID that `import start` printed (required)
   --wait  Wait until the import ends. Exits with an error if it fails
   --poll-interval <POLL_INTERVAL>  Seconds between two status checks with --wait (3 or 3s) (default: 3)
@@ -2471,7 +2471,7 @@ Add a variable
 Usage: coolify database env create [OPTIONS] --key <KEY> --value <VALUE> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --key <KEY>  (required)
+  --key <KEY>  The name of the variable, for example `API_KEY` (required)
   --value <VALUE>  The value, or `-` to read it from stdin (required)
   --preview[=<BOOL>]  Only for preview deployments (applications only)
   --is-literal[=<BOOL>]  Use the value as it is, without resolving `$VARIABLES` in it
@@ -2546,7 +2546,7 @@ Add a storage
 Usage: coolify database storage create [OPTIONS] --type <KIND> --mount-path <MOUNT_PATH> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --type <KIND>  (required; values: persistent, file)
+  --type <KIND>  The kind of storage: a Docker volume, or a file or directory from the host (required; values: persistent, file)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container (required)
   --name <NAME>  The volume name (persistent only)
   --content <CONTENT>  The file content (file only), or `-` to read it from stdin
@@ -2563,7 +2563,7 @@ Usage: coolify database storage update [OPTIONS] --type <KIND> <UUID> [STORAGE]
   <UUID>  The UUID, from `list` (required)
   <STORAGE>  The storage, from `storage list`
   --uuid <STORAGE>  The storage, as in v1. The same as the STORAGE argument
-  --type <KIND>  (required; values: persistent, file)
+  --type <KIND>  The kind of storage: a Docker volume, or a file or directory from the host (required; values: persistent, file)
   --is-preview-suffix-enabled[=<BOOL>]  Add a -pr-N suffix in preview deployments
   --name <NAME>  The volume name (persistent only)
   --mount-path <MOUNT_PATH>  Where it is mounted in the container
@@ -2576,7 +2576,7 @@ Delete a storage. It asks first; --yes skips the question
 Usage: coolify database storage delete [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify database storage set-backup
@@ -2586,7 +2586,7 @@ Set the backup schedule of a volume, replacing the old one
 Usage: coolify database storage set-backup [OPTIONS] --frequency <FREQUENCY> <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The volume, from `storage list` (required)
   --frequency <FREQUENCY>  When to back up: a cron expression or a word such as daily (required)
   --enabled[=<BOOL>]  Run the schedule. On by default
   --save-s3[=<BOOL>]  Also save backups to S3
@@ -2610,7 +2610,7 @@ Delete the backup schedule of a volume. It asks first; --yes skips the question
 Usage: coolify database storage delete-backup [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify database storage run-backup
@@ -2620,7 +2620,7 @@ Back a volume up now
 Usage: coolify database storage run-backup [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The storage, from `storage list` (required)
 
 ## coolify database run-storage-backup
 
@@ -2629,7 +2629,7 @@ Back a volume up now (the same as `storage run-backup`)
 Usage: coolify database run-storage-backup [OPTIONS] <UUID> <STORAGE>
 
   <UUID>  The UUID, from `list` (required)
-  <STORAGE>  (required)
+  <STORAGE>  The volume, from `storage list` (required)
 
 ## coolify database tag
 
@@ -2711,7 +2711,7 @@ Add a `{{vault.KEY}}` variable for one key of the source
 Usage: coolify database secret-manager reference [OPTIONS] <UUID> <KEY>
 
   <UUID>  The UUID, from `list` (required)
-  <KEY>  (required)
+  <KEY>  The key in the secret manager, from `keys` (required)
 
 ## coolify database secret-manager import
 
@@ -2751,7 +2751,7 @@ Show a team
 
 Usage: coolify teams get [OPTIONS] <ID>
 
-  <ID>  (required)
+  <ID>  The ID of the team, from `teams list` (required)
 
 ## coolify teams current
 
@@ -2771,7 +2771,7 @@ List the members of a team: the token's team, or the given one
 
 Usage: coolify teams members list [OPTIONS] [ID]
 
-  <ID>  
+  <ID>  The ID of the team, from `teams list`. Without it, the team of the token
 
 ## coolify teams update
 
@@ -2808,9 +2808,9 @@ Add a private key
 
 Usage: coolify private-key add [OPTIONS] <NAME> <KEY>
 
-  <NAME>  (required)
+  <NAME>  The name of the key (required)
   <KEY>  The key: a file, `-` for stdin, or the PEM text (required)
-  --description <DESCRIPTION>  
+  --description <DESCRIPTION>  The description
 
 ## coolify private-key update
 
@@ -2819,8 +2819,8 @@ Change a private key. Only the given values change
 Usage: coolify private-key update [OPTIONS] <--name <NAME>|--description <DESCRIPTION>|--private-key <PRIVATE_KEY>> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  
-  --description <DESCRIPTION>  
+  --name <NAME>  The new name
+  --description <DESCRIPTION>  The new description
   --private-key <PRIVATE_KEY>  A new key: a file, `-` for stdin, or the PEM text
 
 ## coolify private-key remove
@@ -2858,8 +2858,8 @@ Save the API token of a cloud provider
 
 Usage: coolify cloud-token create [OPTIONS] --provider <PROVIDER> --name <NAME>
 
-  --provider <PROVIDER>  (required; values: hetzner, digitalocean, vultr, hostinger)
-  --name <NAME>  (required)
+  --provider <PROVIDER>  The cloud provider (required; values: hetzner, digitalocean, vultr, hostinger)
+  --name <NAME>  A name for the token in Coolify (required)
   --provider-token <PROVIDER_TOKEN>  The provider's API token, or `-` to read it from stdin
 
 ## coolify cloud-token update
@@ -2869,7 +2869,7 @@ Rename a cloud provider token
 Usage: coolify cloud-token update [OPTIONS] --name <NAME> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  (required)
+  --name <NAME>  The new name (required)
 
 ## coolify cloud-token delete
 
@@ -2914,8 +2914,8 @@ Save an integration token and check it. At a terminal it asks for the token, hid
 
 Usage: coolify integration-token create [OPTIONS] --provider <PROVIDER> --name <NAME>
 
-  --provider <PROVIDER>  (required; values: cloudflare, doppler, infisical, vault)
-  --name <NAME>  (required)
+  --provider <PROVIDER>  The provider of the token (required; values: cloudflare, doppler, infisical, vault)
+  --name <NAME>  A name for the token in Coolify (required)
   --provider-token-stdin  Read the provider's token from stdin
   --capabilities <CAPABILITIES>  What the token is for, comma-separated (for example dns)
   --automatic-dns[=<BOOL>]  Create DNS records for new domains (Cloudflare)
@@ -2929,12 +2929,12 @@ Change an integration token. Only the given values change
 Usage: coolify integration-token update [OPTIONS] <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  
+  --name <NAME>  The new name
   --provider-token-stdin  Read a new token from stdin
-  --capabilities <CAPABILITIES>  
-  --automatic-dns[=<BOOL>]  
-  --proxied-dns[=<BOOL>]  
-  --metadata <METADATA>  
+  --capabilities <CAPABILITIES>  What the token is for, comma-separated (for example dns). It replaces the old list
+  --automatic-dns[=<BOOL>]  Create DNS records for new domains (Cloudflare)
+  --proxied-dns[=<BOOL>]  Proxy new DNS records through Cloudflare
+  --metadata <METADATA>  Provider settings, as a JSON object
 
 ## coolify integration-token delete
 
@@ -2979,13 +2979,13 @@ Add a backup storage
 
 Usage: coolify s3 create [OPTIONS] --name <NAME> --endpoint <ENDPOINT> --key <KEY>
 
-  --name <NAME>  (required)
+  --name <NAME>  A name for the storage in Coolify (required)
   --endpoint <ENDPOINT>  The endpoint URL (required)
   --key <KEY>  The access key ID (or user name) (required)
   --type <KIND>  The kind of storage. The default is s3 (values: s3, sftp, ftps, webdav)
-  --description <DESCRIPTION>  
-  --bucket <BUCKET>  
-  --region <REGION>  
+  --description <DESCRIPTION>  The description
+  --bucket <BUCKET>  The bucket that the backups go to
+  --region <REGION>  The region of the bucket, for example us-east-1
   --secret <SECRET>  The secret access key (or password), or `-` to read it from stdin
   --use-path-style-endpoint[=<BOOL>]  Use path-style URLs (`endpoint/bucket`)
   --skip-tls-verification[=<BOOL>]  Don't check the TLS certificate
@@ -2999,10 +2999,10 @@ Change a backup storage. Only the given values change
 Usage: coolify s3 update [OPTIONS] <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  
-  --description <DESCRIPTION>  
-  --bucket <BUCKET>  
-  --region <REGION>  
+  --name <NAME>  The new name
+  --description <DESCRIPTION>  The description
+  --bucket <BUCKET>  The bucket that the backups go to
+  --region <REGION>  The region of the bucket, for example us-east-1
   --secret <SECRET>  The secret access key (or password), or `-` to read it from stdin
   --use-path-style-endpoint[=<BOOL>]  Use path-style URLs (`endpoint/bucket`)
   --skip-tls-verification[=<BOOL>]  Don't check the TLS certificate
@@ -3052,7 +3052,7 @@ Save a cloud-init script for new cloud servers
 
 Usage: coolify cloud-init create [OPTIONS] --name <NAME> <--script <SCRIPT>|--script-file <SCRIPT_FILE>>
 
-  --name <NAME>  (required)
+  --name <NAME>  The name of the script (required)
   --script <SCRIPT>  The script, or `-` to read it from stdin
   --script-file <SCRIPT_FILE>  A file with the script, or `-` for stdin
 
@@ -3063,7 +3063,7 @@ Change a cloud-init script. Only the given values change
 Usage: coolify cloud-init update [OPTIONS] <--name <NAME>|--script <SCRIPT>|--script-file <SCRIPT_FILE>> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  
+  --name <NAME>  The new name
   --script <SCRIPT>  The script, or `-` to read it from stdin
   --script-file <SCRIPT_FILE>  A file with the script, or `-` for stdin
 
@@ -3102,13 +3102,13 @@ Add a GitHub App that you created on GitHub. Needs --name, --html-url, --app-id,
 
 Usage: coolify github create [OPTIONS]
 
-  --name <NAME>  
+  --name <NAME>  The name of the app in Coolify
   --html-url <HTML_URL>  The GitHub URL, for example `https://github.com`
   --api-url <API_URL>  The API URL, for example `https://api.github.com`
-  --organization <ORGANIZATION>  
-  --app-id <APP_ID>  
-  --installation-id <INSTALLATION_ID>  
-  --client-id <CLIENT_ID>  
+  --organization <ORGANIZATION>  The GitHub organization of the app. Leave it out for a personal account
+  --app-id <APP_ID>  The App ID, from the settings of the GitHub App
+  --installation-id <INSTALLATION_ID>  The installation ID of the GitHub App
+  --client-id <CLIENT_ID>  The client ID, from the settings of the GitHub App
   --client-secret <CLIENT_SECRET>  The client secret, or `-` to read it from stdin
   --webhook-secret <WEBHOOK_SECRET>  The webhook secret, or `-` to read it from stdin
   --private-key-uuid <PRIVATE_KEY_UUID>  The private key of the app in Coolify
@@ -3123,13 +3123,13 @@ Change a GitHub App. Only the given values change
 Usage: coolify github update [OPTIONS] <APP>
 
   <APP>  The app's ID or UUID (required)
-  --name <NAME>  
+  --name <NAME>  The name of the app in Coolify
   --html-url <HTML_URL>  The GitHub URL, for example `https://github.com`
   --api-url <API_URL>  The API URL, for example `https://api.github.com`
-  --organization <ORGANIZATION>  
-  --app-id <APP_ID>  
-  --installation-id <INSTALLATION_ID>  
-  --client-id <CLIENT_ID>  
+  --organization <ORGANIZATION>  The GitHub organization of the app. Leave it out for a personal account
+  --app-id <APP_ID>  The App ID, from the settings of the GitHub App
+  --installation-id <INSTALLATION_ID>  The installation ID of the GitHub App
+  --client-id <CLIENT_ID>  The client ID, from the settings of the GitHub App
   --client-secret <CLIENT_SECRET>  The client secret, or `-` to read it from stdin
   --webhook-secret <WEBHOOK_SECRET>  The webhook secret, or `-` to read it from stdin
   --private-key-uuid <PRIVATE_KEY_UUID>  The private key of the app in Coolify
@@ -3189,13 +3189,13 @@ Add a GitLab app
 
 Usage: coolify gitlab create [OPTIONS] --name <NAME> --html-url <HTML_URL>
 
-  --name <NAME>  (required)
+  --name <NAME>  The name of the app in Coolify (required)
   --html-url <HTML_URL>  The GitLab URL, for example `https://gitlab.com` (required)
   --api-url <API_URL>  The API URL
   --custom-user <CUSTOM_USER>  The SSH user for Git
   --custom-port <CUSTOM_PORT>  The SSH port for Git
   --group-name <GROUP_NAME>  The GitLab group
-  --client-id <CLIENT_ID>  
+  --client-id <CLIENT_ID>  The application ID, from the settings of the GitLab application
   --client-secret <CLIENT_SECRET>  The client secret, or `-` to read it from stdin
   --webhook-token <WEBHOOK_TOKEN>  The webhook token, or `-` to read it from stdin
   --redirect-uri <REDIRECT_URI>  The OAuth redirect URI
@@ -3208,13 +3208,13 @@ Change a GitLab app. Only the given values change
 Usage: coolify gitlab update [OPTIONS] <APP>
 
   <APP>  The app's ID or UUID (required)
-  --name <NAME>  
-  --html-url <HTML_URL>  
+  --name <NAME>  The new name
+  --html-url <HTML_URL>  The GitLab URL, for example `https://gitlab.com`
   --api-url <API_URL>  The API URL
   --custom-user <CUSTOM_USER>  The SSH user for Git
   --custom-port <CUSTOM_PORT>  The SSH port for Git
   --group-name <GROUP_NAME>  The GitLab group
-  --client-id <CLIENT_ID>  
+  --client-id <CLIENT_ID>  The application ID, from the settings of the GitLab application
   --client-secret <CLIENT_SECRET>  The client secret, or `-` to read it from stdin
   --webhook-token <WEBHOOK_TOKEN>  The webhook token, or `-` to read it from stdin
   --redirect-uri <REDIRECT_URI>  The OAuth redirect URI
@@ -3259,7 +3259,7 @@ Create a tag
 
 Usage: coolify tag create [OPTIONS] --name <NAME>
 
-  --name <NAME>  (required)
+  --name <NAME>  The name of the tag (required)
 
 ## coolify tag update
 
@@ -3268,7 +3268,7 @@ Rename a tag
 Usage: coolify tag update [OPTIONS] --name <NAME> <UUID>
 
   <UUID>  The UUID, from `list` (required)
-  --name <NAME>  (required)
+  --name <NAME>  The new name (required)
 
 ## coolify tag delete
 
@@ -3303,9 +3303,9 @@ Add a shared variable
 
 Usage: coolify shared-env team create [OPTIONS]
 
-  --key <KEY>  
+  --key <KEY>  The name of the variable, for example `API_KEY`
   --value <VALUE>  The value, or `-` to read it from stdin
-  --comment <COMMENT>  
+  --comment <COMMENT>  A comment
   --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
   --multiline[=<BOOL>]  The value has more than one line
   --shown-once[=<BOOL>]  Show the value only once, after it is saved
@@ -3316,10 +3316,10 @@ Change a shared variable, by its ID. Only the given values change
 
 Usage: coolify shared-env team update [OPTIONS] <ID>
 
-  <ID>  (required)
-  --key <KEY>  
+  <ID>  The ID of the variable, from `list` (required)
+  --key <KEY>  The name of the variable, for example `API_KEY`
   --value <VALUE>  The value, or `-` to read it from stdin
-  --comment <COMMENT>  
+  --comment <COMMENT>  A comment
   --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
   --multiline[=<BOOL>]  The value has more than one line
   --shown-once[=<BOOL>]  Show the value only once, after it is saved
@@ -3330,7 +3330,7 @@ Delete a shared variable, by its ID. It asks first; --yes skips the question
 
 Usage: coolify shared-env team delete [OPTIONS] <ID>
 
-  <ID>  (required)
+  <ID>  The ID of the variable, from `list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify shared-env project
@@ -3354,9 +3354,9 @@ Add a shared variable
 Usage: coolify shared-env project create [OPTIONS] <PROJECT>
 
   <PROJECT>  The project's UUID (required)
-  --key <KEY>  
+  --key <KEY>  The name of the variable, for example `API_KEY`
   --value <VALUE>  The value, or `-` to read it from stdin
-  --comment <COMMENT>  
+  --comment <COMMENT>  A comment
   --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
   --multiline[=<BOOL>]  The value has more than one line
   --shown-once[=<BOOL>]  Show the value only once, after it is saved
@@ -3368,10 +3368,10 @@ Change a shared variable, by its ID. Only the given values change
 Usage: coolify shared-env project update [OPTIONS] <PROJECT> <ID>
 
   <PROJECT>  The project's UUID (required)
-  <ID>  (required)
-  --key <KEY>  
+  <ID>  The ID of the variable, from `list` (required)
+  --key <KEY>  The name of the variable, for example `API_KEY`
   --value <VALUE>  The value, or `-` to read it from stdin
-  --comment <COMMENT>  
+  --comment <COMMENT>  A comment
   --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
   --multiline[=<BOOL>]  The value has more than one line
   --shown-once[=<BOOL>]  Show the value only once, after it is saved
@@ -3383,7 +3383,7 @@ Delete a shared variable, by its ID. It asks first; --yes skips the question
 Usage: coolify shared-env project delete [OPTIONS] <PROJECT> <ID>
 
   <PROJECT>  The project's UUID (required)
-  <ID>  (required)
+  <ID>  The ID of the variable, from `list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify shared-env environment
@@ -3409,9 +3409,9 @@ Usage: coolify shared-env environment create [OPTIONS] <PROJECT> <ENVIRONMENT>
 
   <PROJECT>  The project's UUID (required)
   <ENVIRONMENT>  The environment, by name or UUID (required)
-  --key <KEY>  
+  --key <KEY>  The name of the variable, for example `API_KEY`
   --value <VALUE>  The value, or `-` to read it from stdin
-  --comment <COMMENT>  
+  --comment <COMMENT>  A comment
   --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
   --multiline[=<BOOL>]  The value has more than one line
   --shown-once[=<BOOL>]  Show the value only once, after it is saved
@@ -3424,10 +3424,10 @@ Usage: coolify shared-env environment update [OPTIONS] <PROJECT> <ENVIRONMENT> <
 
   <PROJECT>  The project's UUID (required)
   <ENVIRONMENT>  The environment, by name or UUID (required)
-  <ID>  (required)
-  --key <KEY>  
+  <ID>  The ID of the variable, from `list` (required)
+  --key <KEY>  The name of the variable, for example `API_KEY`
   --value <VALUE>  The value, or `-` to read it from stdin
-  --comment <COMMENT>  
+  --comment <COMMENT>  A comment
   --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
   --multiline[=<BOOL>]  The value has more than one line
   --shown-once[=<BOOL>]  Show the value only once, after it is saved
@@ -3440,7 +3440,7 @@ Usage: coolify shared-env environment delete [OPTIONS] <PROJECT> <ENVIRONMENT> <
 
   <PROJECT>  The project's UUID (required)
   <ENVIRONMENT>  The environment, by name or UUID (required)
-  <ID>  (required)
+  <ID>  The ID of the variable, from `list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify shared-env server
@@ -3464,9 +3464,9 @@ Add a shared variable
 Usage: coolify shared-env server create [OPTIONS] <SERVER>
 
   <SERVER>  The server's UUID (required)
-  --key <KEY>  
+  --key <KEY>  The name of the variable, for example `API_KEY`
   --value <VALUE>  The value, or `-` to read it from stdin
-  --comment <COMMENT>  
+  --comment <COMMENT>  A comment
   --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
   --multiline[=<BOOL>]  The value has more than one line
   --shown-once[=<BOOL>]  Show the value only once, after it is saved
@@ -3478,10 +3478,10 @@ Change a shared variable, by its ID. Only the given values change
 Usage: coolify shared-env server update [OPTIONS] <SERVER> <ID>
 
   <SERVER>  The server's UUID (required)
-  <ID>  (required)
-  --key <KEY>  
+  <ID>  The ID of the variable, from `list` (required)
+  --key <KEY>  The name of the variable, for example `API_KEY`
   --value <VALUE>  The value, or `-` to read it from stdin
-  --comment <COMMENT>  
+  --comment <COMMENT>  A comment
   --literal[=<BOOL>]  Use the value as it is, without resolving variables in it
   --multiline[=<BOOL>]  The value has more than one line
   --shown-once[=<BOOL>]  Show the value only once, after it is saved
@@ -3493,7 +3493,7 @@ Delete a shared variable, by its ID. It asks first; --yes skips the question
 Usage: coolify shared-env server delete [OPTIONS] <SERVER> <ID>
 
   <SERVER>  The server's UUID (required)
-  <ID>  (required)
+  <ID>  The ID of the variable, from `list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify notification
@@ -3508,7 +3508,7 @@ Show the settings of a notification channel. Secrets show with -s
 
 Usage: coolify notification get [OPTIONS] <CHANNEL>
 
-  <CHANNEL>  (required; values: email, discord, slack, telegram, pushover, webhook)
+  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, webhook)
 
 ## coolify notification update
 
@@ -3516,7 +3516,7 @@ Change the settings of a notification channel with a JSON object of the fields t
 
 Usage: coolify notification update [OPTIONS] --json <JSON> <CHANNEL>
 
-  <CHANNEL>  (required; values: email, discord, slack, telegram, pushover, webhook)
+  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, webhook)
   --json <JSON>  The fields to change, or `-` to read them from stdin (required)
 
 ## coolify settings
@@ -3558,7 +3558,7 @@ List the team's audit events, newest first
 Usage: coolify audit list [OPTIONS]
 
   --per-page <PER_PAGE>  Events per page (1 to 100)
-  --page <PAGE>  
+  --page <PAGE>  The page, from 1
   --search <SEARCH>  Search text
   --action <ACTION>  Only this action, for example created or deleted
   --source <SOURCE>  Only events from this source (values: all, ui, api, mcp, webhook, system, scheduler)
@@ -3601,14 +3601,14 @@ Show the vulnerabilities of an application, service, or database
 
 Usage: coolify vulnerabilities show [OPTIONS] <KIND> <UUID>
 
-  <KIND>  (required; values: app, service, database)
-  <UUID>  (required)
+  <KIND>  The kind of resource (required; values: app, service, database)
+  <UUID>  The UUID of the resource (required)
   --state <STATE>  Only findings in this state
   --severity <SEVERITY>  Only findings of this severity, for example critical
   --image <IMAGE>  Only findings in this image
-  --search <SEARCH>  
-  --page <PAGE>  
-  --per-page <PER_PAGE>  
+  --search <SEARCH>  Search text
+  --page <PAGE>  The page, from 1
+  --per-page <PER_PAGE>  Findings per page
 
 ## coolify dns
 
@@ -3628,8 +3628,8 @@ Show the DNS records of the domains of an application or service
 
 Usage: coolify dns get [OPTIONS] <OWNER> <UUID>
 
-  <OWNER>  (required; values: app, service)
-  <UUID>  (required)
+  <OWNER>  The kind of resource that has the domain (required; values: app, service)
+  <UUID>  The UUID of the application or service (required)
 
 ## coolify dns create
 
@@ -3637,9 +3637,9 @@ Create a DNS record at Cloudflare that points a domain to the server
 
 Usage: coolify dns create [OPTIONS] --hostname <HOSTNAME> <OWNER> <UUID>
 
-  <OWNER>  (required; values: app, service)
-  <UUID>  (required)
-  --hostname <HOSTNAME>  (required)
+  <OWNER>  The kind of resource that has the domain (required; values: app, service)
+  <UUID>  The UUID of the application or service (required)
+  --hostname <HOSTNAME>  The host name of the record, one of the resource's domains, for example shop.example.com (required)
   --integration-token <INTEGRATION_TOKEN>  The Cloudflare integration token to use
   --address <ADDRESS>  The address to point to, instead of the server's
 
@@ -3649,9 +3649,9 @@ Point a conflicting record (from a refused create) to the server
 
 Usage: coolify dns replace [OPTIONS] --hostname <HOSTNAME> --record-id <RECORD_ID> --current <CURRENT> <OWNER> <UUID>
 
-  <OWNER>  (required; values: app, service)
-  <UUID>  (required)
-  --hostname <HOSTNAME>  (required)
+  <OWNER>  The kind of resource that has the domain (required; values: app, service)
+  <UUID>  The UUID of the application or service (required)
+  --hostname <HOSTNAME>  The host name of the record, one of the resource's domains, for example shop.example.com (required)
   --integration-token <INTEGRATION_TOKEN>  The Cloudflare integration token to use
   --address <ADDRESS>  The address to point to, instead of the server's
   --record-id <RECORD_ID>  The ID of the record to replace (required)
@@ -3663,9 +3663,9 @@ Release the DNS record of a hostname that is no longer used. It asks first; --ye
 
 Usage: coolify dns release [OPTIONS] <OWNER> <UUID> <HOSTNAME>
 
-  <OWNER>  (required; values: app, service)
-  <UUID>  (required)
-  <HOSTNAME>  (required)
+  <OWNER>  The kind of resource that has the domain (required; values: app, service)
+  <UUID>  The UUID of the application or service (required)
+  <HOSTNAME>  The host name that is no longer used, for example old.example.com (required)
   --delete-record  Also delete the record at Cloudflare (only if Coolify made it)
   -y, --yes  Don't ask. Needed without a terminal
 
@@ -3687,7 +3687,7 @@ Show a server
 
 Usage: coolify server get [OPTIONS] <UUID>
 
-  <UUID>  (required)
+  <UUID>  The UUID of the server, from `server list` (required)
   --resources  Show the resources on the server instead of its details
 
 ## coolify server add
@@ -3701,7 +3701,7 @@ Usage: coolify server add [OPTIONS] <NAME> <IP> <PRIVATE_KEY_UUID>
   <PRIVATE_KEY_UUID>  The UUID of the private key that Coolify connects with (required)
   --port <PORT>  The SSH port (default: 22)
   --user <USER>  The SSH user (default: root)
-  --description <DESCRIPTION>  
+  --description <DESCRIPTION>  The description
   --role <ROLE>  What the server does (values: deployment, build, both)
   --proxy-type <PROXY_TYPE>  The reverse proxy to run on the server (values: traefik, caddy, none)
   --validate  Check the connection right after adding it
@@ -3712,14 +3712,14 @@ Change a server. Only the given values change
 
 Usage: coolify server update [OPTIONS] <--name <NAME>|--description <DESCRIPTION>|--ip <IP>|--port <PORT>|--user <USER>|--private-key-uuid <PRIVATE_KEY_UUID>|--role <ROLE>|--proxy-type <PROXY_TYPE>|--instant-validate|--concurrent-builds <CONCURRENT_BUILDS>|--dynamic-timeout <DYNAMIC_TIMEOUT>|--deployment-queue-limit <DEPLOYMENT_QUEUE_LIMIT>|--connection-timeout <CONNECTION_TIMEOUT>|--disk-usage-notification-threshold <DISK_USAGE_NOTIFICATION_THRESHOLD>|--disk-usage-check-frequency <DISK_USAGE_CHECK_FREQUENCY>|--wildcard-domain <WILDCARD_DOMAIN>|--timezone <TIMEZONE>|--public-ipv4 <PUBLIC_IPV4>|--public-ipv6 <PUBLIC_IPV6>> <UUID>
 
-  <UUID>  (required)
-  --name <NAME>  
-  --description <DESCRIPTION>  
-  --ip <IP>  
-  --port <PORT>  
-  --user <USER>  
-  --private-key-uuid <PRIVATE_KEY_UUID>  
-  --role <ROLE>  (values: deployment, build, both)
+  <UUID>  The UUID of the server, from `server list` (required)
+  --name <NAME>  The new name
+  --description <DESCRIPTION>  The new description
+  --ip <IP>  The new IP address or host name
+  --port <PORT>  The SSH port
+  --user <USER>  The SSH user
+  --private-key-uuid <PRIVATE_KEY_UUID>  The UUID of the private key that Coolify connects with
+  --role <ROLE>  What the server does (values: deployment, build, both)
   --proxy-type <PROXY_TYPE>  Changing it starts the new proxy on the server (values: traefik, caddy, none)
   --instant-validate  Check the connection right after the change
   --concurrent-builds <CONCURRENT_BUILDS>  How many builds can run at the same time
@@ -3739,7 +3739,7 @@ Remove a server from Coolify. It asks first; --yes skips the question
 
 Usage: coolify server remove [OPTIONS] <UUID>
 
-  <UUID>  (required)
+  <UUID>  The UUID of the server, from `server list` (required)
   --force  Also delete the resources on the server
   --delete-from-provider  Also delete the server at its cloud provider (Hetzner, Vultr, or `DigitalOcean`)
   --keep-resources-on-server  With --force: delete the resources only from Coolify, and leave their containers, volumes, and files on the server
@@ -3752,7 +3752,7 @@ Check the SSH connection and Docker on a server
 
 Usage: coolify server validate [OPTIONS] <UUID>
 
-  <UUID>  (required)
+  <UUID>  The UUID of the server, from `server list` (required)
   --install  Install Docker if it is missing
 
 ## coolify server domains
@@ -3761,7 +3761,7 @@ List the domains of the resources on a server
 
 Usage: coolify server domains [OPTIONS] <UUID>
 
-  <UUID>  (required)
+  <UUID>  The UUID of the server, from `server list` (required)
 
 ## coolify server docker-cleanup
 
@@ -4000,7 +4000,7 @@ Check that the saved login of a server still works
 Usage: coolify server registry check [OPTIONS] <UUID> <REGISTRY>
 
   <UUID>  The UUID, from `list` (required)
-  <REGISTRY>  (required)
+  <REGISTRY>  The registry host, for example ghcr.io (required)
 
 ## coolify server registry logout
 
@@ -4009,7 +4009,7 @@ Log out from a registry on a server. It asks first; --yes skips the question
 Usage: coolify server registry logout [OPTIONS] <UUID> <REGISTRY>
 
   <UUID>  The UUID, from `list` (required)
-  <REGISTRY>  (required)
+  <REGISTRY>  The registry host, for example ghcr.io (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify server host-key
@@ -4076,7 +4076,7 @@ List the destinations on a server
 
 Usage: coolify server destinations list [OPTIONS] <SERVER>
 
-  <SERVER>  (required)
+  <SERVER>  The UUID of the server, from `server list` (required)
 
 ## coolify server destinations create
 
@@ -4084,7 +4084,7 @@ Create a destination on a server
 
 Usage: coolify server destinations create [OPTIONS] --network <NETWORK> <SERVER>
 
-  <SERVER>  (required)
+  <SERVER>  The UUID of the server, from `server list` (required)
   --network <NETWORK>  The name of a new Docker network. Not bridge, host, none, or a network that exists (required)
   --name <NAME>  A name for the destination
   --type <KIND>  The kind of network (values: standalone, swarm)
@@ -4361,7 +4361,7 @@ Show a destination
 
 Usage: coolify destination get [OPTIONS] <UUID>
 
-  <UUID>  (required)
+  <UUID>  The UUID of the destination, from `destination list` (required)
 
 ## coolify destination create
 
@@ -4380,7 +4380,7 @@ Rename a destination. Its network can't change
 
 Usage: coolify destination update [OPTIONS] --name <NAME> <UUID>
 
-  <UUID>  (required)
+  <UUID>  The UUID of the destination, from `destination list` (required)
   --name <NAME>  The new name (required)
 
 ## coolify destination delete
@@ -4389,7 +4389,7 @@ Delete a destination that no resource uses. It asks first; --yes skips the quest
 
 Usage: coolify destination delete [OPTIONS] <UUID>
 
-  <UUID>  (required)
+  <UUID>  The UUID of the destination, from `destination list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
 ## coolify api

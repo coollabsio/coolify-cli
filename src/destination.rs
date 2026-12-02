@@ -53,6 +53,7 @@ pub enum Command {
     },
     /// Show a destination.
     Get {
+        /// The UUID of the destination, from `destination list`.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
         #[command(flatten)]
@@ -68,6 +69,7 @@ pub enum Command {
     },
     /// Rename a destination. Its network can't change.
     Update {
+        /// The UUID of the destination, from `destination list`.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
         /// The new name.
@@ -80,6 +82,7 @@ pub enum Command {
     /// skips the question.
     #[command(alias = "remove")]
     Delete {
+        /// The UUID of the destination, from `destination list`.
         #[arg(value_parser = resource::uuid)]
         uuid: String,
         /// Don't ask. Needed without a terminal.
@@ -112,6 +115,7 @@ pub struct New {
 pub enum ServerCommand {
     /// List the destinations on a server.
     List {
+        /// The UUID of the server, from `server list`.
         #[arg(value_parser = resource::uuid)]
         server: String,
         #[command(flatten)]
@@ -119,6 +123,7 @@ pub enum ServerCommand {
     },
     /// Create a destination on a server.
     Create {
+        /// The UUID of the server, from `server list`.
         #[arg(value_parser = resource::uuid)]
         server: String,
         #[command(flatten)]

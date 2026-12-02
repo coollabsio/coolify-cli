@@ -43,6 +43,7 @@ pub enum Storage {
     Delete {
         #[command(flatten)]
         target: Target,
+        /// The storage, from `storage list`.
         #[arg(value_parser = resource::uuid)]
         storage: String,
         /// Don't ask. Needed without a terminal.
@@ -56,6 +57,7 @@ pub enum Storage {
     DeleteBackup {
         #[command(flatten)]
         target: Target,
+        /// The storage, from `storage list`.
         #[arg(value_parser = resource::uuid)]
         storage: String,
         /// Don't ask. Needed without a terminal.
@@ -66,6 +68,7 @@ pub enum Storage {
     RunBackup {
         #[command(flatten)]
         target: Target,
+        /// The storage, from `storage list`.
         #[arg(value_parser = resource::uuid)]
         storage: String,
     },
@@ -75,6 +78,8 @@ pub enum Storage {
 pub struct CreateArgs {
     #[command(flatten)]
     target: Target,
+    /// The kind of storage: a Docker volume, or a file or directory from the
+    /// host.
     #[arg(long = "type", value_enum)]
     kind: Kind,
     /// Where it is mounted in the container.
@@ -108,6 +113,8 @@ pub struct UpdateArgs {
     /// The storage, as in v1. The same as the STORAGE argument.
     #[arg(long = "uuid", value_name = "STORAGE", value_parser = resource::uuid, conflicts_with = "storage")]
     storage_flag: Option<String>,
+    /// The kind of storage: a Docker volume, or a file or directory from the
+    /// host.
     #[arg(long = "type", value_enum)]
     kind: Kind,
     /// Add a -pr-N suffix in preview deployments.
@@ -128,6 +135,7 @@ pub struct UpdateArgs {
 pub struct SetBackup {
     #[command(flatten)]
     target: Target,
+    /// The volume, from `storage list`.
     #[arg(value_parser = resource::uuid)]
     storage: String,
     /// When to back up: a cron expression or a word such as daily.

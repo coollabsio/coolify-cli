@@ -48,6 +48,7 @@ pub enum Teams {
     List(ApiArgs),
     /// Show a team.
     Get {
+        /// The ID of the team, from `teams list`.
         id: u64,
         #[command(flatten)]
         api: ApiArgs,
@@ -77,6 +78,8 @@ pub enum Teams {
 pub enum Members {
     /// List the members of a team: the token's team, or the given one.
     List {
+        /// The ID of the team, from `teams list`. Without it, the team of
+        /// the token.
         id: Option<u64>,
         #[command(flatten)]
         api: ApiArgs,

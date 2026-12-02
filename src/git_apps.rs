@@ -139,6 +139,7 @@ pub enum Github {
 /// The fields of a GitHub App; one that isn't given keeps its value.
 #[derive(Args)]
 pub struct GithubFields {
+    /// The name of the app in Coolify.
     #[arg(long)]
     name: Option<String>,
     /// The GitHub URL, for example `https://github.com`.
@@ -147,12 +148,17 @@ pub struct GithubFields {
     /// The API URL, for example `https://api.github.com`.
     #[arg(long)]
     api_url: Option<String>,
+    /// The GitHub organization of the app. Leave it out for a personal
+    /// account.
     #[arg(long)]
     organization: Option<String>,
+    /// The App ID, from the settings of the GitHub App.
     #[arg(long)]
     app_id: Option<u64>,
+    /// The installation ID of the GitHub App.
     #[arg(long)]
     installation_id: Option<u64>,
+    /// The client ID, from the settings of the GitHub App.
     #[arg(long)]
     client_id: Option<String>,
     /// The client secret, or `-` to read it from stdin.
@@ -385,6 +391,7 @@ pub enum Gitlab {
     Get(App),
     /// Add a GitLab app.
     Create {
+        /// The name of the app in Coolify.
         #[arg(long)]
         name: String,
         /// The GitLab URL, for example `https://gitlab.com`.
@@ -399,8 +406,10 @@ pub enum Gitlab {
     Update {
         #[command(flatten)]
         app: App,
+        /// The new name.
         #[arg(long)]
         name: Option<String>,
+        /// The GitLab URL, for example `https://gitlab.com`.
         #[arg(long)]
         html_url: Option<String>,
         #[command(flatten)]
@@ -430,6 +439,7 @@ pub struct GitlabFields {
     /// The GitLab group.
     #[arg(long)]
     group_name: Option<String>,
+    /// The application ID, from the settings of the GitLab application.
     #[arg(long)]
     client_id: Option<String>,
     /// The client secret, or `-` to read it from stdin.
@@ -560,6 +570,7 @@ pub enum Tag {
     List(ApiArgs),
     /// Create a tag.
     Create {
+        /// The name of the tag.
         #[arg(long)]
         name: String,
         #[command(flatten)]
@@ -569,6 +580,7 @@ pub enum Tag {
     Update {
         #[command(flatten)]
         target: Target,
+        /// The new name.
         #[arg(long)]
         name: String,
     },

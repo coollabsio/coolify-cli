@@ -49,6 +49,7 @@ At a terminal it asks for the password, hidden. Elsewhere, pipe it in:
     Check {
         #[command(flatten)]
         target: Target,
+        /// The registry host, for example ghcr.io.
         #[arg(value_parser = registry)]
         registry: String,
     },
@@ -57,6 +58,7 @@ At a terminal it asks for the password, hidden. Elsewhere, pipe it in:
     Logout {
         #[command(flatten)]
         target: Target,
+        /// The registry host, for example ghcr.io.
         #[arg(value_parser = registry)]
         registry: String,
         /// Don't ask. Needed without a terminal.

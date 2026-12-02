@@ -986,6 +986,33 @@ fn openapi() -> serde_json::Value {
 
 #[cfg(test)]
 mod tests {
+    /// Every visible argument and flag says what it is: the help, the docs,
+    /// and the command reference of the Coolify docs show this text.
+    #[test]
+    fn every_argument_has_help() {
+        use clap::CommandFactory;
+        fn check(command: &clap::Command, path: &str, missing: &mut Vec<String>) {
+            let path = format!("{path} {}", command.get_name());
+            for arg in command.get_arguments() {
+                let id = arg.get_id().as_str();
+                let shown = !arg.is_hide_set() && !matches!(id, "help" | "version");
+                if shown
+                    && arg
+                        .get_help()
+                        .is_none_or(|help| help.to_string().trim().is_empty())
+                {
+                    missing.push(format!("{path}: {id}"));
+                }
+            }
+            for sub in command.get_subcommands().filter(|s| !s.is_hide_set()) {
+                check(sub, &path, missing);
+            }
+        }
+        let mut missing = Vec::new();
+        check(&super::Cli::command(), "", &mut missing);
+        assert!(missing.is_empty(), "no help:\n{}", missing.join("\n"));
+    }
+
     /// A command with a "change" group needs at least one of the group's
     /// flags. A new flag that is missing from the group would be refused
     /// when it is given alone, so every flag of such a command must be in

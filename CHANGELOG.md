@@ -29,6 +29,9 @@ BUG FIXES:
 * `app logs` of an application that isn't running points at its last build log.
   `deploy get` of a failed deployment names the real application in its build log command,
   not `<application-uuid>`.
+* Every argument and flag has a help text. 204 of them had none, such as `--key` of
+  `app env create` and `<STORAGE>` of `app storage delete`, so `--help`, `llms-full.txt`,
+  and the command reference of the Coolify docs showed an empty line.
 * Help pages no longer list the ten styles under `--style`; `coolify style --list` shows them.
 
 ## 0.1.0-alpha.4 (2026-12-02)

@@ -100,6 +100,7 @@ pub enum Command {
     RunStorageBackup {
         #[command(flatten)]
         target: Target,
+        /// The volume, from `storage list`.
         #[arg(value_parser = resource::uuid)]
         storage: String,
     },
@@ -188,12 +189,16 @@ pub struct CreateArgs {
     /// The database engine.
     #[arg(value_enum)]
     engine: Engine,
+    /// The server to deploy to.
     #[arg(long, value_parser = resource::uuid)]
     server_uuid: String,
+    /// The project.
     #[arg(long, value_parser = resource::uuid)]
     project_uuid: String,
+    /// The environment, by name.
     #[arg(long)]
     environment_name: Option<String>,
+    /// The environment, by UUID.
     #[arg(long, value_parser = resource::uuid)]
     environment_uuid: Option<String>,
     /// The destination, when the server has more than one.

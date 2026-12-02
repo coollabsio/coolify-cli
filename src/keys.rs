@@ -81,9 +81,11 @@ The key is a file path, `-` for stdin, or the key itself:
   coolify private-key add deploy ~/.ssh/id_ed25519
   coolify private-key add deploy - < ~/.ssh/id_ed25519")]
     Add {
+        /// The name of the key.
         name: String,
         /// The key: a file, `-` for stdin, or the PEM text.
         key: String,
+        /// The description.
         #[arg(long)]
         description: Option<String>,
         #[command(flatten)]
@@ -94,8 +96,10 @@ The key is a file path, `-` for stdin, or the key itself:
     Update {
         #[command(flatten)]
         target: Target,
+        /// The new name.
         #[arg(long)]
         name: Option<String>,
+        /// The new description.
         #[arg(long)]
         description: Option<String>,
         /// A new key: a file, `-` for stdin, or the PEM text.
@@ -203,8 +207,10 @@ pub enum CloudProvider {
 
 #[derive(clap::Args)]
 pub struct CloudTokenCreate {
+    /// The cloud provider.
     #[arg(long, value_enum)]
     provider: CloudProvider,
+    /// A name for the token in Coolify.
     #[arg(long)]
     name: String,
     /// The provider's API token, or `-` to read it from stdin.
@@ -229,6 +235,7 @@ At a terminal it asks for the token, hidden. Elsewhere, pipe it in:
     Update {
         #[command(flatten)]
         target: Target,
+        /// The new name.
         #[arg(long)]
         name: String,
     },
@@ -323,8 +330,10 @@ pub enum IntegrationProvider {
 
 #[derive(clap::Args)]
 pub struct IntegrationCreate {
+    /// The provider of the token.
     #[arg(long, value_enum)]
     provider: IntegrationProvider,
+    /// A name for the token in Coolify.
     #[arg(long)]
     name: String,
     /// Read the provider's token from stdin.
@@ -350,17 +359,23 @@ pub struct IntegrationCreate {
 pub struct IntegrationUpdate {
     #[command(flatten)]
     target: Target,
+    /// The new name.
     #[arg(long)]
     name: Option<String>,
     /// Read a new token from stdin.
     #[arg(long)]
     provider_token_stdin: bool,
+    /// What the token is for, comma-separated (for example dns). It
+    /// replaces the old list.
     #[arg(long, value_delimiter = ',')]
     capabilities: Vec<String>,
+    /// Create DNS records for new domains (Cloudflare).
     #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
     automatic_dns: Option<bool>,
+    /// Proxy new DNS records through Cloudflare.
     #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
     proxied_dns: Option<bool>,
+    /// Provider settings, as a JSON object.
     #[arg(long)]
     metadata: Option<String>,
 }

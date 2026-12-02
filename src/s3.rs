@@ -47,6 +47,7 @@ The secret key in an argument shows up in shell history. Pipe it in:
     Update {
         #[command(flatten)]
         target: Target,
+        /// The new name.
         #[arg(long)]
         name: Option<String>,
         #[command(flatten)]
@@ -67,6 +68,7 @@ The secret key in an argument shows up in shell history. Pipe it in:
 
 #[derive(Args)]
 pub struct Fields {
+    /// A name for the storage in Coolify.
     #[arg(long)]
     name: String,
     /// The endpoint URL.
@@ -87,10 +89,13 @@ pub struct Fields {
 /// The values that create and update share.
 #[derive(Args)]
 pub struct Changes {
+    /// The description.
     #[arg(long)]
     description: Option<String>,
+    /// The bucket that the backups go to.
     #[arg(long)]
     bucket: Option<String>,
+    /// The region of the bucket, for example us-east-1.
     #[arg(long)]
     region: Option<String>,
     /// The secret access key (or password), or `-` to read it from stdin.
@@ -253,6 +258,7 @@ pub enum CloudInit {
     /// Save a cloud-init script for new cloud servers.
     #[command(group(clap::ArgGroup::new("source").required(true).args(["script", "script_file"])))]
     Create {
+        /// The name of the script.
         #[arg(long)]
         name: String,
         /// The script, or `-` to read it from stdin.
@@ -269,6 +275,7 @@ pub enum CloudInit {
     Update {
         #[command(flatten)]
         target: Target,
+        /// The new name.
         #[arg(long)]
         name: Option<String>,
         /// The script, or `-` to read it from stdin.
