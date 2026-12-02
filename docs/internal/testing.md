@@ -2,6 +2,8 @@
 
 `cargo test --locked` runs every test that needs no Coolify. Run the narrowest test that proves a change, and the full suite once before a commit.
 
+In CI, the test, live, and fuzz jobs run their tests through [`.github/scripts/run-tests.sh`](../../.github/scripts/run-tests.sh). It writes a summary on the page of the run: the counts, the test files with a failure, and each failed test with the first lines of its output, such as the panic and `FUZZ_SEED`.
+
 ## Tests against a real Coolify
 
 The `tests/live_*.rs` files run the CLI against a real Coolify. Each file is one group:

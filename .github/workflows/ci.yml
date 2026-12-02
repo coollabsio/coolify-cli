@@ -68,7 +68,9 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: cargo test --locked --all-targets
+      # Every test file runs, also after a failure, and the run page gets a summary.
+      - name: Run the tests
+        run: .github/scripts/run-tests.sh "Tests on $RUNNER_OS" cargo test --locked --all-targets --no-fail-fast
       # Package the build like the release workflow, with a good and a bad
       # checksums.txt, so the test covers the real download path.
       - name: Make test releases
@@ -165,7 +167,7 @@ jobs:
           koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
           --severity=style .github/scripts/coolify-up.sh .github/scripts/cargo-deny.sh
           .github/scripts/test-update.sh .github/scripts/fuzz-part.sh .github/scripts/coolify-logs.sh
-          .github/scripts/set-version.sh scripts/change.sh scripts/release.sh
+          .github/scripts/set-version.sh .github/scripts/run-tests.sh scripts/change.sh scripts/release.sh
 
   # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
   # crate sources (deny.toml). On every run, so a new advisory for a crate that is in
@@ -238,7 +240,10 @@ jobs:
           COOLIFY_LIVE: "1"
           COOLIFY_LIVE_THROWAWAY: "1"
           LIVE_RANDOM: "40"
-        run: cargo test --locked --test "live_$GROUP" -- --test-threads=1
+          VERSION: ${{ matrix.coolify }}
+        run: |
+          .github/scripts/run-tests.sh "Live tests: $GROUP, Coolify $VERSION" \
+            cargo test --locked --test "live_$GROUP" -- --test-threads=1
       - name: Show the Coolify logs
         if: ${{ failure() }}
         run: .github/scripts/coolify-logs.sh
