@@ -199,6 +199,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 - `config` without a sub-command prints the path of the config file, as in v1.
 - `config export`, `plan`, `link create`, `get`, `update`, and `delete`, `revisions`, `apply`, `suspend`, `resume`, `approve`, `release`, and `retry` keep their arguments and flags. They need Coolify v4.8. New: `--source-type gitlab_app`, and `--delete-data` also takes a comma-separated list.
+- New: `config export --app APP` exports one application, and `config template plan` and `create` create resources one time from a coolify.json file in a repository.
 - `config link delete` and `config approve --delete-data` take `--yes` (`-f` and `--force` still work). Without a terminal they need it; v1 read the answer from stdin.
 - Links and revisions show as a list of fields; `--format json` prints the answer of Coolify. The plan of a revision shows only at a terminal. A plan prints its changes on stdout, and its warnings and missing values on stderr. The errors of a plan, and the reason of a failed revision, are the error of the command (exit code 1); v1 printed them on stdout. `config export -o FILE` prints nothing on stdout without a terminal; v1 printed `Exported to FILE.`
 

@@ -222,11 +222,12 @@ Usage: coolify config [OPTIONS] [COMMAND]
 
 ## coolify config export
 
-Print an environment as a coolify.json file. The file has no secret values; the token needs the read:sensitive permission
+Print an environment, or one application, as a coolify.json file. The file has no secret values; the token needs the read:sensitive permission
 
-Usage: coolify config export [OPTIONS] <ENVIRONMENT>
+Usage: coolify config export [OPTIONS] [ENVIRONMENT]
 
-  <ENVIRONMENT>  The UUID of the environment (required)
+  <ENVIRONMENT>  The UUID of the environment
+  --app <APP>  Export only this application (its UUID), in a file for its environment
   -o, --output <FILE>  Write the file here (readable only by you) instead of to stdout
 
 ## coolify config plan
@@ -289,6 +290,43 @@ Usage: coolify config link delete [OPTIONS] <LINK>
 
   <LINK>  The UUID of the link (required)
   -y, --yes  Don't ask first. Needed without a terminal
+
+## coolify config template
+
+Create resources one time from a coolify.json file in a repository. The file doesn't manage them after that
+
+Usage: coolify config template [OPTIONS] <COMMAND>
+
+## coolify config template plan
+
+Read coolify.json from a repository, and plan the resources that it creates in an environment. Nothing changes. Exits with 1 when the file has errors
+
+Usage: coolify config template plan [OPTIONS] --repository <REPOSITORY> --branch <BRANCH> --source-type <SOURCE_TYPE> --server-uuid <SERVER_UUID> <ENVIRONMENT>
+
+  <ENVIRONMENT>  The UUID of the environment (required)
+  --repository <REPOSITORY>  The repository: a URL, or owner/name for a git app (required)
+  --branch <BRANCH>  The branch (required)
+  --file-path <FILE_PATH>  The path of the file in the repository. Coolify's default is coolify.json
+  --source-type <SOURCE_TYPE>  How Coolify reads the repository (required; values: public, github_app, gitlab_app, gitea_app, deploy_key)
+  --source-uuid <SOURCE_UUID>  The UUID of the git app or the deploy key
+  --server-uuid <SERVER_UUID>  The server that reads the file, and that runs the resources that name no server (required)
+  --destination-uuid <DESTINATION_UUID>  The destination on that server, when it has more than one
+
+## coolify config template create
+
+Create the resources of coolify.json in an environment, from the commit of the plan. Nothing deploys
+
+Usage: coolify config template create [OPTIONS] --repository <REPOSITORY> --branch <BRANCH> --source-type <SOURCE_TYPE> --server-uuid <SERVER_UUID> <ENVIRONMENT>
+
+  <ENVIRONMENT>  The UUID of the environment (required)
+  --repository <REPOSITORY>  The repository: a URL, or owner/name for a git app (required)
+  --branch <BRANCH>  The branch (required)
+  --file-path <FILE_PATH>  The path of the file in the repository. Coolify's default is coolify.json
+  --source-type <SOURCE_TYPE>  How Coolify reads the repository (required; values: public, github_app, gitlab_app, gitea_app, deploy_key)
+  --source-uuid <SOURCE_UUID>  The UUID of the git app or the deploy key
+  --server-uuid <SERVER_UUID>  The server that reads the file, and that runs the resources that name no server (required)
+  --destination-uuid <DESTINATION_UUID>  The destination on that server, when it has more than one
+  --commit <COMMIT>  The full SHA of the commit that `template plan` shows. Without it, the head of the branch
 
 ## coolify config revisions
 
