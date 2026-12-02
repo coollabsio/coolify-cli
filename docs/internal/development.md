@@ -44,7 +44,7 @@ The CLI pages of the [Coolify docs](https://coolify.io/docs/cli/what-is-the-cool
 
 ## Workflow rules
 
-- One workflow, [`ci.yml`](../../.github/workflows/ci.yml), has every check as a job: format and lint, the tests on three systems, the workflows and scripts, the dependencies, the fuzz tests, the live tests, and (on `main`) the comparison with the Go CLI. The release workflow calls it before it publishes, unless the CI run of the commit passes. [`merge-forward.yml`](../../.github/workflows/merge-forward.yml) and [`builds.yml`](../../.github/workflows/builds.yml) keep the `vN.x` branches, as [Releasing](releasing.md#branches-and-builds) says.
+- One workflow, [`ci.yml`](../../.github/workflows/ci.yml), has every check as a job: format and lint, the tests on three systems, the workflows and scripts, the dependencies, the fuzz tests, and the live tests. The release workflow calls it before it publishes, unless the CI run of the commit passes. [`merge-forward.yml`](../../.github/workflows/merge-forward.yml) and [`builds.yml`](../../.github/workflows/builds.yml) keep the `vN.x` branches, as [Releasing](releasing.md#branches-and-builds) says.
 - Every workflow has `permissions: {}`, and each job names the permissions that it needs. `cache-mode: none` keeps the Actions cache out of every build.
 - Each CI build starts from nothing, so `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` save time. The fuzz tests run in five jobs at the same time, and each live job builds its tests while its Coolify starts.
 - macOS ARM64 jobs run on Blacksmith runners (`blacksmith-6vcpu-macos-26`): GitHub's are often all busy. Its free minutes (2000) are few, so only these jobs use it.
