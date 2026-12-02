@@ -576,10 +576,33 @@ fn main() -> ExitCode {
             let (client, host) = client(api).ok()?;
             Some((host, client.version().ok()?))
         });
+        let error = list_hint(error);
         ui.error(&error);
         return ExitCode::from(error.exit_code());
     }
     ExitCode::SUCCESS
+}
+
+/// A 404 says where to find the UUID that the command needs: a name, a
+/// part of a UUID, or a deleted resource all end here.
+fn list_hint(error: error::Error) -> error::Error {
+    if error.kind() != error::Kind::NotFound || error.next_step().is_some() {
+        return error;
+    }
+    let Some((path, _)) = versions::leaf(arguments(env::args_os())) else {
+        return error;
+    };
+    let [group, verb, ..] = path.as_slice() else {
+        return error;
+    };
+    let listed = Cli::command()
+        .find_subcommand(group)
+        .is_some_and(|c| c.find_subcommand("list").is_some());
+    // `deploy list` shows only the deployments that run now.
+    if !listed || verb == "list" || group == "deploy" {
+        return error;
+    }
+    error.hint(format!("Find the UUID with: coolify {group} list"))
 }
 
 /// Reads `--token -` before the command runs: a command can read stdin too

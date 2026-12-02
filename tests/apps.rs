@@ -323,6 +323,19 @@ fn update_sends_the_dockerfile_base64_encoded() {
     assert_eq!(body["dockerfile"], "RlJPTSBuZ2lueDphbHBpbmUK");
 }
 
+/// `app logs` of an application that isn't running points at its build log.
+#[test]
+fn logs_of_a_stopped_app_point_at_the_build_log() {
+    let said = r#"{"message":"Application is not running."}"#;
+    let (out, _, _) = call(&["app", "logs", "a1"], "", "400 Bad Request", said);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("coolify app deployments logs a1"),
+        "{stderr}"
+    );
+}
+
 /// `--tail` is another name for `--lines`, as in `docker logs`.
 #[test]
 fn logs_take_tail() {

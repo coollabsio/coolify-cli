@@ -412,7 +412,16 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             if let Some(service) = service {
                 path = format!("{path}&service_name={}", resource::encode(&service));
             }
-            logs(&client, &label, ui, &path, follow)
+            logs(&client, &label, ui, &path, follow).map_err(|e| {
+                // A failed build is the usual reason, and its log is elsewhere.
+                if e.next_step() != Some("Application is not running.") {
+                    return e;
+                }
+                crate::error::Error::api(e.message()).hint(format!(
+                    "The application isn't running. See its last build log with: coolify app deployments logs {}",
+                    target.uuid
+                ))
+            })
         }
     }
 }

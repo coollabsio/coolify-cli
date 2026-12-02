@@ -136,6 +136,15 @@ fn list_get_and_cancel() {
     assert!(out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("coolify app deployments logs a1 d1"));
     server.join().unwrap();
+    // Coolify sends the application only in the URL of the deployment.
+    let (url, server) = serve_body(response(
+        "200 OK",
+        br#"{"status":"failed","deployment_url":"/project/p1/environment/e1/application/a2/deployment/d1"}"#,
+    ));
+    let out = run(&url, &["deploy", "get", "d1"]);
+    assert!(out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("coolify app deployments logs a2 d1"));
+    server.join().unwrap();
     assert_eq!(
         run("http://127.0.0.1:1", &["deploy", "cancel", "d1"])
             .status

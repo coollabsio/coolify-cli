@@ -379,8 +379,16 @@ fn get(target: &Target, ui: Ui) -> Result<()> {
     )?;
     resource::show_fields(&value, &label, ui, &NOUN, FIELDS)?;
     if !ui.json() && value["status"] == "failed" {
+        // Coolify gives the application only in the URL of the deployment:
+        // `…/application/APP/deployment/DEPLOYMENT`.
+        let from_url = value["deployment_url"].as_str().and_then(|url| {
+            let mut parts = url.split('/');
+            parts.find(|&part| part == "application")?;
+            parts.next()
+        });
         let app = value["application_uuid"]
             .as_str()
+            .or(from_url)
             .and_then(|id| resource::uuid(id).ok())
             .unwrap_or_else(|| "<application-uuid>".into());
         errln!(

@@ -360,3 +360,34 @@ fn environments() {
     );
     assert_eq!(line, "DELETE /api/v1/projects/p1/environments/staging");
 }
+
+/// A 404 for one resource says where to find its UUID; a list doesn't.
+#[test]
+fn not_found_says_where_the_uuids_are() {
+    let body = br#"{"message":"Project not found."}"#;
+    for (args, hint) in [
+        (
+            &["project", "get", "shop"][..],
+            Some("coolify project list"),
+        ),
+        (&["app", "env", "list", "shop"], Some("coolify app list")),
+        (&["project", "list"], None),
+        (&["deploy", "get", "d1"], None),
+    ] {
+        let (url, server) = serve(response("404 Not Found", body));
+        let f = Fixture::new(&url);
+        let mut args = args.to_vec();
+        args.extend(["--context", "second"]);
+        let out = f.run(&args);
+        server.join().unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(5), "{args:?}: {said}");
+        match hint {
+            Some(hint) => assert!(
+                said.contains(&format!("Find the UUID with: {hint}")),
+                "{said}"
+            ),
+            None => assert!(!said.contains("Find the UUID"), "{said}"),
+        }
+    }
+}

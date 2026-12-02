@@ -15,6 +15,12 @@ BUG FIXES:
 
 * A mistyped flag gets the nearest flag of its command (`--yse`: `--yes`). clap's tip to pass
   it as a value after `--` is gone.
+* A 404 of a command that takes a UUID says where to find it, for example
+  `Find the UUID with: coolify app list`. A name, a part of a UUID, or a deleted resource
+  all end there.
+* `app logs` of an application that isn't running points at its last build log.
+  `deploy get` of a failed deployment names the real application in its build log command,
+  not `<application-uuid>`.
 
 ## 0.1.0-alpha.4 (2026-12-02)
 
