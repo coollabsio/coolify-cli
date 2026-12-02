@@ -52,8 +52,8 @@ or `fix` (BUG FIXES). Write the text for a user, and wrap it at 95 columns.
 2. The pushed tag starts the `Release` workflow, which:
    - refuses a tag that is not on `main`, that differs from the version in `Cargo.toml`, or
      that has no dated section in `CHANGELOG.md`;
-   - runs every check of the `CI` workflow, unless CI passed for that commit on `main`
-     already (the same workflow on the same code);
+   - waits for the CI run of the commit on `main`, which the same push started. When it
+     passes, the release doesn't run CI again; else it runs every check of the `CI` workflow;
    - builds the archives for Linux, macOS, and Windows (x86-64 and ARM64) and the SBOM;
    - signs `checksums.txt` (keyless, with the identity of the workflow at that tag) and checks
      the signature again;
@@ -71,17 +71,35 @@ release includes a CycloneDX SBOM, SHA-256 checksums, and GitHub artifact attest
 publish job uses the `release` environment, so you can require an approval in the repository
 settings.
 
-## A coming Coolify version (later)
+## Branches and builds
 
-Not set up yet. The rule for when work on the next Coolify minor version starts:
+The branches follow [Coolify's](https://github.com/coollabsio/coolify/blob/main/RELEASE.md),
+without its CDN.
 
-- `main` builds the stable releases for the Coolify versions that are out.
-- A branch `release/coolify-<x.y>` follows a coming Coolify version, and builds pre-releases:
-  `-alpha.N` while that Coolify is not released, `-rc.N` while it is a release candidate.
-- When that Coolify is released, the branch merges into `main`, and the next stable release
-  has it.
-- The release workflow accepts only tags on `main` today. It must then also accept a
-  pre-release tag on a `release/*` branch.
+| Branch | Takes | Releases |
+| ------ | ----- | -------- |
+| `main` | everything for the Coolify versions that are out | releases with `scripts/release.sh` |
+| `v5.x` | the commands and changes for Coolify v5 | a build twice a day when it changed |
+
+- **Merge forward:** each push to `main` merges `main` into every `vN.x` branch
+  ([`merge-forward.yml`](../../.github/workflows/merge-forward.yml)), so they have every fix.
+  On a conflict, the workflow opens a pull request from `chore/merge-main-into-vN.x`: resolve
+  it there and merge it with a merge commit, never a squash.
+- **Builds:** [`builds.yml`](../../.github/workflows/builds.yml) runs at 05:17 and 17:17 UTC.
+  For each `vN.x` branch with a new commit, it creates a tag such as `v2.1.0-v5.20261202.1`
+  (the next minor version after the branch's version, the line, the date, and a count) and
+  starts the `Release` workflow on it. A build is a signed GitHub pre-release with every
+  archive, and the image tag `v5` moves to it. Its text is the change files of the branch.
+- A build is for testers. `coolify update` of a build installs the newest build of its
+  branch, and a release of `main` never updates to a build. The install scripts take a build
+  only when its version is given: `sh -s -- --version 2.1.0-v5.20261202.1`.
+- Commits on `vN.x` get change files as on `main`. The builds don't remove them.
+- When Coolify vN is released, merge `vN.x` into `main` with a merge commit, release from
+  `main`, and delete `vN.x`. The release for the older Coolify then needs a branch of its own,
+  as Coolify keeps `v4.x`.
+- The CI workflow runs on pushes and pull requests to `vN.x` too. A merge that the merge
+  forward workflow pushes starts no workflow (GitHub doesn't run workflows for pushes of
+  `GITHUB_TOKEN`), so the next build runs every CI check itself.
 
 ## When the repository moves
 

@@ -6,9 +6,9 @@ name: CI
 # calls this workflow before it publishes.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'v[0-9]+.x']
   push:
-    branches: [main]
+    branches: [main, 'v[0-9]+.x']
   workflow_dispatch:
   workflow_call:
 

@@ -1,0 +1,65 @@
+name: Builds
+
+# Twice a day, a pre-release of each vN.x branch (the CLI for a coming Coolify major version)
+# that changed since its last build, as Coolify's nightlies: v2.1.0-v5.20261202.1. The base
+# is the next minor version after the version of the branch, so a build sorts after the
+# releases of main and before the next one. `coolify update` of a build stays on its branch,
+# and the install scripts never pick a build unless it is named. docs/internal/releasing.md
+# has the rules.
+on:
+  schedule:
+    - cron: '17 5,17 * * *'
+  workflow_dispatch:
+
+# No permission by default: each job names what it needs.
+permissions: {}
+
+# No job reads or writes the Actions cache, so a poisoned entry can't reach a build.
+cache-mode: none
+
+concurrency:
+  group: builds
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tag:
+    name: Tag and release the changed branches
+    permissions:
+      contents: write # create the tags
+      actions: write # start the Release workflow on a tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # Every branch and tag.
+          fetch-depth: 0
+          persist-credentials: false
+      # A tag that GITHUB_TOKEN creates starts no workflow, so the Release workflow is started
+      # on it here. Its signature then has the identity of the tag, as for a release of main.
+      - name: Tag each changed vN.x branch and start its release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          today="$(date -u +%Y%m%d)"
+          for branch in $(git for-each-ref --format='%(refname:lstrip=3)' 'refs/remotes/origin/v*.x'); do
+            [[ "$branch" =~ ^v([0-9]+)\.x$ ]] || continue
+            line="v${BASH_REMATCH[1]}"
+            sha="$(git rev-parse "origin/$branch")"
+            if [ -n "$(git tag --points-at "$sha" --list "v*-$line.*")" ]; then
+              echo "$branch: built at $sha already"
+              continue
+            fi
+            current="$(git show "$sha:Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | head -n 1)"
+            IFS=. read -r major minor _ <<< "${current%%-*}"
+            base="$major.$((minor + 1)).0"
+            count="$(git tag --list "v$base-$line.$today.*" | wc -l)"
+            tag="v$base-$line.$today.$((count + 1))"
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" > /dev/null
+            gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
+            echo "$branch: $tag at $sha" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

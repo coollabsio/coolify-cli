@@ -1,12 +1,16 @@
 name: Release
 
-# A pushed version tag (v1.2.3, v1.2.3-alpha.1) on a commit of main releases the CLI: the tag
-# is checked, then every check of the CI workflow runs (unless CI passed for the commit on
-# main already), then the archives are built, signed, and published.
-# docs/internal/releasing.md has the steps for a person.
+# A version tag releases the CLI: the tag is checked, then every check of the CI workflow runs
+# (unless CI passes for the commit on its branch), then the archives are built, signed, and
+# published. Two kinds of tags (docs/internal/releasing.md):
+#
+# - v2.0.0, v2.0.0-beta.1: a release of main, pushed by scripts/release.sh.
+# - v2.1.0-v5.20261202.1: a build of the v5.x branch. The Builds workflow creates the tag and
+#   starts this workflow on it, as a tag that GITHUB_TOKEN pushes starts no workflow.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 # No permission by default: each job names what it needs.
 permissions: {}
@@ -30,28 +34,51 @@ jobs:
       actions: read # find a CI run of the commit
       contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # It can wait for the CI run of the commit.
+    timeout-minutes: 90
     outputs:
       tested: ${{ steps.tested.outputs.tested }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          # The history, to see that the tag is on main.
+          # The history and the branches, to see that the tag is on its branch.
           fetch-depth: 0
           persist-credentials: false
       - name: Check the tag
+        id: tag
         env:
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#v}"
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|rc)\.[0-9]+)?$ ]]; then
-            echo "::error::$TAG is not a version tag (v1.2.3, v1.2.3-alpha.1, v1.2.3-rc.1)"
+          build=""
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            echo "::error::Start a release on a tag, not on $GITHUB_REF"
+            exit 1
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-v([0-9]+)\.[0-9]{8}\.[0-9]+$ ]]; then
+            branch="v${BASH_REMATCH[1]}.x"
+            build=yes
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+            branch=main
+          else
+            echo "::error::$TAG is not a version tag (v2.0.0, v2.0.0-beta.1, v2.1.0-v5.20261202.1)"
             exit 1
           fi
-          # Only commits of main are released.
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$TAG is not on main"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          # Only commits of main, or of the vN.x branch of a build, are released.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$branch"; then
+            echo "::error::$TAG is not on $branch"
             exit 1
+          fi
+          # A build gets its version when it is built, and its text from the change files.
+          if [ -n "$build" ]; then
+            {
+              echo "An automatic build of \`$branch\` at $GITHUB_SHA, for the coming Coolify ${branch%.x}. Not for production."
+              notes="$(scripts/change.sh --notes)"
+              if [ -n "$notes" ]; then
+                printf '\nNot released yet:\n\n%s\n' "$notes"
+              fi
+            } > release-notes.md
+            exit 0
           fi
           cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
           if [ "$cargo_version" != "$version" ]; then
@@ -71,17 +98,26 @@ jobs:
             found { print }
           ' CHANGELOG.md > release-notes.md
           test -s release-notes.md
-      # The CI workflow of this commit, from a push to main, passed every check: the same
+      # The CI workflow of this commit, from a push to its branch, passes every check: the same
       # workflow file on the same code, so the release doesn't run it a second time.
-      - name: Find a passed CI run of the commit
+      # scripts/release.sh pushes the commit and the tag together, so that run can still be
+      # starting or running: wait for it.
+      - name: Wait for the CI run of the commit
         id: tested
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.tag.outputs.branch }}
         run: |
-          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq .total_count)"
-          if [ "$passed" -gt 0 ]; then
+          run=""
+          for _ in 1 2 3 4 5 6; do
+            run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=$BRANCH&event=push" \
+              --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0].id // empty')"
+            [ -z "$run" ] || break
+            sleep 10
+          done
+          if [ -n "$run" ] && gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null; then
             echo "tested=true" >> "$GITHUB_OUTPUT"
-            echo "CI passed on main for $GITHUB_SHA, so the release doesn't run it again." >> "$GITHUB_STEP_SUMMARY"
+            echo "CI passed on $BRANCH for $GITHUB_SHA, so the release doesn't run it again." >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -129,6 +165,9 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup target add "$TARGET"
+      # A build of a vN.x branch gets the version of its tag here.
+      - if: ${{ contains(github.ref_name, '-v') }}
+        run: .github/scripts/set-version.sh "${GITHUB_REF_NAME#v}"
       - if: ${{ endsWith(matrix.target, '-musl') }}
         run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
       - run: cargo build --release --locked --target "$TARGET"
@@ -188,14 +227,18 @@ jobs:
           echo "${CYCLONEDX_SHA256}  $RUNNER_TEMP/$name.tar.xz" | sha256sum --check --strict
           tar -xJf "$RUNNER_TEMP/$name.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - if: ${{ contains(github.ref_name, '-v') }}
+        run: .github/scripts/set-version.sh "${GITHUB_REF_NAME#v}"
       - name: Generate the SBOM
         run: |
           version=${GITHUB_REF_NAME#v}
+          cp Cargo.lock "$RUNNER_TEMP/Cargo.lock"
           cargo cyclonedx --format json --spec-version 1.5 --target all \
             --override-filename "coolify_${version}_sbom.cdx"
           mkdir dist
           mv "coolify_${version}_sbom.cdx.json" dist/
-          git diff --exit-code Cargo.lock
+          # cargo-cyclonedx must not change the dependencies.
+          cmp Cargo.lock "$RUNNER_TEMP/Cargo.lock"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: package-sbom
@@ -288,8 +331,9 @@ jobs:
           done
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           tags="$image:$version"
-          # `latest` moves only on stable releases.
+          # `latest` moves only on stable releases, and `v5` on each build of v5.x.
           if [[ "$version" != *-* ]]; then tags+=$'\n'"$image:latest"; fi
+          if [[ "$version" =~ -(v[0-9]+)\. ]]; then tags+=$'\n'"$image:${BASH_REMATCH[1]}"; fi
           {
             echo "image=$image"
             echo "version=$version"
