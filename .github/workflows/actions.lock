@@ -6,8 +6,6 @@ workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/jactionlint@v2.6.0'
-    '.github/workflows/nightly.yml':
-        - 'actions/checkout@v7.0.1'
     '.github/workflows/release.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/checkout@v7.0.1'

@@ -19,7 +19,7 @@ follows the plan of the Coolify Terraform provider.
 ## Coolify versions
 
 - The CLI supports Coolify **v4.5.3 and newer**. CI runs the live tests on the newest patch of
-  each minor version (v4.5, v4.6, v4.7), and each night on the newest release.
+  each minor version (v4.5, v4.6, v4.7).
 - The oldest supported version is one that the live tests run on (`MINIMUM` in
   `src/versions.rs`). An older patch of the same minor version can have another API.
 - The CLI does not ask for the version before each command: that would cost one more request.
