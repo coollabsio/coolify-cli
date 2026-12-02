@@ -261,12 +261,14 @@ fn rows(value: &Value) -> Option<Vec<Value>> {
         ("file_storages", "file"),
     ] {
         for item in value[key].as_array()? {
-            let mut item = item.clone();
-            item["type"] = Value::String(kind.to_owned());
+            // An item that isn't an object makes the answer unreadable.
+            let mut item = item.as_object()?.clone();
+            item.insert("type".into(), Value::String(kind.to_owned()));
             if kind == "file" {
-                item["host_path"] = item["fs_path"].clone();
+                let path = item.get("fs_path").cloned().unwrap_or_default();
+                item.insert("host_path".into(), path);
             }
-            rows.push(item);
+            rows.push(Value::Object(item));
         }
     }
     Some(rows)
@@ -433,5 +435,7 @@ mod tests {
         assert_eq!(all[1]["type"], "file");
         assert_eq!(all[1]["host_path"], "/data/app.conf");
         assert!(rows(&json!({})).is_none());
+        let odd = json!({"persistent_storages": [true], "file_storages": []});
+        assert!(rows(&odd).is_none());
     }
 }

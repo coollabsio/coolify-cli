@@ -38,6 +38,8 @@ BUG FIXES:
   `app env create` and `<STORAGE>` of `app storage delete`, so `--help`, `llms-full.txt`,
   and the command reference of the Coolify docs showed an empty line.
 * Help pages no longer list the ten styles under `--style`; `coolify style --list` shows them.
+* `storage list` no longer crashes when an item of Coolify's answer isn't an object. It says
+  that it can't read the answer, as for other answers of the wrong shape.
 
 ## 0.1.0-alpha.4 (2026-12-02)
 
