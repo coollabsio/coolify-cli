@@ -1,11 +1,11 @@
-name: Release
+name: Publish a release
 
-# A version tag releases the CLI: the tag is checked, then every check of the CI workflow runs
+# A version tag releases the CLI: the tag is checked, then every check of the Tests and checks workflow runs
 # (unless CI passes for the commit on its branch), then the archives are built, signed, and
 # published. Two kinds of tags (docs/internal/releasing.md):
 #
 # - v2.0.0, v2.0.0-beta.1: a release of main, pushed by scripts/release.sh.
-# - v2.1.0-v5.20261202.1: a build of the v5.x branch. The Builds workflow creates the tag and
+# - v2.1.0-v5.20261202.1: a build of the v5.x branch. The Build a vN.x branch workflow creates the tag and
 #   starts this workflow on it, as a tag that GITHUB_TOKEN pushes starts no workflow.
 on:
   push:
@@ -98,7 +98,7 @@ jobs:
             found { print }
           ' CHANGELOG.md > release-notes.md
           test -s release-notes.md
-      # The CI workflow of this commit, from a push to its branch, passes every check: the same
+      # The Tests and checks workflow of this commit, from a push to its branch, passes every check: the same
       # workflow file on the same code, so the release doesn't run it a second time.
       # scripts/release.sh pushes the commit and the tag together, so that run can still be
       # starting or running: wait for it.
@@ -137,7 +137,7 @@ jobs:
     permissions:
       contents: read
     needs: [plan, ci]
-    # After the CI workflow, or without it when it passed on main.
+    # After the Tests and checks workflow, or without it when it passed on main.
     if: ${{ !cancelled() && needs.plan.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.ci.result) }}
     strategy:
       matrix:

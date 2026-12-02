@@ -12,7 +12,7 @@ This page is for the team. It tells how a change gets to users: change files, re
        │                                         │
        │                       a change on v5.x ─┘
        ▼
- scripts/release.sh 2.0.0 ──► tag v2.0.0 ──► Release workflow ──► GitHub release, image :2.0.0
+ scripts/release.sh 2.0.0 ──► tag v2.0.0 ──► Publish a release ──► GitHub release, image :2.0.0
 ```
 
 | You want to | Do this |
@@ -85,11 +85,11 @@ A release needs a clean tree on `main`, equal to `origin/main`, and at least one
    - shows the commit and asks to push both. Nothing leaves your machine before you say `y`.
      Say no to look at it first. To undo it then: `git tag -d v2.0.0-beta.2 && git reset --hard
      HEAD~1`.
-3. The push starts CI on `main`, and the tag starts the `Release` workflow. The release:
+3. The push starts CI on `main`, and the tag starts the `Publish a release` workflow. The release:
    - refuses a tag that is not on `main`, that differs from the version in `Cargo.toml`, or
      that has no dated section in `CHANGELOG.md`;
    - waits for the CI run of the commit on `main`. When it passes, the release doesn't run CI
-     again. Else the release runs every check of the `CI` workflow itself;
+     again. Else the release runs every check of the `Tests and checks` workflow itself;
    - builds the archives for Linux, macOS, and Windows (x86-64 and ARM64) and the SBOM;
    - signs `checksums.txt` (keyless, with the identity of the workflow at that tag) and checks
      the signature again;
@@ -123,16 +123,16 @@ without its CDN.
 - **Work for Coolify v5 goes to `v5.x`.** Use change files there as on `main`. The builds do not
   remove them; the release after `v5.x` is merged into `main` does.
 - **Merge forward:** each push to `main` merges `main` into every `vN.x` branch
-  ([`merge-forward.yml`](../../.github/workflows/merge-forward.yml)), so they have every fix.
+  ([`Merge main into vN.x`](../../.github/workflows/merge-main.yml)), so they have every fix.
   You do nothing, unless the merge has a conflict: see
   [Workflows](workflows.md#a-merge-forward-has-a-conflict).
 - **No merge back:** `vN.x` is never merged into `main` while Coolify vN is not released.
 
 ### Builds of v5.x
 
-[`builds.yml`](../../.github/workflows/builds.yml) runs on each push to a `vN.x` branch, and
+[`Build a vN.x branch`](../../.github/workflows/build-branch.yml) runs on each push to a `vN.x` branch, and
 after each merge forward into it. It creates a tag such as `v2.1.0-v5.20261202.1` on the
-newest commit and starts the `Release` workflow on it. The release waits for the CI run of
+newest commit and starts the `Publish a release` workflow on it. The release waits for the CI run of
 that commit, then publishes a signed GitHub pre-release with every archive, and moves the
 image tag `:v5` to it. Its text is the change files of the branch.
 

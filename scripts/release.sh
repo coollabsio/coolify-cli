@@ -64,7 +64,7 @@ git commit --quiet -m "chore(release): set the version to $version" \
 git tag -s "$tag" -m "$tag"
 git show --stat --format='%h %s' HEAD
 echo
-read -r -p "Push main and $tag to origin? The tag starts the Release workflow. [y/N] " answer
+read -r -p "Push main and $tag to origin? The tag starts the Publish a release workflow. [y/N] " answer
 if [ "$answer" = y ]; then
 	git push --atomic origin main "$tag"
 else

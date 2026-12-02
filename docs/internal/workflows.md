@@ -7,17 +7,18 @@ and what to do when one fails. [Releasing](releasing.md) tells how releases and 
 
 | Workflow | Runs on | Does |
 | -------- | ------- | ---- |
-| [`CI`](../../.github/workflows/ci.yml) | each push and pull request to `main` and `vN.x`; called by `Release` | every check: see [CI](#ci) |
-| [`Release`](../../.github/workflows/release.yml) | a pushed `v*` tag; started by `Builds` | checks the tag, waits for CI, builds, signs, and publishes a release or a build |
-| [`Merge forward`](../../.github/workflows/merge-forward.yml) | each push to `main` | merges `main` into each `vN.x` branch, then starts `Builds` of that branch |
-| [`Builds`](../../.github/workflows/builds.yml) | each push to `vN.x`; started by `Merge forward` | tags the newest commit of the branch (`v2.1.0-v5.20261202.1`) and starts `Release` on it |
+| [`Tests and checks`](../../.github/workflows/ci.yml) | each push and pull request to `main` and `vN.x`; called by `Publish a release` | every check: see [CI](#ci) |
+| [`Publish a release`](../../.github/workflows/release.yml) | a pushed `v*` tag; started by `Build a vN.x branch` | checks the tag, waits for CI, builds, signs, and publishes a release or a build |
+| [`Merge main into vN.x`](../../.github/workflows/merge-main.yml) | each push to `main` | merges `main` into each `vN.x` branch, then starts `Build a vN.x branch` for that branch |
+| [`Build a vN.x branch`](../../.github/workflows/build-branch.yml) | each push to `vN.x`; started by `Merge main into vN.x` | tags the newest commit of the branch (`v2.1.0-v5.20261202.1`) and starts `Publish a release` on it |
 
-So one push to `main` starts `CI` on `main`, the merge into `v5.x`, and a v5 build.
+So one push to `main` starts `Tests and checks` on `main`, the merge into `v5.x`, and a v5 build.
 
-GitHub starts no workflow for a push or a tag of `GITHUB_TOKEN`. So `Merge forward` starts
-`Builds` itself, and `Builds` starts `Release` itself (`gh workflow run`), and both need the
-`actions: write` permission. A merge that `Merge forward` pushes gets no `CI` run on `v5.x`, so
-the release of its build runs every check of `CI` itself.
+GitHub starts no workflow for a push or a tag of `GITHUB_TOKEN`. So `Merge main into vN.x`
+starts `Build a vN.x branch` itself, and that starts `Publish a release` itself (`gh workflow
+run`), and both need the `actions: write` permission. A merge that `Merge main into vN.x`
+pushes gets no `Tests and checks` run on `v5.x`, so the release of its build runs every check
+itself.
 
 ## CI
 
@@ -101,11 +102,11 @@ The workflow pushes `main` to `chore/merge-main-into-vN.x` and opens a pull requ
    and the next merge forward conflicts again.
 
 The merge of the pull request is a push to `vN.x`, so a build follows. Until it is merged,
-`Merge forward` merges nothing into that branch.
+`Merge main into vN.x` merges nothing into that branch.
 
 ### A build is missing
 
-- Look at the `Builds` run of the branch. "built at … already" means the commit has a build.
-- Start a build by hand: `gh workflow run builds.yml --ref v5.x`.
-- A build that `Release` refused or that failed: see [A release fails](#a-release-fails). The
+- Look at the `Build a vN.x branch` run of the branch. "built at … already" means the commit has a build.
+- Start a build by hand: `gh workflow run build-branch.yml --ref v5.x`.
+- A build that `Publish a release` refused or that failed: see [A release fails](#a-release-fails). The
   next push to the branch makes a new build.

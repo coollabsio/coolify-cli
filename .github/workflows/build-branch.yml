@@ -1,4 +1,4 @@
-name: Builds
+name: Build a vN.x branch
 
 # A pre-release for each new commit on a vN.x branch (the CLI for a coming Coolify major
 # version): v2.1.0-v5.20261202.1. The base is the next minor version after the version of the
@@ -6,7 +6,7 @@ name: Builds
 # of a build stays on its branch, and the install scripts never pick a build unless it is
 # named. docs/internal/releasing.md has the rules.
 #
-# A push by GITHUB_TOKEN starts no workflow, so the Merge forward workflow starts this one
+# A push by GITHUB_TOKEN starts no workflow, so the Merge main into vN.x workflow starts this one
 # after it merges main into a vN.x branch.
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
     name: Tag and release the branch
     permissions:
       contents: write # create the tag
-      actions: write # start the Release workflow on the tag
+      actions: write # start the Publish a release workflow on the tag
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -43,7 +43,7 @@ jobs:
           # The tags, to count the builds of the day.
           fetch-depth: 0
           persist-credentials: false
-      # A tag that GITHUB_TOKEN creates starts no workflow, so the Release workflow is started
+      # A tag that GITHUB_TOKEN creates starts no workflow, so the Publish a release workflow is started
       # on it here. Its signature then has the identity of the tag, as for a release of main.
       - name: Tag the newest commit and start its release
         env:

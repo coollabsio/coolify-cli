@@ -1,4 +1,4 @@
-name: CI
+name: Tests and checks
 
 # Every check of the repository, as jobs of one workflow: format and lint, the tests on
 # three systems, the workflows and scripts, the dependencies, the fuzz tests, and the live
