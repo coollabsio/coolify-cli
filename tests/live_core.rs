@@ -597,10 +597,21 @@ fn audit_log() {
     let name = Live::name("audit");
     let project = live.create(format!("project create --name {name}"));
     live.ok(format!("project delete {project} --yes"));
-    let events = live.json(["audit", "list", "--search", &name, "--per-page", "10"]);
-    let events = events["data"]
-        .as_array()
-        .unwrap_or_else(|| panic!("no data: {events}"));
+    // Coolify can write an event a moment after the change: ask again
+    // until both are there.
+    let mut events = Vec::new();
+    for _ in 0..20 {
+        let list = live.json(["audit", "list", "--search", &name, "--per-page", "10"]);
+        events = list["data"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no data: {list}"))
+            .clone();
+        let has = |action: &str| events.iter().any(|event| event["action"] == action);
+        if has("created") && has("deleted") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
     assert!(
         events.iter().any(|event| event["action"] == "created"),
         "{events:?}"
