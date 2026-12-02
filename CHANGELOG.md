@@ -7,7 +7,15 @@ NOTES:
   `coolify app logs … | grep error` can't send them to the terminal. A color escape is now
   removed as a whole and leaves no `[31m` behind. `--format json` has the log as it is.
 
+* Environment sync reports existing and newly added keys. The JSON `existing` count is also
+  available under its legacy name `changed`. Neither count compares secret values.
+
 BUG FIXES:
+
+* Environment sync checks the selected scope for ambiguous input keys before sending the bulk update.
+* Ambiguous deployment names list candidate UUIDs. Failed deployments point to their build logs.
+* Database backup listing explains an empty schedule. Import startup shows the status command,
+  and a failed restore reports when Coolify supplies no diagnostic output.
 
 * `env get`, `env update`, and `env delete`: a key that is there more than once is not
   guessed. Coolify v4.5 and v4.6 can add a variable twice when two clients add it at the same
