@@ -33,8 +33,9 @@ This page is for the team. It tells how a change gets to users: change files, re
   new major version can.
 - **Pre-releases:** `-alpha.N` for test releases, `-beta.N` before the first release of a
   version, `-rc.N` for a release candidate (`2.0.0-beta.1`, `2.1.0-rc.1`).
-- **Builds** of a `vN.x` branch: `2.1.0-v5.20261202.1` is the next minor version after the
-  version of the branch, the line (`v5`), the date, and a count for that day.
+- **Builds** of a version branch: `2.1.0-v4.8.20261202.1` is the next minor version after the
+  version of the branch, the line (`v4.8`, or `v5` for `v5.x`), the date, and a count for that
+  day.
 - GitHub marks pre-releases and builds as pre-releases, and they never become "Latest". The
   install scripts and `coolify update` take a pre-release only when there is no stable release
   yet, or when you give its version. They never take a build unless you give its version.
@@ -115,26 +116,35 @@ without its CDN.
 
 | Branch | Takes | Releases |
 | ------ | ----- | -------- |
-| `main` | everything for the Coolify versions that are out (v4) | releases with `scripts/release.sh` |
+| `main` | everything for the Coolify versions that are out (v4.7 and older) | releases with `scripts/release.sh` |
+| `v4.8.x` | the commands and changes for the coming Coolify v4.8 | a build for each new commit |
 | `v5.x` | the commands and changes for Coolify v5 | a build for each new commit |
 
-- **Work for Coolify v4 goes to `main`.** Do not commit a fix to `v5.x` that `main` needs too:
-  commit it to `main`, and the merge forward brings it to `v5.x`.
-- **Work for Coolify v5 goes to `v5.x`.** Use change files there as on `main`. The builds do not
-  remove them; the release after `v5.x` is merged into `main` does.
-- **Merge forward:** each push to `main` merges `main` into every `vN.x` branch
-  ([`Merge main into vN.x`](../../.github/workflows/merge-main.yml)), so they have every fix.
-  You do nothing, unless the merge has a conflict: see
+A version branch is `vN.M.x` for a coming minor version of Coolify, or `vN.x` for a coming
+major version.
+
+- **Work for the Coolify versions that are out goes to `main`.** Do not commit a fix to a
+  version branch that `main` needs too: commit it to `main`, and the merge forward brings it
+  to the version branches.
+- **Work for a coming Coolify version goes to its branch:** v4.8 to `v4.8.x`, v5 to `v5.x`.
+  Use change files there as on `main`. The builds do not remove them; the release after the
+  branch is merged into `main` does.
+- **Merge forward:** each push merges forward through the branches, oldest Coolify version
+  first: `main` into `v4.8.x`, then `v4.8.x` into `v5.x`
+  ([`Merge forward`](../../.github/workflows/merge-main.yml)). So each branch has every fix
+  of the branches before it. You do nothing, unless a merge has a conflict: see
   [Workflows](workflows.md#a-merge-forward-has-a-conflict).
-- **No merge back:** `vN.x` is never merged into `main` while Coolify vN is not released.
+- **No merge back:** a version branch is never merged into `main` while its Coolify is not
+  released.
 
-### Builds of v5.x
+### Builds of a version branch
 
-[`Build a vN.x branch`](../../.github/workflows/build-branch.yml) runs on each push to a `vN.x` branch, and
-after each merge forward into it. It creates a tag such as `v2.1.0-v5.20261202.1` on the
-newest commit and starts the `Publish a release` workflow on it. The release waits for the CI run of
-that commit, then publishes a signed GitHub pre-release with every archive, and moves the
-image tag `:v5` to it. Its text is the change files of the branch.
+[`Build a version branch`](../../.github/workflows/build-branch.yml) runs on each push to a
+version branch, and after each merge forward into it. It creates a tag such as
+`v2.1.0-v4.8.20261202.1` or `v2.1.0-v5.20261202.1` on the newest commit and starts the
+`Publish a release` workflow on it. The release waits for the CI run of that commit, then
+publishes a signed GitHub pre-release with every archive, and moves the image tag of the
+line (`:v4.8`, `:v5`) to it. Its text is the change files of the branch.
 
 - A commit that has a build already gets no second build. While a build waits, a newer push
   replaces it: the newest commit gets the build.
@@ -142,24 +152,27 @@ image tag `:v5` to it. Its text is the change files of the branch.
 
   ```sh
   curl -fsSL https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.sh \
-    | sh -s -- --version 2.1.0-v5.20261202.1
-  docker run --rm ghcr.io/shadowsworkshop/coolify-cli-v2:v5 version
+    | sh -s -- --version 2.1.0-v4.8.20261202.1
+  docker run --rm ghcr.io/shadowsworkshop/coolify-cli-v2:v4.8 version
   ```
 
 - `coolify update` of a build installs the newest build of its branch. A release of `main`
-  never updates to a build, and a build never updates to a release of `main`.
+  never updates to a build, and a build never updates to a release of `main` or of another
+  branch.
 
-### When Coolify v5 is released
+### When the Coolify of a version branch is released
 
-1. Merge `v5.x` into `main` with a merge commit, never a squash.
-2. Release from `main`: the change files of `v5.x` go into that release. The minor or major
-   version follows the changes (2.1.0, or 3.0.0 when a command breaks).
-3. Delete `v5.x`. Its builds stay on the Releases page.
-4. If users of Coolify v4 still need fixes, make a `v4.x` branch from the last commit for v4,
-   as Coolify keeps `v4.x`. `release.sh` then needs a change to release from it.
+1. Merge the branch (`v4.8.x`) into `main` with a merge commit, never a squash.
+2. Release from `main`: the change files of the branch go into that release. The minor or
+   major version follows the changes (2.1.0, or 3.0.0 when a command breaks).
+3. Delete the branch. Its builds stay on the Releases page. The next branches have its work
+   already, through the merge forward.
+4. If users of the older Coolify still need fixes, make a `v4.x` branch from the last commit
+   for it, as Coolify keeps `v4.x`. `release.sh` then needs a change to release from it.
 
-To start the branch for the next major version (`v6.x`), push it from `main`. The merge
-forward and the builds find every branch named `vN.x`; they need no change.
+To start the branch for another coming version (`v4.9.x`, `v6.x`), push it from the branch
+before it (`main`, or the newest version branch below it). The merge forward and the builds
+find every version branch; they need no change.
 
 ## Coolify versions
 

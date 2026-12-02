@@ -1,16 +1,17 @@
-name: Build a vN.x branch
+name: Build a version branch
 
-# A pre-release for each new commit on a vN.x branch (the CLI for a coming Coolify major
-# version): v2.1.0-v5.20261202.1. The base is the next minor version after the version of the
+# A pre-release for each new commit on a version branch (the CLI for a coming Coolify
+# version: vN.x for a major version, vN.M.x for a minor one): v2.1.0-v5.20261202.1, or
+# v2.1.0-v4.8.20261202.1. The base is the next minor version after the version of the
 # branch, so a build sorts after the releases of main and before the next one. `coolify update`
 # of a build stays on its branch, and the install scripts never pick a build unless it is
 # named. docs/internal/releasing.md has the rules.
 #
-# A push by GITHUB_TOKEN starts no workflow, so the Merge main into vN.x workflow starts this one
-# after it merges main into a vN.x branch.
+# A push by GITHUB_TOKEN starts no workflow, so the Merge forward workflow starts this one after
+# it merges into a version branch.
 on:
   push:
-    branches: ['v[0-9]+.x']
+    branches: ['v[0-9]+.x', 'v[0-9]+.[0-9]+.x']
   workflow_dispatch:
 
 # No permission by default: each job names what it needs.
@@ -50,8 +51,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.ref_name }}
         run: |
-          if [[ ! "$BRANCH" =~ ^v([0-9]+)\.x$ ]]; then
-            echo "::error::Builds are for the vN.x branches, not $BRANCH"
+          if [[ ! "$BRANCH" =~ ^v([0-9]+(\.[0-9]+)?)\.x$ ]]; then
+            echo "::error::Builds are for the version branches (vN.x, vN.M.x), not $BRANCH"
             exit 1
           fi
           line="v${BASH_REMATCH[1]}"

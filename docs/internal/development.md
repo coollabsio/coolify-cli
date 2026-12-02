@@ -48,4 +48,4 @@ The CLI pages of the [Coolify docs](https://coolify.io/docs/cli/what-is-the-cool
 
 ## Releases
 
-[Releasing](releasing.md) has the versions, change files, the release steps, the `v5.x` branch and its builds, and the supported Coolify versions.
+[Releasing](releasing.md) has the versions, change files, the release steps, the version branches (`v4.8.x`, `v5.x`) and their builds, and the supported Coolify versions.

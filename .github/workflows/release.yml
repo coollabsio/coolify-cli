@@ -5,8 +5,9 @@ name: Publish a release
 # published. Two kinds of tags (docs/internal/releasing.md):
 #
 # - v2.0.0, v2.0.0-beta.1: a release of main, pushed by scripts/release.sh.
-# - v2.1.0-v5.20261202.1: a build of the v5.x branch. The Build a vN.x branch workflow creates the tag and
-#   starts this workflow on it, as a tag that GITHUB_TOKEN pushes starts no workflow.
+# - v2.1.0-v5.20261202.1, v2.1.0-v4.8.20261202.1: a build of a version branch (v5.x, v4.8.x).
+#   The Build a version branch workflow creates the tag and starts this workflow on it, as a tag
+#   that GITHUB_TOKEN pushes starts no workflow.
 on:
   push:
     tags: ['v*']
@@ -54,7 +55,7 @@ jobs:
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then
             echo "::error::Start a release on a tag, not on $GITHUB_REF"
             exit 1
-          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-v([0-9]+)\.[0-9]{8}\.[0-9]+$ ]]; then
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-v([0-9]+(\.[0-9]+)?)\.[0-9]{8}\.[0-9]+$ ]]; then
             branch="v${BASH_REMATCH[1]}.x"
             build=yes
           elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
@@ -64,7 +65,7 @@ jobs:
             exit 1
           fi
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          # Only commits of main, or of the vN.x branch of a build, are released.
+          # Only commits of main, or of the version branch of a build, are released.
           if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$branch"; then
             echo "::error::$TAG is not on $branch"
             exit 1
@@ -165,7 +166,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup target add "$TARGET"
-      # A build of a vN.x branch gets the version of its tag here.
+      # A build of a version branch gets the version of its tag here.
       - if: ${{ contains(github.ref_name, '-v') }}
         run: .github/scripts/set-version.sh "${GITHUB_REF_NAME#v}"
       - if: ${{ endsWith(matrix.target, '-musl') }}
@@ -331,9 +332,9 @@ jobs:
           done
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           tags="$image:$version"
-          # `latest` moves only on stable releases, and `v5` on each build of v5.x.
+          # `latest` moves only on stable releases, and the line (`v4.8`, `v5`) on each build of its branch.
           if [[ "$version" != *-* ]]; then tags+=$'\n'"$image:latest"; fi
-          if [[ "$version" =~ -(v[0-9]+)\. ]]; then tags+=$'\n'"$image:${BASH_REMATCH[1]}"; fi
+          if [[ "$version" =~ -(v[0-9]+(\.[0-9]+)?)\.[0-9]{8}\. ]]; then tags+=$'\n'"$image:${BASH_REMATCH[1]}"; fi
           {
             echo "image=$image"
             echo "version=$version"

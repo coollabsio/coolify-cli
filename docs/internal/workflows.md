@@ -7,18 +7,19 @@ and what to do when one fails. [Releasing](releasing.md) tells how releases and 
 
 | Workflow | Runs on | Does |
 | -------- | ------- | ---- |
-| [`Tests and checks`](../../.github/workflows/ci.yml) | each push and pull request to `main` and `vN.x`; called by `Publish a release` | every check: see [CI](#ci) |
-| [`Publish a release`](../../.github/workflows/release.yml) | a pushed `v*` tag; started by `Build a vN.x branch` | checks the tag, waits for CI, builds, signs, and publishes a release or a build |
-| [`Merge main into vN.x`](../../.github/workflows/merge-main.yml) | each push to `main` | merges `main` into each `vN.x` branch, then starts `Build a vN.x branch` for that branch |
-| [`Build a vN.x branch`](../../.github/workflows/build-branch.yml) | each push to `vN.x`; started by `Merge main into vN.x` | tags the newest commit of the branch (`v2.1.0-v5.20261202.1`) and starts `Publish a release` on it |
+| [`Tests and checks`](../../.github/workflows/ci.yml) | each push and pull request to `main` and the version branches (`vN.x`, `vN.M.x`); called by `Publish a release` | every check: see [CI](#ci) |
+| [`Publish a release`](../../.github/workflows/release.yml) | a pushed `v*` tag; started by `Build a version branch` | checks the tag, waits for CI, builds, signs, and publishes a release or a build |
+| [`Merge forward`](../../.github/workflows/merge-main.yml) | each push to `main` or a version branch | merges `main` into the oldest version branch, and each version branch into the next (`main` → `v4.8.x` → `v5.x`), then starts `Build a version branch` for each merged branch |
+| [`Build a version branch`](../../.github/workflows/build-branch.yml) | each push to a version branch; started by `Merge forward` | tags the newest commit of the branch (`v2.1.0-v4.8.20261202.1`) and starts `Publish a release` on it |
 
-So one push to `main` starts `Tests and checks` on `main`, the merge into `v5.x`, and a v5 build.
+So one push to `main` starts `Tests and checks` on `main`, the merges into `v4.8.x` and `v5.x`,
+and a build of each.
 
-GitHub starts no workflow for a push or a tag of `GITHUB_TOKEN`. So `Merge main into vN.x`
-starts `Build a vN.x branch` itself, and that starts `Publish a release` itself (`gh workflow
-run`), and both need the `actions: write` permission. A merge that `Merge main into vN.x`
-pushes gets no `Tests and checks` run on `v5.x`, so the release of its build runs every check
-itself.
+GitHub starts no workflow for a push or a tag of `GITHUB_TOKEN`. So `Merge forward` makes
+every merge of the chain in one run, and starts `Build a version branch` itself; that starts
+`Publish a release` itself (`gh workflow run`), and both need the `actions: write` permission.
+A merge that `Merge forward` pushes gets no `Tests and checks` run on its branch, so the release
+of its build runs every check itself.
 
 ## CI
 
@@ -93,20 +94,21 @@ gh run rerun <run id> --failed
 
 ### A merge forward has a conflict
 
-The workflow pushes `main` to `chore/merge-main-into-vN.x` and opens a pull request into
-`vN.x`. Then:
+The workflow pushes the source to `chore/merge-SOURCE-into-TARGET` (for example
+`chore/merge-main-into-v4.8.x`) and opens a pull request into the target. Then:
 
-1. Check out the branch of the pull request, merge `vN.x` into it, and resolve the conflicts.
+1. Check out the branch of the pull request, merge the target into it, and resolve the
+   conflicts.
 2. Push, and let CI pass on the pull request.
 3. Merge the pull request with a **merge commit**, never a squash. A squash loses the merge,
    and the next merge forward conflicts again.
 
-The merge of the pull request is a push to `vN.x`, so a build follows. Until it is merged,
-`Merge main into vN.x` merges nothing into that branch.
+The merge of the pull request is a push to the target, so a build and the next merge forward
+follow. Until it is merged, `Merge forward` merges nothing from that source into the target.
 
 ### A build is missing
 
-- Look at the `Build a vN.x branch` run of the branch. "built at … already" means the commit has a build.
-- Start a build by hand: `gh workflow run build-branch.yml --ref v5.x`.
+- Look at the `Build a version branch` run of the branch. "built at … already" means the commit has a build.
+- Start a build by hand: `gh workflow run build-branch.yml --ref v4.8.x`.
 - A build that `Publish a release` refused or that failed: see [A release fails](#a-release-fails). The
   next push to the branch makes a new build.
