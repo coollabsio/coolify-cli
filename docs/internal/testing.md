@@ -42,6 +42,16 @@ FUZZ_RUNS=3000 cargo test --locked --test fuzz -- --nocapture  # as the Fuzz job
 
 Each test prints its `FUZZ_SEED`. Set that variable to repeat a failed run. For random answers, the fuzz tests also check that no output has the API token, that a secret in any place of an answer never shows without `--show-sensitive`, and that each HTTP status gives its exit code.
 
+## Update
+
+`tests/update.rs` installs releases from a local mirror (`COOLIFY_DOWNLOAD_URL`) into a copy of the CLI: a good archive, a wrong checksum, a wrong version in the archive, signatures, and two updates at once (Linux and macOS).
+
+The `Test` jobs of CI also run [`.github/scripts/test-update.sh`](../../.github/scripts/test-update.sh) on Linux, macOS, and Windows. It builds the CLI of the commit as version 0.0.1 and updates copies of it from the real releases on GitHub: `update --check` must name the latest release, `update` must install it, `update VERSION` must install that version, and an update to a version without a release must fail and change nothing. It needs a published release other than the latest one (0.1.0-alpha.1 in `ci.yml`).
+
+```sh
+.github/scripts/test-update.sh 0.1.0-alpha.1   # changes Cargo.toml and Cargo.lock: run it in a copy
+```
+
 ## Contract test
 
 `tests/contract.rs` runs every command once with every flag and once with only the flags that it needs, against a server that answers from [`openapi/coolify.json`](../../openapi/coolify.json). Each request must be in that schema: the method, the path, each query parameter, and each field of the body. With the answer of the schema, each command must end with success. So a wrong path or field name fails here for every command, also for those that need an account at a cloud provider. The known gaps of the schema are a list in the test, each with its reason.

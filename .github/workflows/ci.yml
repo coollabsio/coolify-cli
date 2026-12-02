@@ -42,8 +42,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets -- -D warnings
 
-  # The tests, then the install script of the system against a release that the job packs
-  # from its own build. One job for both: each macOS job waits for one of few runners.
+  # The tests, the install script of the system against a release that the job packs from its
+  # own build, and `coolify update` against the real releases. One job for all, so macOS
+  # (Blacksmith minutes) builds once.
   test:
     name: Test (${{ matrix.os }})
     permissions:
@@ -120,6 +121,13 @@ jobs:
           } finally {
             Stop-Process -Id $server.Id -Force
           }
+      # The update of this commit: the latest release by default, and a given version. Last,
+      # because it builds the CLI again as version 0.0.1. The token only finds the latest
+      # release; the CLI itself asks GitHub without one, as for a user.
+      - name: Test coolify update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/test-update.sh 0.1.0-alpha.1
 
   workflows:
     name: Lint workflows and scripts
@@ -151,6 +159,7 @@ jobs:
           docker run --rm --volume "$PWD:/mnt:ro"
           koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
           --severity=style scripts/compare.sh .github/scripts/coolify-up.sh .github/scripts/cargo-deny.sh
+          .github/scripts/test-update.sh
 
   # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
   # crate sources (deny.toml). On every run, so a new advisory for a crate that is in
