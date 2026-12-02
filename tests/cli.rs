@@ -67,6 +67,30 @@ fn help_and_usage_errors() {
     }
 }
 
+/// A mistyped flag gets the nearest flag of its command, never a tip to
+/// pass it as a value after `--`.
+#[test]
+fn flag_typos_get_the_nearest_flag() {
+    for (args, tip) in [
+        (&["app", "delete", "x", "--yse"][..], Some("'--yes'")),
+        (&["app", "logs", "x", "--lnies", "5"], Some("'--lines'")),
+        (&["--contxt", "a", "project", "list"], Some("'--context'")),
+        (&["app", "delete", "x", "--zzzz"], None),
+    ] {
+        let output = run(args);
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {said}");
+        assert!(!said.contains("as a value"), "{args:?}: {said}");
+        match tip {
+            Some(tip) => assert!(
+                said.contains(&format!("similar argument exists: {tip}")),
+                "{said}"
+            ),
+            None => assert!(!said.contains("tip:"), "{said}"),
+        }
+    }
+}
+
 #[test]
 fn shell_completion() {
     for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {

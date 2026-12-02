@@ -444,6 +444,85 @@ fn json_requested() -> bool {
 /// its message as it is. A message with control characters is printed
 /// escaped and without color, so an argument (text from a script, for
 /// example) can't steer the terminal.
+/// clap suggests a flag only when it is spelled almost the same, and else
+/// says to pass the word as a value after `--`, which a typo never needs.
+/// This suggests the nearest flag of the command instead (`--yse`: `--yes`),
+/// or nothing.
+fn nearest_flag(mut error: clap::Error) -> clap::Error {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    if error.kind() != ErrorKind::UnknownArgument || error.get(ContextKind::SuggestedArg).is_some()
+    {
+        return error;
+    }
+    if let Some(ContextValue::StyledStrs(tips)) = error.get(ContextKind::Suggested) {
+        let tips: Vec<_> = tips
+            .iter()
+            .filter(|tip| !tip.to_string().contains("as a value, use '--"))
+            .cloned()
+            .collect();
+        error.remove(ContextKind::Suggested);
+        if !tips.is_empty() {
+            error.insert(ContextKind::Suggested, ContextValue::StyledStrs(tips));
+        }
+    }
+    let Some(ContextValue::String(given)) = error.get(ContextKind::InvalidArg) else {
+        return error;
+    };
+    let Some(given) = given.strip_prefix("--") else {
+        return error;
+    };
+    let given = given.split('=').next().unwrap_or(given).to_owned();
+    let mut root = Cli::command();
+    root.build();
+    let mut command = &root;
+    for word in env::args_os().skip(1) {
+        if let Some(sub) = word.to_str().and_then(|w| command.find_subcommand(w)) {
+            command = sub;
+        }
+    }
+    let nearest = command
+        .get_arguments()
+        .filter(|arg| !arg.is_hide_set())
+        .filter_map(|arg| {
+            let long = arg.get_long()?;
+            let names = std::iter::once(long).chain(arg.get_all_aliases().unwrap_or_default());
+            names.map(|name| (distance(&given, name), long)).min()
+        })
+        .min();
+    if let Some((far, long)) = nearest
+        && (far == 1 || (far == 2 && given.len() >= 5))
+    {
+        error.insert(
+            ContextKind::SuggestedArg,
+            ContextValue::String(format!("--{long}")),
+        );
+    }
+    error
+}
+
+/// The edits from `a` to `b`: a letter added, removed, changed, or two
+/// letters side by side swapped.
+fn distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut d = vec![vec![0; b.len() + 1]; a.len() + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    d[0] = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let change = usize::from(a[i - 1] != b[j - 1]);
+            d[i][j] = (d[i - 1][j] + 1)
+                .min(d[i][j - 1] + 1)
+                .min(d[i - 1][j - 1] + change);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                d[i][j] = d[i][j].min(d[i - 2][j - 2] + 1);
+            }
+        }
+    }
+    d[a.len()][b.len()]
+}
+
 fn parse_error(error: &clap::Error) -> ! {
     let text = error.render().to_string();
     let safe: Vec<String> = text.split('\n').map(ui::safe).collect();
@@ -466,8 +545,8 @@ fn parse_error(error: &clap::Error) -> ! {
 }
 
 fn main() -> ExitCode {
-    let cli =
-        Cli::try_parse_from(arguments(env::args_os())).unwrap_or_else(|error| parse_error(&error));
+    let cli = Cli::try_parse_from(arguments(env::args_os()))
+        .unwrap_or_else(|error| parse_error(&nearest_flag(error)));
     let json = cli.format != Format::Table;
     if cli.format == Format::Pretty {
         ui::set_pretty();

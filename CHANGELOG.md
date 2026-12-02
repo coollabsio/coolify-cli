@@ -7,6 +7,11 @@ FEATURES:
   stdin, so `--value -` of the same command still gets the rest; at a terminal it asks for
   the token, hidden. The saved token does not change.
 
+BUG FIXES:
+
+* A mistyped flag gets the nearest flag of its command (`--yse`: `--yes`). clap's tip to pass
+  it as a value after `--` is gone.
+
 ## 0.1.0-alpha.4 (2026-12-02)
 
 NOTES:
