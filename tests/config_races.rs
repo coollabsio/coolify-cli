@@ -214,8 +214,8 @@ fn one_name_added_many_times_is_there_once() {
 }
 
 /// Four commands change different parts of the config at the same moment,
-/// again and again: the address of a context, its token, the token of
-/// another context, and the active context. Each change is there after
+/// again and again: the address of a context (on its host, so it keeps its
+/// token), its token, the token of another context, and the active context. Each change is there after
 /// each round.
 #[test]
 fn changes_of_different_parts_are_all_kept() {
@@ -224,7 +224,7 @@ fn changes_of_different_parts_are_all_kept() {
         let active = if round % 2 == 0 { "second" } else { "first" };
         let commands = vec![
             words(&format!(
-                "context update second --url https://round-{round}.invalid"
+                "context update second --url https://two.invalid/round-{round}"
             )),
             words(&format!("context update second --token second-{round}")),
             words(&format!("context update first --token first-{round}")),
@@ -244,7 +244,7 @@ fn changes_of_different_parts_are_all_kept() {
         let second = context(&doc, "second");
         assert_eq!(
             second["fqdn"],
-            format!("https://round-{round}.invalid").as_str()
+            format!("https://two.invalid/round-{round}").as_str()
         );
         assert_eq!(second["token"], format!("second-{round}").as_str());
         assert_eq!(second["extra"]["enabled"], true);

@@ -72,7 +72,7 @@ coolify server remove UUID --yes
 | `context add NAME URL TOKEN` | **Breaking:** `context add --name NAME --url URL --token -` (the token from stdin). At a terminal, `context add` asks for each value and checks the address and the token first. The new context always becomes the active one, so `--default` (`-d`) is gone. A name that exists is an error, so `--force` (`-f`) is gone too: use `context update` or `context delete` first. |
 | `context set-token NAME TOKEN` | **Breaking:** `context set-token NAME --token -`, or no `--token` at a terminal to type it hidden. v2 checks the new token before it saves it. |
 | `context delete NAME` | **Breaking:** it asks first, because the saved token is deleted too. Without a terminal it needs `--yes`. |
-| `context update NAME --name --url --token` | Same flags. `--token -` reads stdin. Short flags (`-n`, `-u`, `-t`) are not available. |
+| `context update NAME --name --url --token` | Same flags. `--token -` reads stdin. Short flags (`-n`, `-u`, `-t`) are not available. **Breaking:** `--url` with a new host needs `--token` too; v1 kept the old token and sent it to the new host. |
 | `context use`, `set-default` | Same. Without a name at a terminal, `use` lets you pick from a list. |
 | `context get`, `list`, `verify`, `version` | Same. |
 

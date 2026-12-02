@@ -283,7 +283,7 @@ Examples:
         /// The new name.
         #[arg(long = "name")]
         new_name: Option<String>,
-        /// The new address.
+        /// The new address. A new host needs its own token too (--token)
         #[arg(long)]
         url: Option<String>,
         /// The new API token, or `-` to read it from stdin (at a terminal,

@@ -291,6 +291,8 @@ fn json_warnings_are_not_errors() {
         "first",
         "--url",
         "http://203.0.113.7",
+        "--token",
+        "t",
         "--insecure",
         "--format",
         "json",

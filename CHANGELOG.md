@@ -21,6 +21,9 @@ BUG FIXES:
   guessed. Coolify v4.5 and v4.6 can add a variable twice when two clients add it at the same
   moment (v4.7.10 refuses the second one). The command now names the UUID of each one and
   changes nothing; `env delete` with a UUID removes the one that is not wanted.
+* `context update --url`: a new host needs its own token (`--token`). Before, the token of the
+  old address stayed, and the next command sent it to the new host without a check. The same
+  host with another scheme, path, or letter case keeps its token.
 * `context set-token`: the token is not saved when another command changed the address of the
   context while the token was checked. The token was checked for the old address, and it
   would be sent to the new one.

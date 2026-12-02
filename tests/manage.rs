@@ -85,6 +85,12 @@ fn update_changes_only_what_is_given() {
             3,
             "There's no context called nope.",
         ),
+        // The token is for c.example.com: it doesn't go to another host.
+        (
+            vec!["context", "update", "prod", "--url", "d.example.com"],
+            3,
+            "prod has a token for c.example.com, not for d.example.com.",
+        ),
     ] {
         let mut args = args;
         args.extend(["--format", "json"]);
@@ -95,6 +101,31 @@ fn update_changes_only_what_is_given() {
         }
     }
     assert_eq!(fs::read(&f.path).unwrap(), before);
+
+    // The same host with another path or letter case keeps the token. A
+    // new host works with its own token.
+    let out = f.run(&[
+        "context",
+        "update",
+        "prod",
+        "--url",
+        "https://C.example.com/",
+    ]);
+    assert!(out.status.success(), "{:?}", out.stderr);
+    assert_eq!(f.read()["instances"][1]["token"], "new-secret");
+    let out = f.run(&[
+        "context",
+        "update",
+        "prod",
+        "--url",
+        "d.example.com",
+        "--token",
+        "d-secret",
+    ]);
+    assert!(out.status.success(), "{:?}", out.stderr);
+    let row = &f.read()["instances"][1];
+    assert_eq!(row["fqdn"], "https://d.example.com");
+    assert_eq!(row["token"], "d-secret");
 }
 
 #[test]

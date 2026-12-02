@@ -66,7 +66,7 @@ Usage: coolify context update [OPTIONS] <--name <NEW_NAME>|--url <URL>|--token <
 
   <NAME>  Context name (required)
   --name <NEW_NAME>  The new name
-  --url <URL>  The new address
+  --url <URL>  The new address. A new host needs its own token too (--token)
   --token <TOKEN>  The new API token, or `-` to read it from stdin (at a terminal, to type it hidden)
 
 ## coolify context set-token

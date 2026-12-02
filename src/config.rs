@@ -289,6 +289,19 @@ impl Config {
                 ))
                 .hint("Nothing was saved. Run the command again."));
             }
+            // A token belongs to one Coolify. A new host with the old token
+            // would send the token to a server that it wasn't made for.
+            if let Some(url) = &edit.url
+                && edit.token.is_none()
+                && !crate::api::host_of(url).eq_ignore_ascii_case(&crate::api::host_of(&row.fqdn))
+            {
+                return Err(Error::config(format!(
+                    "{name} has a token for {}, not for {}.",
+                    crate::api::host_of(&row.fqdn),
+                    crate::api::host_of(url)
+                ))
+                .hint("Give the token of the new address too, with --token. Nothing was saved."));
+            }
             if let Some(new) = edit.name {
                 row.name = new;
             }
