@@ -17,7 +17,7 @@ set -euo pipefail
 
 pinned="${1:?a published version other than the latest, such as 0.1.0-alpha.1}"
 # The same repository as REPO in src/update.rs.
-repo=ShadowArcanist/coolify-cli-v2
+repo=ShadowsWorkshop/coolify-cli-v2
 exe=coolify
 if [ "${RUNNER_OS:-}" = Windows ]; then
 	exe=coolify.exe
