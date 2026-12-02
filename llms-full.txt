@@ -2338,7 +2338,7 @@ Create a database. Without password flags, Coolify generates them
 
 Usage: coolify database create [OPTIONS] --server-uuid <SERVER_UUID> --project-uuid <PROJECT_UUID> <--environment-name <ENVIRONMENT_NAME>|--environment-uuid <ENVIRONMENT_UUID>> <ENGINE>
 
-  <ENGINE>  The database engine (required; values: postgresql, clickhouse, dragonfly, redis, keydb, mariadb, mysql, mongodb, sqlite)
+  <ENGINE>  The database engine (required; values: postgresql, clickhouse, influxdb, dragonfly, redis, keydb, mariadb, mysql, mongodb, sqlite)
   --server-uuid <SERVER_UUID>  The server to deploy to (required)
   --project-uuid <PROJECT_UUID>  The project (required)
   --environment-name <ENVIRONMENT_NAME>  The environment, by name
@@ -2368,6 +2368,11 @@ Usage: coolify database create [OPTIONS] --server-uuid <SERVER_UUID> --project-u
   --postgres-conf <FILE>  A postgresql.conf file, or `-` for stdin
   --clickhouse-admin-user <CLICKHOUSE_ADMIN_USER>  The ClickHouse admin user
   --clickhouse-admin-password <CLICKHOUSE_ADMIN_PASSWORD>  The ClickHouse admin password
+  --influxdb-admin-user <INFLUXDB_ADMIN_USER>  The InfluxDB admin user
+  --influxdb-admin-password <INFLUXDB_ADMIN_PASSWORD>  The InfluxDB admin password
+  --influxdb-admin-token <INFLUXDB_ADMIN_TOKEN>  The InfluxDB admin API token
+  --influxdb-org <INFLUXDB_ORG>  The first InfluxDB organization
+  --influxdb-bucket <INFLUXDB_BUCKET>  The first InfluxDB bucket
   --dragonfly-password <DRAGONFLY_PASSWORD>  The DragonFly password
   --redis-password <REDIS_PASSWORD>  The Redis password
   --redis-conf <FILE>  A redis.conf file, or `-` for stdin
@@ -2428,6 +2433,11 @@ Usage: coolify database update [OPTIONS] <UUID>
   --postgres-conf <FILE>  A postgresql.conf file, or `-` for stdin
   --clickhouse-admin-user <CLICKHOUSE_ADMIN_USER>  The ClickHouse admin user
   --clickhouse-admin-password <CLICKHOUSE_ADMIN_PASSWORD>  The ClickHouse admin password
+  --influxdb-admin-user <INFLUXDB_ADMIN_USER>  The InfluxDB admin user
+  --influxdb-admin-password <INFLUXDB_ADMIN_PASSWORD>  The InfluxDB admin password
+  --influxdb-admin-token <INFLUXDB_ADMIN_TOKEN>  The InfluxDB admin API token
+  --influxdb-org <INFLUXDB_ORG>  The first InfluxDB organization
+  --influxdb-bucket <INFLUXDB_BUCKET>  The first InfluxDB bucket
   --dragonfly-password <DRAGONFLY_PASSWORD>  The DragonFly password
   --redis-password <REDIS_PASSWORD>  The Redis password
   --redis-conf <FILE>  A redis.conf file, or `-` for stdin

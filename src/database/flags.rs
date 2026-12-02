@@ -89,6 +89,21 @@ pub struct CreateFields {
     /// The ClickHouse admin password.
     #[arg(long)]
     pub clickhouse_admin_password: Option<String>,
+    /// The InfluxDB admin user.
+    #[arg(long)]
+    pub influxdb_admin_user: Option<String>,
+    /// The InfluxDB admin password.
+    #[arg(long)]
+    pub influxdb_admin_password: Option<String>,
+    /// The InfluxDB admin API token.
+    #[arg(long)]
+    pub influxdb_admin_token: Option<String>,
+    /// The first InfluxDB organization.
+    #[arg(long)]
+    pub influxdb_org: Option<String>,
+    /// The first InfluxDB bucket.
+    #[arg(long)]
+    pub influxdb_bucket: Option<String>,
     /// The DragonFly password.
     #[arg(long)]
     pub dragonfly_password: Option<String>,
@@ -206,6 +221,23 @@ impl CreateFields {
             "clickhouse_admin_password",
             self.clickhouse_admin_password.as_ref(),
         );
+        put(
+            body,
+            "influxdb_admin_user",
+            self.influxdb_admin_user.as_ref(),
+        );
+        put(
+            body,
+            "influxdb_admin_password",
+            self.influxdb_admin_password.as_ref(),
+        );
+        put(
+            body,
+            "influxdb_admin_token",
+            self.influxdb_admin_token.as_ref(),
+        );
+        put(body, "influxdb_org", self.influxdb_org.as_ref());
+        put(body, "influxdb_bucket", self.influxdb_bucket.as_ref());
         put(body, "dragonfly_password", self.dragonfly_password.as_ref());
         put(body, "redis_password", self.redis_password.as_ref());
         if let Some(file) = &self.redis_conf {
@@ -279,6 +311,11 @@ impl CreateFields {
         "postgres_conf",
         "clickhouse_admin_user",
         "clickhouse_admin_password",
+        "influxdb_admin_user",
+        "influxdb_admin_password",
+        "influxdb_admin_token",
+        "influxdb_org",
+        "influxdb_bucket",
         "dragonfly_password",
         "redis_password",
         "redis_conf",
@@ -392,6 +429,21 @@ pub struct UpdateFields {
     /// The ClickHouse admin password.
     #[arg(long)]
     pub clickhouse_admin_password: Option<String>,
+    /// The InfluxDB admin user.
+    #[arg(long)]
+    pub influxdb_admin_user: Option<String>,
+    /// The InfluxDB admin password.
+    #[arg(long)]
+    pub influxdb_admin_password: Option<String>,
+    /// The InfluxDB admin API token.
+    #[arg(long)]
+    pub influxdb_admin_token: Option<String>,
+    /// The first InfluxDB organization.
+    #[arg(long)]
+    pub influxdb_org: Option<String>,
+    /// The first InfluxDB bucket.
+    #[arg(long)]
+    pub influxdb_bucket: Option<String>,
     /// The DragonFly password.
     #[arg(long)]
     pub dragonfly_password: Option<String>,
@@ -549,6 +601,23 @@ impl UpdateFields {
             "clickhouse_admin_password",
             self.clickhouse_admin_password.as_ref(),
         );
+        put(
+            body,
+            "influxdb_admin_user",
+            self.influxdb_admin_user.as_ref(),
+        );
+        put(
+            body,
+            "influxdb_admin_password",
+            self.influxdb_admin_password.as_ref(),
+        );
+        put(
+            body,
+            "influxdb_admin_token",
+            self.influxdb_admin_token.as_ref(),
+        );
+        put(body, "influxdb_org", self.influxdb_org.as_ref());
+        put(body, "influxdb_bucket", self.influxdb_bucket.as_ref());
         put(body, "dragonfly_password", self.dragonfly_password.as_ref());
         put(body, "redis_password", self.redis_password.as_ref());
         if let Some(file) = &self.redis_conf {
@@ -630,6 +699,11 @@ impl UpdateFields {
         "postgres_conf",
         "clickhouse_admin_user",
         "clickhouse_admin_password",
+        "influxdb_admin_user",
+        "influxdb_admin_password",
+        "influxdb_admin_token",
+        "influxdb_org",
+        "influxdb_bucket",
         "dragonfly_password",
         "redis_password",
         "redis_conf",
@@ -659,6 +733,7 @@ pub fn engine_of(key: &str) -> Option<&'static str> {
     [
         ("postgres_", "postgresql"),
         ("clickhouse_", "clickhouse"),
+        ("influxdb_", "influxdb"),
         ("dragonfly_", "dragonfly"),
         ("redis_", "redis"),
         ("keydb_", "keydb"),
@@ -710,6 +785,7 @@ mod tests {
         let engines = [
             "postgresql",
             "clickhouse",
+            "influxdb",
             "dragonfly",
             "redis",
             "keydb",

@@ -175,7 +175,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 - `database` (also `databases`, `db`) keeps `list`, `get`, `create TYPE`, `update`, `delete`, `start`, `stop`, `restart`, `logs`, `move`, `clone`, `run-storage-backup`, `env`, `storage`, and `tag`, with the same arguments and flags.
 - `database get` hides passwords and connection URLs (`internal_db_url`, `external_db_url`) unless `-s` is set.
-- `database create` checks before it sends anything that each engine flag fits the type: `--mysql-user` with `postgresql` is an error, and so is a public SQLite database. Without password flags, Coolify generates the passwords; prefer that to a password in an argument. New: `--postgres-conf`, `--redis-conf`, and the other `--*-conf FILE` flags (`-` reads stdin), and the limits and engine fields of the API.
+- `database create` checks before it sends anything that each engine flag fits the type: `--mysql-user` with `postgresql` is an error, and so is a public SQLite database. Without password flags, Coolify generates the passwords; prefer that to a password in an argument. New: `--postgres-conf`, `--redis-conf`, and the other `--*-conf FILE` flags (`-` reads stdin), and the limits and engine fields of the API. New: the `influxdb` engine and its `--influxdb-*` flags (Coolify v4.8).
 - `database create mongodb` keeps `--mongo-database` and `--mongo-root-password`. **Breaking:** `database create --is-public` needs `--public-port`; without a port, Coolify saved the database as private without an error.
 - `database update` adds the engine fields, health checks, limits, `--is-log-drain-enabled`, and `--set` and `--json`.
 - `database delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks`, and adds `--delete-backups`.
@@ -228,7 +228,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, and `app destinations deploy` need v4.8. On an older Coolify, such a command says which version it needs.
+Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, `app destinations deploy`, and `database create influxdb` need v4.8. On an older Coolify, such a command says which version it needs.
 
 ## Not in v2
 
