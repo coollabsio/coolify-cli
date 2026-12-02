@@ -302,14 +302,20 @@ fn download(agent: &Agent, url: &str, limit: u64) -> Result<Vec<u8>> {
 }
 
 /// The line of a version: `v5` for `2.1.0-v5.20261202.1`, a build of the
-/// `v5.x` branch for a coming Coolify major version. `None` for a release
-/// of `main`.
+/// `v5.x` branch for a coming Coolify major version, and `v4.8` for
+/// `2.1.0-v4.8.20261202.1`, a build of `v4.8.x` for a coming minor
+/// version. `None` for a release of `main`.
 fn line(version: &str) -> Option<&str> {
     let (_, pre) = parse(version)?;
-    pre.first().copied().filter(|part| {
-        part.strip_prefix('v')
-            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
-    })
+    let digits = |n: &str| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit());
+    let major = pre.first()?.strip_prefix('v').filter(|n| digits(n))?;
+    // The date of a build has eight digits; a minor version comes before it.
+    let minor = match pre.as_slice() {
+        [_, minor, _, _] if digits(minor) && minor.len() < 8 => minor.len() + 1,
+        _ => 0,
+    };
+    let start = version.find('-')? + 1;
+    Some(&version[start..=start + major.len() + minor])
 }
 
 /// The newest version in a list of GitHub releases that is on `line`.
@@ -324,7 +330,7 @@ fn newest(releases: &Value, line_of: Option<&str>) -> Option<String> {
 }
 
 /// The latest stable release, or the newest pre-release if there is no
-/// stable release yet (as the install scripts choose). A build of a `vN.x`
+/// stable release yet (as the install scripts choose). A build of a version
 /// branch gets the newest build of that branch.
 fn latest(agent: &Agent) -> Result<String> {
     let api = format!("https://api.github.com/repos/{REPO}/releases");
@@ -610,6 +616,7 @@ mod tests {
     #[test]
     fn an_update_stays_on_its_line() {
         assert_eq!(line("2.1.0-v5.20261202.1"), Some("v5"));
+        assert_eq!(line("2.1.0-v4.8.20261202.1"), Some("v4.8"));
         for other in [
             "2.0.0",
             "2.0.0-beta.1",
@@ -624,6 +631,8 @@ mod tests {
             {"tag_name": "v2.1.0-v5.20261202.2"},
             {"tag_name": "v2.0.0-beta.2"},
             {"tag_name": "v2.1.0-v6.20261203.1"},
+            {"tag_name": "v2.1.0-v5.1.20261204.1"},
+            {"tag_name": "v2.1.0-v4.8.20261203.1"},
             {"tag_name": "v2.0.0-beta.1"},
             {"tag_name": "nightly"},
         ]);
@@ -631,6 +640,10 @@ mod tests {
         assert_eq!(
             newest(&releases, Some("v5")).as_deref(),
             Some("2.1.0-v5.20261203.1")
+        );
+        assert_eq!(
+            newest(&releases, Some("v4.8")).as_deref(),
+            Some("2.1.0-v4.8.20261203.1")
         );
         assert_eq!(newest(&releases, Some("v7")), None);
         assert_eq!(newest(&json!({"message": "x"}), None), None);
