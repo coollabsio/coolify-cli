@@ -52,9 +52,6 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-24.04, asset: linux_amd64}
-          # macos-latest, not one macOS version: GitHub fills it from its
-          # largest pool of runners, so the job doesn't wait for a free one.
-          # jactionlint ignore=mutable-runner-label
           - {os: blacksmith-6vcpu-macos-26, asset: darwin_arm64}
           - {os: windows-2025, asset: windows_amd64}
     runs-on: ${{ matrix.os }}
