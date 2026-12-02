@@ -18,10 +18,19 @@ follows the plan of the Coolify Terraform provider.
 
 ## Coolify versions
 
-- The CLI supports Coolify **v4.5.3 and newer**. CI runs the live tests on the newest patch of
-  each minor version (v4.5, v4.6, v4.7).
+- The CLI supports the **three newest minor versions** of Coolify v4, now v4.5, v4.6, and v4.7:
+  Coolify **v4.5.3 and newer**. CI runs the live tests on the newest patch of each of them.
 - The oldest supported version is one that the live tests run on (`MINIMUM` in
-  `src/versions.rs`). An older patch of the same minor version can have another API.
+  `src/versions.rs`). An older patch of the same minor version can have another API. A lint
+  step of CI checks that `MINIMUM` is the oldest version of the live test matrix, and that the
+  matrix has at most three minor versions.
+- **A new minor version of Coolify** (v4.8.0) goes into the matrix of the live job in
+  `ci.yml`, and the oldest minor version (v4.5) goes out. `MINIMUM` becomes the oldest version
+  of the matrix, and a `note` change file says which versions the CLI now supports. The unit
+  tests of `src/versions.rs` then fail for each command that needed a version below the new
+  `MINIMUM`: remove those lines, as every supported Coolify has the command.
+- **A new patch** (v4.7.11) replaces the patch of its minor version in the matrix. For the
+  oldest minor version, `MINIMUM` moves with it.
 - The CLI does not ask for the version before each command: that would cost one more request.
   When a command fails on a Coolify that is too old for it, the CLI reads the version once and
   says which version the command needs.

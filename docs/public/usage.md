@@ -209,7 +209,7 @@ A failed command says what went wrong in plain words on stderr, for example `Tha
 
 ## Coolify versions
 
-The CLI supports Coolify v4.5.3 and newer. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, and Gitea apps, image scanning, and `server host-key` with v4.7. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
+The CLI supports Coolify v4.5.3 and newer: the three newest minor versions of Coolify v4. When Coolify releases a new minor version, a new CLI release supports it, and the oldest one leaves. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, and Gitea apps, image scanning, and `server host-key` with v4.7. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
 
 ## AI agents
 

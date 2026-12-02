@@ -177,6 +177,23 @@ jobs:
             fi
           done
           exit "$missing"
+      # docs/internal/releasing.md: the CLI supports the three newest Coolify minor versions, and
+      # the oldest version that it supports is one that the live tests run on.
+      - name: The live tests run on the supported Coolify versions
+        run: |
+          versions="$(sed -n 's/^ *coolify: \[\(.*\)\]$/\1/p' .github/workflows/ci.yml | tr -d ' v' | tr ',' '\n' | sort -V)"
+          oldest="$(head -n 1 <<< "$versions")"
+          minors="$(cut -d. -f1,2 <<< "$versions" | sort -u | wc -l)"
+          minimum="$(sed -n 's/^pub const MINIMUM: Version = (\([0-9]*\), \([0-9]*\), \([0-9]*\));$/\1.\2.\3/p' src/versions.rs)"
+          echo "Live tests on: $(tr '\n' ' ' <<< "$versions")(MINIMUM $minimum)"
+          if [ "$oldest" != "$minimum" ]; then
+            echo "::error file=src/versions.rs::MINIMUM is $minimum, but the oldest Coolify of the live tests is $oldest"
+            exit 1
+          fi
+          if [ "$minors" -gt 3 ]; then
+            echo "::error file=.github/workflows/ci.yml::The live tests run on $minors Coolify minor versions; the CLI supports three"
+            exit 1
+          fi
       # The image is pinned by digest. Update the tag and the digest together.
       - name: shellcheck
         run: >-
@@ -221,9 +238,10 @@ jobs:
         # other. Starting Coolify takes about a minute, so the short groups share one job.
         # Each job runs about two or three minutes of tests. A new file: add it to a group.
         group: [inputs, apps, services databases, core servers access races backups]
-        # The newest patch of each Coolify minor version that the CLI supports
-        # (docs/internal/releasing.md), and the commit of that release. A new Coolify version:
-        # a new line in both lists.
+        # The newest patch of each Coolify minor version that the CLI supports: the three newest
+        # minor versions (docs/internal/releasing.md), and the commit of each release. The
+        # oldest one is MINIMUM in src/versions.rs. A new minor version replaces the oldest one,
+        # in both lists.
         coolify: [v4.5.3, v4.6.0, v4.7.10]
         include:
           - {coolify: v4.5.3, commit: 70c1bcb1381de7d42fd290e6cd50bf9a5bcf714d}
