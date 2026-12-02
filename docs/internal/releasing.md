@@ -53,20 +53,25 @@ change. `CHANGELOG.md` gets the entries only at a release, so branches never con
 Do not edit `CHANGELOG.md` by hand.
 
 ```sh
-scripts/change.sh fix storage-list "\`storage list\` no longer crashes when ..."
+scripts/change.sh fix storage-list "\`storage list\` crashed when ..."
 scripts/change.sh --notes    # the entries of the next release, as CHANGELOG.md will show them
 ```
 
-The type is the section: `note` (NOTES), `breaking` (BREAKING CHANGES), `feature` (FEATURES),
-or `fix` (BUG FIXES). Write the text for a user, and wrap it at 95 columns. The script writes
-a file such as `.changes/20261202152403-storage-list.md`:
+The type is the section: `breaking` (Breaking changes), `note` (Notes), `feature` (Added), or
+`fix` (Fixed). Write as Coolify's release notes do: one short line for a user, then a line
+that starts with `- ` for each detail. A fix says what was wrong, in the past tense. Wrap the
+lines at 95 columns: the notes join them again, because GitHub shows each line break of a
+release. The script writes a file such as `.changes/20261202152403-storage-list.md`:
 
 ```markdown
 ---
 type: fix
 ---
-`storage list` no longer crashes when ...
+`storage list` crashed when an item of Coolify's answer wasn't an object
+- It now says that it can't read the answer, as for other answers of the wrong shape
 ```
+
+`CHANGELOG.md` has `###` sections under each version; the GitHub release shows them as `##`.
 
 You can edit the file before the release. A change of behavior from the Go CLI also goes into
 [the migration guide](../public/migrating.md).

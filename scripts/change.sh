@@ -6,9 +6,11 @@
 #   scripts/change.sh TYPE NAME TEXT   # add .changes/<time>-NAME.md
 #   scripts/change.sh --notes          # print the entries of the next release
 #
-# TYPE is the section of CHANGELOG.md: note (NOTES), breaking (BREAKING CHANGES), feature
-# (FEATURES), or fix (BUG FIXES). TEXT is the entry, as a user reads it, in Markdown; wrap it
-# at 95 columns. The entries of a section keep the order of their file names.
+# TYPE is the section of CHANGELOG.md: breaking (Breaking changes), note (Notes), feature
+# (Added), or fix (Fixed). TEXT is the entry, as a user reads it, in Markdown: one short line,
+# then a line that starts with "- " for each detail. Wrap the lines at 95 columns; the notes
+# join them again, because GitHub shows each line break of a release. The entries of a section
+# keep the order of their file names.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -16,7 +18,7 @@ if [ "${1:-}" = --notes ]; then
 	exec python3 -I - <<'PY'
 import pathlib, sys
 
-sections = {"note": "NOTES:", "breaking": "BREAKING CHANGES:", "feature": "FEATURES:", "fix": "BUG FIXES:"}
+sections = {"breaking": "Breaking changes", "note": "Notes", "feature": "Added", "fix": "Fixed"}
 entries = {kind: [] for kind in sections}
 for path in sorted(pathlib.Path(".changes").glob("*.md")):
     lines = path.read_text().strip().splitlines()
@@ -31,8 +33,20 @@ for path in sorted(pathlib.Path(".changes").glob("*.md")):
         body.pop(0)
     if lines[:1] != ["---"] or not end or kind not in sections or not body:
         sys.exit(f"{path}: needs '---', 'type: {'|'.join(sections)}', '---', then the text")
-    entries[kind].append("* " + "\n".join(["  " + line if line else "" for line in body])[2:])
-print("\n\n".join(title + "\n\n" + "\n".join(entries[kind]) for kind, title in sections.items() if entries[kind]))
+    # The first lines are the entry, each "- " line starts a detail, and the other lines
+    # continue the line before them.
+    entry, details = [], []
+    for line in filter(None, (line.strip() for line in body)):
+        if line.startswith("- "):
+            details.append(line[2:])
+        elif details:
+            details[-1] += " " + line
+        else:
+            entry.append(line)
+    if not entry:
+        sys.exit(f"{path}: needs one line before its details")
+    entries[kind].append("- " + " ".join(entry) + "".join("\n  - " + d for d in details))
+print("\n\n".join(f"### {title}\n\n" + "\n".join(entries[kind]) for kind, title in sections.items() if entries[kind]))
 PY
 fi
 
