@@ -276,7 +276,21 @@ pub fn llms_full(root: &Command) -> String {
     let mut out = String::from(
         "# Coolify CLI: every command\n\n> Made by `coolify docs llms` from the command definitions.\n",
     );
-    for page in pages(root) {
+    let pages = pages(root);
+    // The connection flags are on most commands, so only the root lists
+    // them, with the global flags.
+    let connection = |a: &&Arg| matches!(a.get_id().as_str(), "context" | "insecure" | "api_token");
+    let connection_flags: Vec<&Arg> = pages
+        .iter()
+        .map(|page| {
+            args(page)
+                .into_iter()
+                .filter(connection)
+                .collect::<Vec<_>>()
+        })
+        .find(|flags| !flags.is_empty())
+        .unwrap_or_default();
+    for page in &pages {
         let _ = write!(
             out,
             "\n## {}\n\n{}\n\nUsage: {}\n",
@@ -284,11 +298,10 @@ pub fn llms_full(root: &Command) -> String {
             about(page.command),
             usage(page.command, &page.name)
         );
-        // The connection flags are on most commands; the head names them once.
-        let args: Vec<&Arg> = args(&page)
-            .into_iter()
-            .filter(|a| !matches!(a.get_id().as_str(), "context" | "insecure" | "api_token"))
-            .collect();
+        let mut args: Vec<&Arg> = args(page).into_iter().filter(|a| !connection(a)).collect();
+        if page.name == "coolify" {
+            args.extend(&connection_flags);
+        }
         if !args.is_empty() {
             out.push('\n');
             for arg in args {

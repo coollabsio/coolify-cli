@@ -10,6 +10,8 @@ FEATURES:
   `restart`: the command ends with the deployments. It exits with 1 when one fails or is
   cancelled, and the error names its build log command. `--timeout SECONDS` stops the wait
   with exit code 1; the deployment goes on.
+* `llms-full.txt` lists `--context`, `--insecure`, and `--token` once, in the section of
+  `coolify`, with the global flags. The Coolify docs make their global options page from it.
 * `--tail` is another name for `--lines` on the logs commands, as in `docker logs`.
 * `app create dockerimage` and `app update` take both names of the image flags:
   `--docker-registry-image-name` or `--docker-image`, and `--docker-registry-image-tag` or
