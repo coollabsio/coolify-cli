@@ -643,7 +643,8 @@ fn export(path: String, output: Option<PathBuf>, api: &ApiArgs, ui: Ui) -> Resul
         .ok()
         .filter(|text| serde_json::from_str::<Value>(text).is_ok_and(|v| v.is_object()))
         .ok_or_else(|| resource::unreadable(&label))?;
-    let file = indent(text);
+    // JSON keeps DEL and the C1 controls as they are; a terminal acts on them.
+    let file = crate::ui::json_escaped(&indent(text));
     let Some(output) = output else {
         crate::ui::write_text(&file);
         return Ok(());

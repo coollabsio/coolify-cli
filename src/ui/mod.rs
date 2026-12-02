@@ -376,7 +376,7 @@ pub fn write_out(args: std::fmt::Arguments) {
 /// JSON text with the characters that JSON leaves as they are, but a
 /// terminal acts on (DEL, the C1 controls, bidi overrides), written as
 /// `\u` escapes. The JSON stays valid and means the same.
-fn json_escaped(text: &str) -> String {
+pub fn json_escaped(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         let bidi = matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');

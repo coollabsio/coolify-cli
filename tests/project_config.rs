@@ -33,6 +33,15 @@ fn export_is_the_file_of_coolify_indented() {
         "{\n    \"version\": 1,\n    \"resources\": {\n        \"web\": {\n            \"image\": \"ghcr.io/acme/web\",\n            \"ports\": []\n        }\n    },\n    \"$schema\": \"x\"\n}\n"
     );
 
+    // A control character that JSON keeps as it is gets a \u escape.
+    let (out, _, _) = exchange(
+        &["config", "export", "e1"],
+        "",
+        "200 OK",
+        "{\"a\u{89}\":\"b\u{7f}\"}",
+    );
+    assert_eq!(stdout(&out), "{\n    \"a\\u0089\": \"b\\u007f\"\n}\n");
+
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("coolify.json");
     let (out, _, _) = exchange(
