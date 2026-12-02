@@ -169,8 +169,13 @@ done
 [ -n "$token" ] || { printf 'Could not create an API token. Last tinker output:\n%s\n' "$tinker_output" >&2; exit 1; }
 
 url="http://localhost:8000"
-curl -fsS --retry 10 --retry-all-errors --retry-delay 3 -H "Authorization: Bearer $token" "$url/api/v1/version" >&2
-echo >&2
+# The tests must run on the version that the job names, not on another image.
+running="$(curl -fsS --retry 10 --retry-all-errors --retry-delay 3 -H "Authorization: Bearer $token" "$url/api/v1/version")"
+if [ "$running" != "${version#v}" ]; then
+	echo "Coolify says it is $running, but the job is for $version." >&2
+	exit 1
+fi
+echo "Coolify $running runs." >&2
 
 # Prove that Coolify's container reaches this runner over SSH with the test key. (Coolify loads
 # the localhost key into its database while it starts and removes the file; sshd's log shows its

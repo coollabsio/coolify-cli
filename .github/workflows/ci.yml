@@ -165,7 +165,7 @@ jobs:
           docker run --rm --volume "$PWD:/mnt:ro"
           koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
           --severity=style scripts/compare.sh .github/scripts/coolify-up.sh .github/scripts/cargo-deny.sh
-          .github/scripts/test-update.sh .github/scripts/fuzz-part.sh
+          .github/scripts/test-update.sh .github/scripts/fuzz-part.sh .github/scripts/coolify-logs.sh
 
   # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
   # crate sources (deny.toml). On every run, so a new advisory for a crate that is in
@@ -274,7 +274,7 @@ jobs:
         run: cargo test --locked --test "live_$GROUP" -- --test-threads=1
       - name: Show the Coolify logs
         if: ${{ failure() }}
-        run: sudo docker logs --tail 300 coolify
+        run: .github/scripts/coolify-logs.sh
 
   # Random arguments, server answers, .env files, and config files, without a Coolify. The
   # test jobs run the same tests with fewer cases on every system; these jobs run many. Each

@@ -107,7 +107,7 @@ jobs:
         run: cargo test --locked --test "live_$GROUP" -- --test-threads=1
       - name: Show the Coolify logs
         if: ${{ failure() }}
-        run: sudo docker logs --tail 300 coolify
+        run: .github/scripts/coolify-logs.sh
 
   # Each job runs every fifth test of tests/fuzz.rs, so the tests run at the same time.
   fuzz:
