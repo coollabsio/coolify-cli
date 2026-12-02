@@ -2,7 +2,7 @@
 # Install the Coolify CLI on Linux or macOS from GitHub releases.
 #
 #   curl -fsSL https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.sh | sh
-#   curl -fsSL .../install.sh | sh -s -- --version 0.1.0-alpha.3 --dir "$HOME/.local/bin"
+#   curl -fsSL .../install.sh | sh -s -- --version 0.1.0-alpha.4 --dir "$HOME/.local/bin"
 #
 # Options (or environment variables):
 #   --version VERSION  COOLIFY_VERSION      Release to install. Default: the latest

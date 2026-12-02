@@ -1,6 +1,6 @@
 [package]
 name = "coolify"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"

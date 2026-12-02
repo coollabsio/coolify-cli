@@ -1,32 +1,46 @@
-## 0.1.0-alpha.4 (Unreleased)
+## 0.1.0-alpha.4 (2026-12-02)
 
 NOTES:
 
 * The logs commands, `--follow` of a deployment, and `database import` print log text without
   escape sequences and other control characters on a pipe too, not only at a terminal, so
-  `coolify app logs … | grep error` can't send them to the terminal. A color escape is now
+  `coolify app logs … | grep error` can't send them to the terminal. A color escape is
   removed as a whole and leaves no `[31m` behind. `--format json` has the log as it is.
+* `env sync` says how many keys of the file were there before and how many are new:
+  `Synced 3 variables: 2 existing, 1 added.` The JSON has `existing` and `added`, and
+  `changed` with the same number as `existing` for scripts that read it. No count compares
+  values.
 
-* Environment sync reports existing and newly added keys. The JSON `existing` count is also
-  available under its legacy name `changed`. Neither count compares secret values.
+FEATURES:
+
+* `context current` shows which Coolify a command will use and why: `--context`, the
+  `COOLIFY_URL` and `COOLIFY_TOKEN` variables, or the active context. It sends no request and
+  never shows the token.
+* `coolify login` is a short name for `context add`. The help of `context add` says where a
+  token comes from in Coolify.
+* With `--format json`, an argument error is one JSON line on stderr too, with the kind
+  `usage` and exit code 2.
 
 BUG FIXES:
 
-* Environment sync checks the selected scope for ambiguous input keys before sending the bulk update.
-* Ambiguous deployment names list candidate UUIDs. Failed deployments point to their build logs.
-* Database backup listing explains an empty schedule. Import startup shows the status command,
-  and a failed restore reports when Coolify supplies no diagnostic output.
-
+* `env sync` refuses a key of the file that is there more than once in Coolify, and sends
+  nothing. Before, the bulk request went out and changed one of them.
 * `env get`, `env update`, and `env delete`: a key that is there more than once is not
   guessed. Coolify v4.5 and v4.6 can add a variable twice when two clients add it at the same
-  moment (v4.7.10 refuses the second one). The command now names the UUID of each one and
-  changes nothing; `env delete` with a UUID removes the one that is not wanted.
+  moment (v4.7.10 refuses the second one). The command names the UUID of each one and changes
+  nothing; `env delete` with a UUID removes the one that is not wanted.
+* `deploy name` with a name that more than one resource has gives the UUID of each one.
+  `deploy get` of a failed deployment gives the command that shows its build log.
+* `database backup list` says when a database has no scheduled backups. `database import
+  start` gives the command to follow the import, and a failed import says when Coolify sent no
+  output about the cause.
 * `context update --url`: a new host needs its own token (`--token`). Before, the token of the
   old address stayed, and the next command sent it to the new host without a check. The same
   host with another scheme, path, or letter case keeps its token.
 * `context set-token`: the token is not saved when another command changed the address of the
   context while the token was checked. The token was checked for the old address, and it
   would be sent to the new one.
+* An error no longer ends with exit code 101 when nothing reads stderr.
 
 ## 0.1.0-alpha.3 (2026-12-01)
 

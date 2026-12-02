@@ -129,7 +129,7 @@ column=3 frame=120ms
        Pick one.
 column=7 frame=150ms
 === cloud unicode=true
- ⛅ Coolify 0.1.0-alpha.3
+ ⛅ Coolify 0.1.0-alpha.4
 ──────────────────────────
 Hey.
 ? Where does it live? › coolify.exa_
@@ -196,7 +196,7 @@ column=2 frame=80ms
   Pick one.
 column=2 frame=80ms
 === emoji unicode=true
-Coolify CLI v0.1.0-alpha.3
+Coolify CLI v0.1.0-alpha.4
 ✨ Hey.
 🌐 Where does it live? › coolify.exa_
 🌐 Where does it live? coolify.example.com
@@ -495,7 +495,7 @@ column=3 frame=120ms
        Pick one.
 column=7 frame=150ms
 === cloud unicode=false
- ~ Coolify 0.1.0-alpha.3
+ ~ Coolify 0.1.0-alpha.4
 -------------------------
 Hey.
 ? Where does it live? > coolify.exa_
@@ -562,7 +562,7 @@ x No context is active.
   Pick one.
 column=2 frame=80ms
 === emoji unicode=false
-Coolify CLI v0.1.0-alpha.3
+Coolify CLI v0.1.0-alpha.4
 * Hey.
 @ Where does it live? > coolify.exa_
 @ Where does it live? coolify.example.com
