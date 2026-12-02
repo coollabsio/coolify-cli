@@ -387,16 +387,21 @@ pub fn run_cli(
 }
 
 /// Calls `check` every 3 seconds until it gives a value.
-pub fn wait_for<T>(what: &str, minutes: u64, mut check: impl FnMut() -> Option<T>) -> T {
+pub fn wait_for<T>(what: &str, minutes: u64, check: impl FnMut() -> Option<T>) -> T {
+    wait_up_to(minutes, check).unwrap_or_else(|| panic!("No {what} after {minutes} minutes."))
+}
+
+/// Calls `check` every 3 seconds until it gives a value, or `None` after
+/// `minutes`.
+pub fn wait_up_to<T>(minutes: u64, mut check: impl FnMut() -> Option<T>) -> Option<T> {
     let start = Instant::now();
     loop {
         if let Some(value) = check() {
-            return value;
+            return Some(value);
         }
-        assert!(
-            start.elapsed() < Duration::from_secs(60 * minutes),
-            "No {what} after {minutes} minutes."
-        );
+        if start.elapsed() >= Duration::from_secs(60 * minutes) {
+            return None;
+        }
         sleep(Duration::from_secs(3));
     }
 }
