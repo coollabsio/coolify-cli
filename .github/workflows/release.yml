@@ -12,6 +12,13 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      line:
+        description: >-
+          The line of a build (v4.8, v5). The Build a version branch workflow sets it; a newer
+          build of the line cancels this one.
+        required: false
+        type: string
 
 # No permission by default: each job names what it needs.
 permissions: {}
@@ -19,9 +26,12 @@ permissions: {}
 # No job reads or writes the Actions cache, so a poisoned entry can't reach a build.
 cache-mode: none
 
+# A build of a version branch: one at a time for each line, and a newer one cancels the older
+# one, which often still waits for CI. `gh release create` publishes only after the upload, so a
+# cancel leaves at most a draft. A release of main is never cancelled.
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{ inputs.line && format('build-{0}', inputs.line) || format('release-{0}', github.ref) }}
+  cancel-in-progress: ${{ inputs.line && true || false }}
 
 defaults:
   run:
