@@ -166,9 +166,12 @@ pub fn run(command: Import, ui: Ui) -> Result<()> {
             file,
             api,
         } => upload_and_print(&api, &format!("/databases/{database}/imports"), &file, ui),
-        Import::Start { database, start } => {
-            begin(&format!("/databases/{database}/imports"), &start, ui)
-        }
+        Import::Start { database, start } => begin(
+            &format!("/databases/{database}/imports"),
+            &format!("database import status {database}"),
+            &start,
+            ui,
+        ),
         Import::Status {
             database,
             activity,
@@ -198,7 +201,12 @@ pub fn run_service(command: ServiceImport, ui: Ui) -> Result<()> {
             service,
             database,
             start,
-        } => begin(&base(&service, &database), &start, ui),
+        } => begin(
+            &base(&service, &database),
+            &format!("service database import status {service} {database}"),
+            &start,
+            ui,
+        ),
         ServiceImport::Status {
             service,
             database,
@@ -366,7 +374,7 @@ fn multipart(
     body
 }
 
-fn begin(base: &str, start: &StartArgs, ui: Ui) -> Result<()> {
+fn begin(base: &str, status_command: &str, start: &StartArgs, ui: Ui) -> Result<()> {
     if start.replace_existing {
         let question = "Drop the matching objects in the database before the restore?";
         resource::confirm(ui, start.yes, "database import start", question)?;
@@ -404,22 +412,21 @@ fn begin(base: &str, start: &StartArgs, ui: Ui) -> Result<()> {
     let request = (Method::POST, base.to_owned(), Some(Value::Object(body)));
     let started = resource::send(client.clone(), &label, ui, request)?;
     let id = started["id"].as_u64();
-    if start.wait.wait
-        && let Some(id) = id
-    {
+    if start.wait.wait {
+        let id = id.ok_or_else(|| {
+            Error::api("Coolify accepted the import but returned no activity ID.")
+                .hint("Check the import in Coolify before starting another restore.")
+        })?;
         return follow(&client, &label, base, id, &start.wait, ui);
     }
     resource::report(ui, &started, "Started the import.");
     if !ui.json()
         && let Some(id) = id
     {
-        if ui.rich() {
-            ui.note(&format!(
-                "Its ID is {id}. Follow it with import status … {id} --wait."
-            ));
-        } else {
+        if !ui.rich() {
             outln!("{id}");
         }
+        eprintln!("Activity ID: {id}. Check status: coolify {status_command} {id} --wait");
     }
     Ok(())
 }
@@ -460,8 +467,15 @@ fn follow(client: &Client, label: &str, base: &str, id: u64, wait: &Wait, ui: Ui
             }
             Ok(())
         } else {
-            Err(Error::api(format!("Import {id} ended as {status}."))
-                .hint("Its output above says why."))
+            let hint = if state["output"]
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty())
+            {
+                "Check the import output for details."
+            } else {
+                "Coolify returned no diagnostic output. Check the database logs before retrying."
+            };
+            Err(Error::api(format!("Import {id} ended as {status}.")).hint(hint))
         };
     }
 }

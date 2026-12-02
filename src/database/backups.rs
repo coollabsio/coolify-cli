@@ -325,7 +325,24 @@ fn list(target: &Target, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;
     let path = format!("/databases/{}/backups", target.uuid);
     let noun = Noun("scheduled backup", "scheduled backups");
-    resource::list(client, &label, ui, &noun, &path, BACKUP_COLUMNS)
+    let value = resource::fetch(
+        client,
+        ui,
+        &format!("Looking up scheduled backups on {label}…"),
+        path,
+    )?;
+    let rows = value
+        .as_array()
+        .ok_or_else(|| resource::unreadable(&label))?;
+    if ui.json() {
+        outln!("{value}");
+    } else {
+        if rows.is_empty() && !ui.rich() {
+            eprintln!("No scheduled backups for this database.");
+        }
+        resource::table(ui, &label, &noun, rows, BACKUP_COLUMNS);
+    }
+    Ok(())
 }
 
 /// What a scheduled backup does; `--format json` has all its fields.

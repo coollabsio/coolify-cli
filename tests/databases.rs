@@ -177,6 +177,12 @@ fn update_delete_and_lifecycle() {
 
 #[test]
 fn scheduled_backups() {
+    let (out, _, _) = call(&["database", "backup", "list", "d1"], "", "200 OK", "[]");
+    assert!(out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("No scheduled backups for this database.")
+    );
+
     let (out, line, _) = call(
         &["database", "backup", "list", "d1"],
         "",

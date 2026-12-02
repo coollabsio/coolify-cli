@@ -153,6 +153,9 @@ fn start_sources() {
         ],
     );
     assert_eq!(text(&out), "Started the import.\n9\n");
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("coolify database import status d1 9 --wait")
+    );
     assert_eq!(
         server.join().unwrap()[0].1,
         r#"{"path":"/b/x.gz","s3_storage_uuid":"s3a","source":"s3"}"#
@@ -184,5 +187,37 @@ fn start_sources() {
             Some(2),
             "{args:?}"
         );
+    }
+}
+
+#[test]
+fn failed_import_without_output_and_untrackable_start() {
+    for (route, args, reply, expected) in [
+        (
+            "GET /api/v1/databases/d1/imports/8",
+            vec!["database", "import", "status", "d1", "8", "--wait"],
+            br#"{"status":"error","output":""}"#.as_slice(),
+            "no diagnostic output",
+        ),
+        (
+            "POST /api/v1/databases/d1/imports",
+            vec![
+                "database",
+                "import",
+                "start",
+                "d1",
+                "--upload-id",
+                "u1",
+                "--wait",
+            ],
+            b"{}",
+            "no activity ID",
+        ),
+    ] {
+        let (url, server) = serve_requests(vec![(route, response("200 OK", reply))], 1);
+        let out = run(&url, &args);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&out.stderr).contains(expected));
+        server.join().unwrap();
     }
 }
