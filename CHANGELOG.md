@@ -2,6 +2,7 @@
 
 FEATURES:
 
+* `--debug` is another name for `--verbose`, as in v1: it shows the raw cause of an error.
 * A name works in place of a UUID: `coolify app logs shop`, `coolify server get web-1`. This
   works for every resource that has a name, but not for deployments. A UUID in Coolify's
   current format goes to the API as it is. For any other value, the CLI looks for the name

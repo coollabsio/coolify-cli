@@ -19,7 +19,7 @@ Items marked **Breaking** can stop a script that works with v1.
 | `--context NAME` | `--context NAME` | Same, before or behind the command. |
 | `--format table\|json\|pretty` | `--format table\|json\|pretty` | Same, in any letter case. Errors stay one JSON line on stderr with `pretty`. A flag given twice is not an error: the last one counts. |
 | `--show-sensitive`, `-s` | `--show-sensitive`, `-s` | Same flag. See [Secrets](#secrets). |
-| `--debug` | `--verbose`, `-v` | **Breaking.** `--verbose` adds the raw cause of an error (`cause: …`). |
+| `--debug` | `--verbose`, `-v`, `--debug` | `--debug` is another name for `--verbose`. It adds the raw cause of an error (`cause: …`). |
 | | `--quiet`, `-q` | New: plain output, also at a terminal. |
 | | `--style NAME` | New: the look at a terminal. See `coolify style`. |
 

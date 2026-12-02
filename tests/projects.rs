@@ -105,9 +105,22 @@ fn unreachable_instance_is_a_network_error() {
         message.ends_with("is there but not answering. Is Coolify running?"),
         "{message}"
     );
-    // The raw cause appears only with --verbose.
+    // The raw cause appears only with --verbose, or --debug as in v1.
     let error: Value = serde_json::from_slice(&out.stderr).unwrap();
     assert!(error["error"].get("cause").is_none());
+    for flag in ["--verbose", "--debug"] {
+        let out = f.run(&[
+            "project",
+            "list",
+            "--context",
+            "second",
+            "--format",
+            "json",
+            flag,
+        ]);
+        let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert!(error["error"]["cause"].is_string(), "{flag}");
+    }
 }
 
 #[test]

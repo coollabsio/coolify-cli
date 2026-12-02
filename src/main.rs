@@ -81,7 +81,7 @@ struct Cli {
     #[arg(long, global = true, value_enum, ignore_case = true, default_value_t = Format::Table)]
     format: Format,
     /// Show the raw cause of errors.
-    #[arg(long, short, global = true)]
+    #[arg(long, short, global = true, visible_alias = "debug")]
     verbose: bool,
     /// Plain output: no mascot, animation, or colors.
     #[arg(long, short, global = true)]
