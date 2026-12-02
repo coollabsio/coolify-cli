@@ -1,8 +1,9 @@
 name: Release
 
 # A pushed version tag (v1.2.3, v1.2.3-alpha.1) on a commit of main releases the CLI: the tag
-# is checked, then every check of the CI workflow runs, then the archives are built, signed,
-# and published. docs/internal/releasing.md has the steps for a person.
+# is checked, then every check of the CI workflow runs (unless CI passed for the commit on
+# main already), then the archives are built, signed, and published.
+# docs/internal/releasing.md has the steps for a person.
 on:
   push:
     tags: ['v*']
@@ -26,9 +27,12 @@ jobs:
   plan:
     name: Check the tag
     permissions:
+      actions: read # find a CI run of the commit
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      tested: ${{ steps.tested.outputs.tested }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -67,6 +71,18 @@ jobs:
             found { print }
           ' CHANGELOG.md > release-notes.md
           test -s release-notes.md
+      # The CI workflow of this commit, from a push to main, passed every check: the same
+      # workflow file on the same code, so the release doesn't run it a second time.
+      - name: Find a passed CI run of the commit
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq .total_count)"
+          if [ "$passed" -gt 0 ]; then
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+            echo "CI passed on main for $GITHUB_SHA, so the release doesn't run it again." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-notes
@@ -75,6 +91,7 @@ jobs:
 
   ci:
     needs: plan
+    if: ${{ needs.plan.outputs.tested != 'true' }}
     permissions:
       contents: read
     uses: $/.github/workflows/ci.yml
@@ -83,7 +100,9 @@ jobs:
     name: Package (${{ matrix.asset }})
     permissions:
       contents: read
-    needs: ci
+    needs: [plan, ci]
+    # After the CI workflow, or without it when it passed on main.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.ci.result) }}
     strategy:
       matrix:
         include:
@@ -91,8 +110,8 @@ jobs:
           - {os: ubuntu-24.04, target: x86_64-unknown-linux-musl, asset: linux_amd64}
           - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, asset: linux_arm64}
           - {os: macos-26-intel, target: x86_64-apple-darwin, asset: darwin_amd64}
-          # jactionlint ignore=mutable-runner-label
-          - {os: macos-latest, target: aarch64-apple-darwin, asset: darwin_arm64}
+          # Blacksmith: GitHub's macOS ARM64 runners are often all busy.
+          - {os: blacksmith-6vcpu-macos-26, target: aarch64-apple-darwin, asset: darwin_arm64}
           # A static C runtime, so Windows needs no Visual C++ redistributable.
           - {os: windows-2025, target: x86_64-pc-windows-msvc, asset: windows_amd64, rustflags: -C target-feature=+crt-static}
           - {os: windows-11-arm, target: aarch64-pc-windows-msvc, asset: windows_arm64, rustflags: -C target-feature=+crt-static}
@@ -149,7 +168,8 @@ jobs:
     name: SBOM
     permissions:
       contents: read
-    needs: ci
+    needs: [plan, ci]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.ci.result) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -185,6 +205,8 @@ jobs:
   publish:
     name: Publish
     needs: [package, sbom]
+    # Its own condition: a skipped CI job before it would skip it too.
+    if: ${{ !cancelled() && needs.package.result == 'success' && needs.sbom.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # Add required reviewers to this environment in the repository settings
@@ -239,6 +261,7 @@ jobs:
     name: Container image
     # Runs only after the approved publish job.
     needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

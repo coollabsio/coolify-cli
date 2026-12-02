@@ -38,7 +38,8 @@ follows the plan of the Coolify Terraform provider.
 4. The `Release` workflow then:
    - refuses a tag that is not on `main`, that differs from the version in `Cargo.toml`, or
      that has no dated section in `CHANGELOG.md`;
-   - runs every check of the `CI` workflow;
+   - runs every check of the `CI` workflow, unless CI passed for that commit on `main`
+     already (the same workflow on the same code);
    - builds the archives for Linux, macOS, and Windows (x86-64 and ARM64) and the SBOM;
    - signs `checksums.txt` (keyless, with the identity of the workflow at that tag) and checks
      the signature again;
