@@ -6,6 +6,10 @@ FEATURES:
   context or of `COOLIFY_TOKEN`, and the address stays. `--token -` reads the first line of
   stdin, so `--value -` of the same command still gets the rest; at a terminal it asks for
   the token, hidden. The saved token does not change.
+* `--wait` on `deploy uuid`, `name`, `batch`, and `tag`, and on `app deploy`, `start`, and
+  `restart`: the command ends with the deployments. It exits with 1 when one fails or is
+  cancelled, and the error names its build log command. `--timeout SECONDS` stops the wait
+  with exit code 1; the deployment goes on.
 * `--tail` is another name for `--lines` on the logs commands, as in `docker logs`.
 * `app create dockerimage` and `app update` take both names of the image flags:
   `--docker-registry-image-name` or `--docker-image`, and `--docker-registry-image-tag` or

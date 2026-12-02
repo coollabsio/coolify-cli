@@ -672,6 +672,8 @@ Usage: coolify app start [OPTIONS] <UUID>
   <UUID>  The UUID, from `list` (required)
   --force  Rebuild without the build cache
   --instant-deploy  Deploy now instead of waiting in the queue
+  --wait  Wait until the deployments end. Exits with 1 when one fails or is cancelled
+  --timeout <SECONDS>  With --wait: stop waiting after this many seconds, with exit code 1. The deployment goes on
 
 ## coolify app stop
 
@@ -689,6 +691,8 @@ Restart an application
 Usage: coolify app restart [OPTIONS] <UUID>
 
   <UUID>  The UUID, from `list` (required)
+  --wait  Wait until the deployments end. Exits with 1 when one fails or is cancelled
+  --timeout <SECONDS>  With --wait: stop waiting after this many seconds, with exit code 1. The deployment goes on
 
 ## coolify app logs
 
@@ -1263,6 +1267,8 @@ Usage: coolify deploy uuid [OPTIONS] <UUIDS>...
   --pull-request-id <PULL_REQUEST_ID>  Deploy the preview of this pull request
   --docker-tag <DOCKER_TAG>  The image tag of a Docker image preview (needs --pull-request-id)
   --cancel-previous <CANCEL_PREVIOUS>  Cancel the older webhook, API, and MCP deployments of the same application (values: none, queued, building)
+  --wait  Wait until the deployments end. Exits with 1 when one fails or is cancelled
+  --timeout <SECONDS>  With --wait: stop waiting after this many seconds, with exit code 1. The deployment goes on
 
 ## coolify deploy name
 
@@ -1275,6 +1281,8 @@ Usage: coolify deploy name [OPTIONS] <NAME>
   --pull-request-id <PULL_REQUEST_ID>  Deploy the preview of this pull request
   --docker-tag <DOCKER_TAG>  The image tag of a Docker image preview (needs --pull-request-id)
   --cancel-previous <CANCEL_PREVIOUS>  Cancel the older webhook, API, and MCP deployments of the same application (values: none, queued, building)
+  --wait  Wait until the deployments end. Exits with 1 when one fails or is cancelled
+  --timeout <SECONDS>  With --wait: stop waiting after this many seconds, with exit code 1. The deployment goes on
 
 ## coolify deploy batch
 
@@ -1287,6 +1295,8 @@ Usage: coolify deploy batch [OPTIONS] <NAMES>...
   --pull-request-id <PULL_REQUEST_ID>  Deploy the preview of this pull request
   --docker-tag <DOCKER_TAG>  The image tag of a Docker image preview (needs --pull-request-id)
   --cancel-previous <CANCEL_PREVIOUS>  Cancel the older webhook, API, and MCP deployments of the same application (values: none, queued, building)
+  --wait  Wait until the deployments end. Exits with 1 when one fails or is cancelled
+  --timeout <SECONDS>  With --wait: stop waiting after this many seconds, with exit code 1. The deployment goes on
 
 ## coolify deploy tag
 
@@ -1299,6 +1309,8 @@ Usage: coolify deploy tag [OPTIONS] <TAGS>...
   --pull-request-id <PULL_REQUEST_ID>  Deploy the preview of this pull request
   --docker-tag <DOCKER_TAG>  The image tag of a Docker image preview (needs --pull-request-id)
   --cancel-previous <CANCEL_PREVIOUS>  Cancel the older webhook, API, and MCP deployments of the same application (values: none, queued, building)
+  --wait  Wait until the deployments end. Exits with 1 when one fails or is cancelled
+  --timeout <SECONDS>  With --wait: stop waiting after this many seconds, with exit code 1. The deployment goes on
 
 ## coolify deploy list
 

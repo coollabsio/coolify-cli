@@ -185,7 +185,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Deploy
 
-- `deploy uuid`, `name`, `batch`, `list`, `get`, and `cancel` keep their arguments and `--force`, `--pull-request-id`, and `--docker-tag`. They print the new deployment UUIDs, one per line.
+- `deploy uuid`, `name`, `batch`, `list`, `get`, and `cancel` keep their arguments and `--force`, `--pull-request-id`, and `--docker-tag`. They print the new deployment UUIDs, one per line. New: `--wait` waits until the deployments end and exits with 1 when one fails, also on `app deploy`, `start`, and `restart`; `--timeout` caps the wait.
 - `deploy uuid` takes more than one UUID, comma-separated, and `deploy batch` sends one request for all names. `deploy name` stops when two resources have the same name; deploy those by UUID.
 - New: `deploy tag` (every resource with a tag), `--cancel-previous none|queued|building`, and `--pr` for `--pull-request-id`.
 - `deploy cancel` asks first, like v1; `-f` and `--force` skip the question.

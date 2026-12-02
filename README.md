@@ -204,11 +204,13 @@ Services have the same `env`, `storage`, `tag`, `task`, and `secret-manager` com
 
 ```sh
 coolify deploy uuid UUID --force
-coolify deploy name shop
+coolify deploy name shop --wait        # exit 1 when the deployment fails
 coolify deploy tag production --cancel-previous queued
 coolify deploy list                    # running deployments
 coolify app deployments logs UUID --follow
 ```
+
+A deployment command ends when Coolify has queued the deployment. `--wait` (on `deploy uuid`, `name`, `batch`, `tag`, and `app deploy`, `start`, and `restart`) checks each deployment every two seconds until it ends. It exits with 0 when all finished, and with 1 when one failed or was cancelled; the error names the build log command. `--timeout SECONDS` stops the wait with exit code 1, and the deployment goes on.
 
 ## Servers
 

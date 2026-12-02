@@ -162,6 +162,8 @@ pub enum Lifecycle {
         /// Deploy now instead of waiting in the queue.
         #[arg(long)]
         instant_deploy: bool,
+        #[command(flatten)]
+        wait: crate::deploy::Wait,
     },
     /// Stop an application.
     Stop {
@@ -172,7 +174,12 @@ pub enum Lifecycle {
         no_docker_cleanup: bool,
     },
     /// Restart an application.
-    Restart(Target),
+    Restart {
+        #[command(flatten)]
+        target: Target,
+        #[command(flatten)]
+        wait: crate::deploy::Wait,
+    },
     /// Show the logs of an application.
     Logs {
         #[command(flatten)]
@@ -366,6 +373,7 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             target,
             force,
             instant_deploy,
+            wait,
         } => {
             let suffix = format!(
                 "/start{}",
@@ -377,7 +385,7 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             let message = format!("Deploying application {}.", target.uuid);
             let answer = target.send(ui, (Method::POST, &suffix, None), &message)?;
             print_uuid(ui, &answer["deployment_uuid"], "The deployment");
-            Ok(())
+            wait_for(&target, ui, &answer, &wait)
         }
         Lifecycle::Stop {
             target,
@@ -391,11 +399,11 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             target.send(ui, (Method::POST, &suffix, None), &message)?;
             Ok(())
         }
-        Lifecycle::Restart(target) => {
+        Lifecycle::Restart { target, wait } => {
             let message = format!("Restarting application {}.", target.uuid);
             let answer = target.send(ui, (Method::POST, "/restart", None), &message)?;
             print_uuid(ui, &answer["deployment_uuid"], "The deployment");
-            Ok(())
+            wait_for(&target, ui, &answer, &wait)
         }
         Lifecycle::Logs {
             target,
@@ -424,6 +432,16 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             })
         }
     }
+}
+
+/// `--wait` of `app start` and `app restart`: the deployment in `answer`.
+fn wait_for(target: &Target, ui: Ui, answer: &Value, wait: &crate::deploy::Wait) -> Result<()> {
+    let Some(deployment) = answer["deployment_uuid"].as_str() else {
+        return Ok(());
+    };
+    let (client, label) = crate::client(&target.api)?;
+    let deployments = [(deployment.to_owned(), target.uuid.clone())];
+    wait.run(&client, &label, ui, &deployments)
 }
 
 fn rollback(command: Rollback, ui: Ui) -> Result<()> {

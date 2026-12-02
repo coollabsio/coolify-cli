@@ -487,9 +487,10 @@ fn an_application_deploys_in_every_way() {
 
     a_task_runs_now(&live, &app);
 
-    // By name, by tag, and several names in one request.
+    // By name, by tag, and several names in one request. --wait ends with
+    // the deployment.
     for command in [
-        format!("deploy name {name}"),
+        format!("deploy name {name} --wait"),
         format!("deploy tag {tag}"),
         format!("deploy batch {name}"),
     ] {
@@ -522,8 +523,8 @@ fn an_application_deploys_in_every_way() {
     wait_for("stopped application", 3, || {
         status(&live, &app).starts_with("exited").then_some(())
     });
-    // `app start` deploys it again.
-    let started: Value = live.json(format!("app start {app}"));
+    // `app start` deploys it again, and --wait ends with the deployment.
+    let started: Value = live.json(format!("app start {app} --wait --timeout 600"));
     let deployment = started["deployment_uuid"]
         .as_str()
         .unwrap_or_else(|| panic!("{started}"));

@@ -394,3 +394,88 @@ fn deployment_logs_match_the_other_log_commands() {
     assert_eq!(text(&out), "one\ntwo\n");
     server.join().unwrap();
 }
+
+/// `--wait` checks each deployment until it ends: exit 0 when all finish,
+/// 1 with the build log command when one fails or the time is up.
+#[test]
+fn wait_ends_with_the_deployments() {
+    let one = r#"{"deployments":[{"deployment_uuid":"d1","resource_uuid":"a1"}]}"#;
+    let (url, server) = serve_sequence(vec![
+        response("200 OK", one.as_bytes()),
+        deployment("in_progress", &[]),
+        deployment("finished", &[]),
+    ]);
+    let out = run(&url, &["deploy", "uuid", "a1", "--wait"]);
+    assert_eq!(text(&out), "d1\n");
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 3);
+    assert!(
+        requests[2].starts_with("GET /api/v1/deployments/d1 "),
+        "{requests:?}"
+    );
+
+    // Both deployments are checked; one failure fails the command.
+    let (url, server) = serve_requests(
+        vec![
+            (
+                "POST /api/v1/deploy?uuid=a1,a2",
+                response("200 OK", STARTED.as_bytes()),
+            ),
+            ("GET /api/v1/deployments/d1", deployment("finished", &[])),
+            ("GET /api/v1/deployments/d2", deployment("failed", &[])),
+        ],
+        3,
+    );
+    let out = run(
+        &url,
+        &["deploy", "uuid", "a1,a2", "--wait", "--format", "json"],
+    );
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let error: serde_json::Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(error["error"]["message"], "Deployment d2 failed.");
+    assert_eq!(
+        error["error"]["hint"],
+        "See its build log with: coolify app deployments logs a2 d2"
+    );
+
+    // `app restart --wait` and a cancelled deployment.
+    let (url, server) = serve_sequence(vec![
+        response("200 OK", br#"{"deployment_uuid":"d1"}"#),
+        deployment("cancelled-by-user", &[]),
+    ]);
+    let out = run(&url, &["app", "restart", "a1", "--wait"]);
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("Deployment d1 ended as cancelled-by-user."),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // --timeout: the deployment goes on, the command stops.
+    let (url, server) = serve_sequence(vec![
+        response("200 OK", br#"{"deployment_uuid":"d1"}"#),
+        deployment("queued", &[]),
+        deployment("in_progress", &[]),
+    ]);
+    let out = run(&url, &["app", "deploy", "a1", "--wait", "--timeout", "1"]);
+    server.join().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        said.contains("Deployment d1 still runs after 1 seconds."),
+        "{said}"
+    );
+    assert!(
+        said.contains("coolify app deployments logs a1 d1 --follow"),
+        "{said}"
+    );
+    // --timeout needs --wait.
+    assert_eq!(
+        run(&url, &["app", "deploy", "a1", "--timeout", "1"])
+            .status
+            .code(),
+        Some(2)
+    );
+}

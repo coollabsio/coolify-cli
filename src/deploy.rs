@@ -66,7 +66,105 @@ pub struct Options {
     #[arg(long, value_enum)]
     cancel_previous: Option<CancelPrevious>,
     #[command(flatten)]
+    wait: Wait,
+    #[command(flatten)]
     api: ApiArgs,
+}
+
+/// `--wait` of the commands that start deployments.
+#[derive(Args)]
+pub struct Wait {
+    /// Wait until the deployments end. Exits with 1 when one fails or is
+    /// cancelled.
+    #[arg(long)]
+    wait: bool,
+    /// With --wait: stop waiting after this many seconds, with exit code 1.
+    /// The deployment goes on.
+    #[arg(long, requires = "wait", value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(1..))]
+    timeout: Option<u64>,
+}
+
+impl Wait {
+    /// With `--wait`, checks the deployments every two seconds until each
+    /// one ends. A deployment is its UUID and the UUID of its application.
+    pub fn run(
+        &self,
+        client: &Client,
+        label: &str,
+        ui: Ui,
+        deployments: &[(String, String)],
+    ) -> Result<()> {
+        if !self.wait {
+            return Ok(());
+        }
+        let start = std::time::Instant::now();
+        let mut open: Vec<&(String, String)> = deployments.iter().collect();
+        let mut failed = Vec::new();
+        while !open.is_empty() {
+            let mut still = Vec::new();
+            for deployment in open {
+                let (client, path) = (client.clone(), format!("/deployments/{}", deployment.0));
+                let message = format!("Waiting for deployment {} on {label}…", deployment.0);
+                let state: Value = match ui.check(&message, move || client.get(&path)) {
+                    Ok(state) => state,
+                    // A failed check (a network problem, or Coolify
+                    // restarting) tries again. A rejected token, a deleted
+                    // deployment, or Ctrl+C ends it.
+                    Err(e) if e.lasts() => return Err(e),
+                    Err(_) => {
+                        still.push(deployment);
+                        continue;
+                    }
+                };
+                match state["status"].as_str() {
+                    Some("queued" | "in_progress") => still.push(deployment),
+                    Some("finished") => {
+                        if ui.rich() {
+                            ui.say(
+                                crate::ui::Face::Happy,
+                                &format!("Deployment {} finished.", deployment.0),
+                            );
+                        }
+                    }
+                    Some(status) => failed.push((deployment, status.to_owned())),
+                    None => return Err(resource::unreadable(label)),
+                }
+            }
+            open = still;
+            if open.is_empty() {
+                break;
+            }
+            if let Some(limit) = self.timeout
+                && start.elapsed() >= Duration::from_secs(limit)
+            {
+                let (deployment, app) = open[0];
+                return Err(Error::api(format!(
+                    "Deployment {deployment} still runs after {limit} seconds."
+                ))
+                .hint(format!(
+                    "It goes on. Follow it with: coolify app deployments logs {app} {deployment} --follow"
+                )));
+            }
+            std::thread::sleep(Duration::from_secs(2));
+        }
+        let Some(((deployment, app), status)) = failed.first() else {
+            return Ok(());
+        };
+        let ended = if status == "failed" {
+            "failed".to_owned()
+        } else {
+            format!("ended as {status}")
+        };
+        let more = match failed.len() {
+            1 => String::new(),
+            n => format!(" {} more failed too.", n - 1),
+        };
+        Err(
+            Error::api(format!("Deployment {deployment} {ended}.{more}")).hint(format!(
+                "See its build log with: coolify app deployments logs {app} {deployment}"
+            )),
+        )
+    }
 }
 
 impl Options {
@@ -209,7 +307,7 @@ fn uuids_of(client: &Client, label: &str, ui: Ui, names: &[String]) -> Result<Ve
 
 /// Sends `/deploy?{what}{options}` and prints the deployment UUIDs.
 fn deploy(
-    client: Client,
+    client: &Client,
     label: &str,
     ui: Ui,
     what: &str,
@@ -217,11 +315,7 @@ fn deploy(
     options: &Options,
 ) -> Result<()> {
     let path = format!("/deploy?{what}{}", options.query());
-    let answer = resource::send(client, label, ui, (Method::POST, path, None))?;
-    if ui.json() {
-        outln!("{answer}");
-        return Ok(());
-    }
+    let answer = resource::send(client.clone(), label, ui, (Method::POST, path, None))?;
     // By UUID the answer has `deployments`, one entry per resource it
     // found; by tag it has `details` and a list of messages. An entry has a
     // `deployment_uuid` only when a deployment started: a service has none,
@@ -231,10 +325,19 @@ fn deploy(
         .or_else(|| answer["details"].as_array())
         .cloned()
         .unwrap_or_default();
-    let started = entries
+    let deployments: Vec<(String, String)> = entries
         .iter()
-        .filter(|e| e["deployment_uuid"].is_string())
-        .count();
+        .filter_map(|e| {
+            let deployment = e["deployment_uuid"].as_str()?;
+            let app = e["resource_uuid"].as_str().unwrap_or("<application-uuid>");
+            Some((deployment.to_owned(), app.to_owned()))
+        })
+        .collect();
+    if ui.json() {
+        outln!("{answer}");
+        return options.wait.run(client, label, ui, &deployments);
+    }
+    let started = deployments.len();
     if ui.rich() {
         let noun = if started == 1 {
             "deployment"
@@ -277,7 +380,7 @@ fn deploy(
             )));
         }
     }
-    Ok(())
+    options.wait.run(client, label, ui, &deployments)
 }
 
 pub fn run(command: Deploy, ui: Ui) -> Result<()> {
@@ -285,7 +388,7 @@ pub fn run(command: Deploy, ui: Ui) -> Result<()> {
         Deploy::Uuid { uuids, options } => {
             let (client, label) = crate::client(&options.api)?;
             deploy(
-                client,
+                &client,
                 &label,
                 ui,
                 &format!("uuid={}", uuids.join(",")),
@@ -297,7 +400,7 @@ pub fn run(command: Deploy, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&options.api)?;
             let uuids = uuids_of(&client, &label, ui, &[name])?;
             deploy(
-                client,
+                &client,
                 &label,
                 ui,
                 &format!("uuid={}", uuids.join(",")),
@@ -317,7 +420,7 @@ pub fn run(command: Deploy, ui: Ui) -> Result<()> {
             }
             let uuids = uuids_of(&client, &label, ui, &names)?;
             deploy(
-                client,
+                &client,
                 &label,
                 ui,
                 &format!("uuid={}", uuids.join(",")),
@@ -339,7 +442,7 @@ pub fn run(command: Deploy, ui: Ui) -> Result<()> {
                 .map(|t| resource::encode(&t.trim().to_lowercase()))
                 .collect();
             deploy(
-                client,
+                &client,
                 &label,
                 ui,
                 &format!("tag={}", tags.join(",")),
