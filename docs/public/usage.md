@@ -74,6 +74,8 @@ coolify app env list UUID --all
 
 `app storage`, `app tag`, and `app task` manage volumes and files (with backup schedules), tags, and scheduled tasks.
 
+With Coolify v4.8, a preview of a fork pull request can wait for approval of its commit: `app previews get` shows it as PENDING COMMIT, and `app previews approve APP PR --commit SHA` approves the commit that you reviewed and deploys it. `app destinations deploy APP DESTINATION` deploys to one destination of an application only.
+
 `app update` has flags for the common fields and settings. `--set key=value` and `--json` change any other field that the API accepts.
 
 ### Run a command
@@ -245,7 +247,7 @@ A failed command says what went wrong in plain words on stderr, for example `Tha
 
 ## Coolify versions
 
-The CLI supports Coolify v4.5.3 and newer: the three newest minor versions of Coolify v4. When Coolify releases a new minor version, a new CLI release supports it, and the oldest one leaves. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, Gitea apps, image scanning, and `server host-key` with v4.7, and `metrics`, `traffic`, `exec`, `deploy FOLDER`, and `config` with v4.8. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
+The CLI supports Coolify v4.5.3 and newer: the three newest minor versions of Coolify v4. When Coolify releases a new minor version, a new CLI release supports it, and the oldest one leaves. Some commands came with a later Coolify: the integrations (`integration-token`, `dns`, `secret-manager`) with v4.6, Gitea apps, image scanning, and `server host-key` with v4.7, and `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, and `app destinations deploy` with v4.8. On an older Coolify, such a command says which version it needs. [Releasing](../internal/releasing.md#coolify-versions) has the rules.
 
 ## AI agents
 

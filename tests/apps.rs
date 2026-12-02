@@ -309,6 +309,26 @@ fn move_migrate_clone_rollback_and_destinations() {
     );
 }
 
+/// One destination only (Coolify v4.8).
+#[test]
+fn deploy_to_one_destination() {
+    let (out, line, sent) = call(
+        &["app", "destinations", "deploy", "a1", "d3", "--force"],
+        "",
+        "200 OK",
+        r#"{"message":"Deployment request queued.","deployment_uuid":"dep3"}"#,
+    );
+    assert_eq!(
+        text(&out),
+        "Deploying application a1 to destination d3.\ndep3\n"
+    );
+    assert_eq!(
+        line,
+        "POST /api/v1/applications/a1/destinations/d3/deploy?force=true HTTP/1.1"
+    );
+    assert_eq!(sent, "");
+}
+
 /// Coolify takes the Dockerfile only base64-encoded.
 #[test]
 fn update_sends_the_dockerfile_base64_encoded() {

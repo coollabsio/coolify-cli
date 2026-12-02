@@ -1257,6 +1257,16 @@ Usage: coolify app previews update [OPTIONS] <--domains <DOMAINS>|--compose-doma
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
   --force-domain-override  Save the domains even when another resource uses them
 
+## coolify app previews approve
+
+Approve the commit of a fork pull request that waits for approval, and deploy it. Give the commit that you reviewed: `previews get` shows it as PENDING COMMIT. Coolify refuses another commit
+
+Usage: coolify app previews approve [OPTIONS] --commit <COMMIT> <UUID> <PR>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <PR>  The pull request number (required)
+  --commit <COMMIT>  The full SHA of the commit that you reviewed (required)
+
 ## coolify app previews delete
 
 Delete a preview. It asks first; --yes skips the question
@@ -1411,6 +1421,18 @@ Usage: coolify app destinations add [OPTIONS] --destination <DESTINATION> <UUID>
 
   <UUID>  The UUID or the name, from `list` (required)
   --destination <DESTINATION>  The destination, from `coolify destination list` (required)
+
+## coolify app destinations deploy
+
+Deploy the application to one of its destinations only; the others keep running what they run
+
+Usage: coolify app destinations deploy [OPTIONS] <UUID> <DESTINATION>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <DESTINATION>  The destination, from `app destinations list` (required)
+  --force  Build without the build cache
+  --wait  Wait until the deployments end. Exits with 1 when one fails or is cancelled
+  --timeout <SECONDS>  With --wait: stop waiting after this many seconds, with exit code 1. The deployment goes on
 
 ## coolify app destinations remove
 

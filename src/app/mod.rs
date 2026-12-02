@@ -273,6 +273,20 @@ pub enum Destinations {
         #[arg(long, value_parser = resource::uuid)]
         destination: String,
     },
+    /// Deploy the application to one of its destinations only; the others
+    /// keep running what they run.
+    Deploy {
+        #[command(flatten)]
+        target: Target,
+        /// The destination, from `app destinations list`.
+        #[arg(value_parser = resource::uuid)]
+        destination: String,
+        /// Build without the build cache.
+        #[arg(long)]
+        force: bool,
+        #[command(flatten)]
+        wait: crate::deploy::Wait,
+    },
     /// Stop deploying to a destination and remove the application there.
     /// It asks first; --yes skips the question.
     Remove {
@@ -557,6 +571,24 @@ fn destinations(command: Destinations, ui: Ui) -> Result<()> {
             );
             target.send(ui, (Method::POST, "/destinations", Some(map)), &message)?;
             Ok(())
+        }
+        Destinations::Deploy {
+            mut target,
+            destination,
+            force,
+            wait,
+        } => {
+            let suffix = format!(
+                "/destinations/{destination}/deploy{}",
+                query(&[("force=true", force)])
+            );
+            let message = format!(
+                "Deploying application {} to destination {destination}.",
+                target.uuid
+            );
+            let answer = target.send(ui, (Method::POST, &suffix, None), &message)?;
+            print_uuid(ui, &answer["deployment_uuid"], "The deployment");
+            wait_for(&mut target, ui, &answer, &wait)
         }
         Destinations::Remove {
             mut target,

@@ -65,6 +65,8 @@ const NEEDS: &[Need] = &[
     command("* traffic", (4, 8, 0)),
     // One command in a container or on a server: v4.8.
     command("* exec", (4, 8, 0)),
+    command("app previews approve", (4, 8, 0)),
+    command("app destinations deploy", (4, 8, 0)),
     // coolify.json: v4.8.
     command("config", (4, 8, 0)),
     flag("deploy", "folder", (4, 8, 0)),
