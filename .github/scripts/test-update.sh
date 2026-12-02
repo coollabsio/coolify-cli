@@ -24,7 +24,7 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
 fi
 
 # The latest release as `coolify update` picks it: the latest stable release, or the newest
-# pre-release when there is no stable release. Builds of a vN.x branch are never picked.
+# pre-release when there is no stable release. Builds of a version branch are never picked.
 latest="$(python3 - "$repo" <<'EOF'
 import json, os, re, sys, urllib.error, urllib.request
 
@@ -48,7 +48,7 @@ try:
 except urllib.error.HTTPError as error:
     if error.code != 404:
         raise
-    # The newest release, but not a build of a vN.x branch (2.1.0-v5.20261202.1).
+    # The newest release, but not a build of a version branch (2.1.0-v4.8.20261202.1).
     versions = [release["tag_name"].removeprefix("v") for release in get(api + "?per_page=100")]
     version = max((v for v in versions if not re.search(r"-v\d+\.", v)), key=key)
 print(version)

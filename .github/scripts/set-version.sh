@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets the version of the CLI in Cargo.toml and Cargo.lock, without cargo, so that `--locked`
-# still works. scripts/release.sh, the release workflow (for a build of a vN.x branch), and
+# still works. scripts/release.sh, the release workflow (for a build of a version branch), and
 # test-update.sh use it.
 #
 #   .github/scripts/set-version.sh <version>

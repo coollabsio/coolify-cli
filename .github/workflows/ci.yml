@@ -5,9 +5,9 @@ name: Tests and checks
 # tests against a real Coolify. The release workflow calls this workflow before it publishes.
 on:
   pull_request:
-    branches: [main, 'v[0-9]+.x']
+    branches: [main, 'v[0-9]+.x', 'v[0-9]+.[0-9]+.x']
   push:
-    branches: [main, 'v[0-9]+.x']
+    branches: [main, 'v[0-9]+.x', 'v[0-9]+.[0-9]+.x']
   workflow_dispatch:
   workflow_call:
 

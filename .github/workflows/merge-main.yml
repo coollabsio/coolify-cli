@@ -1,15 +1,17 @@
-name: Merge main into vN.x
+name: Merge forward
 
-# Each push to main merges main into every vN.x branch (the CLI for a coming Coolify major
-# version), so those branches have every fix of main, as Coolify's merge forward does. A vN.x
-# branch is never merged into main here: that happens by hand when its Coolify is released.
-# On a conflict, main goes to the branch chore/merge-main-into-vN.x with a pull request into
-# vN.x. Merge it with a merge commit, not a squash, or the next merge conflicts again.
-# A push by GITHUB_TOKEN starts no workflow, so after a merge this workflow starts the Build a
-# vN.x branch workflow of that branch itself.
+# Each push to main merges main forward through the version branches, oldest Coolify version
+# first: main into v4.8.x, then v4.8.x into v5.x. A version branch (vN.x for a coming major
+# version, vN.M.x for a coming minor version) so has every fix of the branches before it, as
+# Coolify's merge forward does. A version branch is never merged back here: that happens by
+# hand when its Coolify is released. A push to a version branch merges it forward too.
+# On a conflict, the source goes to the branch chore/merge-SOURCE-into-TARGET with a pull
+# request into the target. Merge it with a merge commit, not a squash, or the next merge
+# conflicts again. A push by GITHUB_TOKEN starts no workflow, so after a merge this workflow
+# starts the Build a version branch workflow of that branch itself.
 on:
   push:
-    branches: [main]
+    branches: [main, 'v[0-9]+.x', 'v[0-9]+.[0-9]+.x']
   workflow_dispatch:
 
 # No permission by default: each job names what it needs.
@@ -28,11 +30,11 @@ defaults:
 
 jobs:
   merge:
-    name: Merge main into the vN.x branches
+    name: Merge forward into the version branches
     permissions:
       contents: write # push the merges
       pull-requests: write # open a pull request when a merge conflicts
-      actions: write # start the Build a vN.x branch workflow of a merged branch
+      actions: write # start the Build a version branch workflow of a merged branch
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -40,44 +42,51 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Merge main into each vN.x branch
+      - name: Merge each branch into the next one
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for branch in $(git for-each-ref --format='%(refname:lstrip=3)' 'refs/remotes/origin/v*.x'); do
-            [[ "$branch" =~ ^v[0-9]+\.x$ ]] || continue
-            if git merge-base --is-ancestor origin/main "origin/$branch"; then
-              echo "$branch has main already"
+          # The version branches, oldest Coolify version first: v4.8.x before v5.x.
+          branches="$(git for-each-ref --format='%(refname:lstrip=3)' 'refs/remotes/origin/v*.x' |
+            grep -E '^v[0-9]+(\.[0-9]+)?\.x$' | sed 's/\.x$//' | sort -V | sed 's/$/.x/')"
+          source=main
+          for branch in $branches; do
+            from="$source"
+            source="$branch"
+            if git merge-base --is-ancestor "origin/$from" "origin/$branch"; then
+              echo "$branch has $from already"
               continue
             fi
             git switch --quiet --detach "origin/$branch"
-            title="chore(release): merge main into $branch"
-            if git merge --quiet --no-edit --message "$title" origin/main; then
+            title="chore(release): merge $from into $branch"
+            if git merge --quiet --no-edit --message "$title" "origin/$from"; then
               git push --quiet origin "HEAD:$branch"
+              # The next branch merges this merge.
+              git fetch --quiet origin "$branch"
               gh workflow run build-branch.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
-              echo "$branch: merged, build started" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "$branch: merged $from, build started" | tee -a "$GITHUB_STEP_SUMMARY"
               continue
             fi
             git merge --abort
-            head="chore/merge-main-into-$branch"
+            head="chore/merge-$from-into-$branch"
             # Resolution commits on that branch wait for their pull request.
             if git rev-parse --quiet --verify "origin/$head" > /dev/null &&
-              ! git merge-base --is-ancestor "origin/$head" origin/main; then
+              ! git merge-base --is-ancestor "origin/$head" "origin/$from"; then
               echo "::notice::$head has commits of its own: merge its pull request first"
               continue
             fi
-            git push --quiet origin "origin/main:refs/heads/$head"
+            git push --quiet origin "origin/$from:refs/heads/$head"
             if [ -z "$(gh pr list --head "$head" --base "$branch" --json url --jq '.[0].url')" ]; then
               {
-                echo "main and $branch have conflicts. Resolve them on this branch and merge this pull request."
+                echo "$from and $branch have conflicts. Resolve them on this branch and merge this pull request."
                 echo
                 echo "> [!IMPORTANT]"
                 echo "> Merge with a merge commit, not a squash merge, so the next merge forward does not conflict again."
               } > "$RUNNER_TEMP/body.md"
               gh pr create --base "$branch" --head "$head" --title "$title" --body-file "$RUNNER_TEMP/body.md"
             fi
-            echo "$branch: conflicts, see the pull request from $head" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "$branch: conflicts with $from, see the pull request from $head" | tee -a "$GITHUB_STEP_SUMMARY"
           done
