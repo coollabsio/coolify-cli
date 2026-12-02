@@ -23,6 +23,7 @@ BUG FIXES:
 * `app logs` of an application that isn't running points at its last build log.
   `deploy get` of a failed deployment names the real application in its build log command,
   not `<application-uuid>`.
+* Help pages no longer list the ten styles under `--style`; `coolify style --list` shows them.
 
 ## 0.1.0-alpha.4 (2026-12-02)
 

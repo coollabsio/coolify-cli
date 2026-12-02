@@ -90,9 +90,9 @@ struct Cli {
     /// by default.
     #[arg(long, short = 's', global = true)]
     show_sensitive: bool,
-    /// How the CLI looks at a terminal, for this run only. To keep a style,
-    /// use `coolify style`.
-    #[arg(long, global = true, value_enum)]
+    /// How the CLI looks at a terminal, for this run only. `coolify style
+    /// --list` shows the styles, and `coolify style` keeps one.
+    #[arg(long, global = true, value_enum, hide_possible_values = true)]
     style: Option<ui::Style>,
     #[command(subcommand)]
     command: Option<Command>,

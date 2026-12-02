@@ -12,7 +12,7 @@ Usage: coolify [OPTIONS] [COMMAND]
   -v, --verbose  Show the raw cause of errors
   -q, --quiet  Plain output: no mascot, animation, or colors
   -s, --show-sensitive  Show secrets such as tokens, passwords, and keys. They are hidden by default
-  --style <STYLE>  How the CLI looks at a terminal, for this run only. To keep a style, use `coolify style` (values: coolify, minimal, clack, retro, cloud, boxed, emoji, chat, receipt, tree)
+  --style <STYLE>  How the CLI looks at a terminal, for this run only. `coolify style --list` shows the styles, and `coolify style` keeps one (values: coolify, minimal, clack, retro, cloud, boxed, emoji, chat, receipt, tree)
 
 ## coolify context
 
