@@ -9,13 +9,13 @@ Coolify CLI v2 is a rewrite in Rust. It is in its pre-release phase: it has ever
 Linux and macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.ps1 | iex
 ```
 
 The scripts check the download against the release's checksums, and its signature when cosign is installed. [Install and update](docs/public/install.md) has the details, the Docker image, and how to pin a version.
@@ -41,7 +41,7 @@ In CI, set `COOLIFY_URL` and `COOLIFY_TOKEN` instead of a saved context. Add `--
 
 ## Report a bug
 
-Open an [issue](https://github.com/ShadowArcanist/coolify-cli-v2/issues/new/choose) with the bug report form. Report a vulnerability privately, as the [security policy](.github/SECURITY.md) says.
+Open an [issue](https://github.com/ShadowsWorkshop/coolify-cli-v2/issues/new/choose) with the bug report form. Report a vulnerability privately, as the [security policy](.github/SECURITY.md) says.
 
 ## Contributing
 

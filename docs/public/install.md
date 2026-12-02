@@ -5,13 +5,13 @@
 Linux and macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.ps1 | iex
 ```
 
 The scripts download a release from GitHub and install it only if its SHA-256 matches the release's `checksums.txt`. They never ask for administrator rights:
@@ -29,11 +29,13 @@ To check a download by hand:
 
 ```sh
 cosign verify-blob --bundle checksums.txt.sigstore.json \
-  --certificate-identity https://github.com/ShadowArcanist/coolify-cli-v2/.github/workflows/release.yml@refs/tags/vVERSION \
+  --certificate-identity https://github.com/ShadowsWorkshop/coolify-cli-v2/.github/workflows/release.yml@refs/tags/vVERSION \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
 ```
 
-Each archive also has a GitHub build attestation: `gh attestation verify <archive> --repo ShadowArcanist/coolify-cli-v2`.
+Each archive also has a GitHub build attestation: `gh attestation verify <archive> --repo ShadowsWorkshop/coolify-cli-v2`.
+
+The repository was `ShadowArcanist/coolify-cli-v2` before. For 0.1.0-alpha.4 and older, use that name in `--certificate-identity` and `--repo`. The install scripts and `coolify update` accept both.
 
 ## Update
 
@@ -41,11 +43,11 @@ To update, run `coolify update`. It checks the download against `checksums.txt` 
 
 ## Docker image
 
-Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/shadowarcanist/coolify-cli-v2`. Tags: the exact version on every release, and `latest` on stable releases only. The image has only the static binary, runs as UID 65532, and has a GitHub build provenance attestation.
+Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/shadowsworkshop/coolify-cli-v2`. Tags: the exact version on every release, and `latest` on stable releases only. The image has only the static binary, runs as UID 65532, and has a GitHub build provenance attestation. The images of 0.1.0-alpha.4 and older are at `ghcr.io/shadowarcanist/coolify-cli-v2`.
 
 ```sh
 docker run --rm -e COOLIFY_URL -e COOLIFY_TOKEN \
-  ghcr.io/shadowarcanist/coolify-cli-v2:0.1.0-alpha.5 project list
+  ghcr.io/shadowsworkshop/coolify-cli-v2:0.1.0-alpha.5 project list
 ```
 
 To use saved contexts, mount the config folder at `/home/coolify/.config/coolify`. See [examples](../../examples/) for Compose, a Dockerfile, and CI.

@@ -3,7 +3,7 @@
 # distroless) for amd64 and arm64.
 FROM alpine:3.22
 
-COPY --from=ghcr.io/shadowarcanist/coolify-cli-v2:0.1.0-alpha.1 \
+COPY --from=ghcr.io/shadowsworkshop/coolify-cli-v2:0.1.0-alpha.1 \
   /usr/local/bin/coolify /usr/local/bin/coolify
 
 # Pass COOLIFY_URL and COOLIFY_TOKEN when the container runs. Never bake

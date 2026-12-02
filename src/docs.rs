@@ -316,7 +316,7 @@ const LLMS_HEAD: &str = "# Coolify CLI
 
 > The command-line interface of Coolify, a self-hostable platform for
 > applications, databases, and services. This is v2, written in Rust.
-> Source: https://github.com/ShadowArcanist/coolify-cli-v2
+> Source: https://github.com/ShadowsWorkshop/coolify-cli-v2
 
 ## Rules for agents
 
@@ -343,8 +343,8 @@ const LLMS_HEAD: &str = "# Coolify CLI
 
 ## Install
 
-- Linux and macOS: `curl -fsSL https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.sh | sh`
-- Windows: `irm https://raw.githubusercontent.com/ShadowArcanist/coolify-cli-v2/main/scripts/install.ps1 | iex`
+- Linux and macOS: `curl -fsSL https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.sh | sh`
+- Windows: `irm https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.ps1 | iex`
 
 ## Connect
 

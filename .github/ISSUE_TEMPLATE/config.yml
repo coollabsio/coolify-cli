@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a vulnerability
-    url: https://github.com/ShadowArcanist/coolify-cli-v2/security/advisories/new
+    url: https://github.com/ShadowsWorkshop/coolify-cli-v2/security/advisories/new
     about: Report a security problem privately. Do not open a public issue.
   - name: A bug in Coolify itself
     url: https://github.com/coollabsio/coolify/issues

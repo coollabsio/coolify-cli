@@ -71,7 +71,11 @@ Not set up yet. The rule for when work on the next Coolify minor version starts:
 
 ## When the repository moves
 
-The repository is `ShadowArcanist/coolify-cli-v2` for now. Its name is in the install scripts,
-in `coolify update` (the download address, and the workflow identity of the signature), in the
-container image name, and in the docs. All of them change together when the repository moves,
-and the releases of this repository stay where they are.
+The repository is `ShadowsWorkshop/coolify-cli-v2`. Its name is in the install scripts, in
+`coolify update` (the download address, and the workflow identity of the signature), in the
+container image name, and in the docs. All of them change together when the repository moves.
+
+It moved once, from `ShadowArcanist/coolify-cli-v2`. GitHub sends the old addresses to the new
+one, but the signatures of 0.1.0-alpha.4 and older have the identity of the old repository. So
+the install scripts and `coolify update` accept a signature of either repository (`OLD_REPO`).
+The images of 0.1.0-alpha.4 and older stay at `ghcr.io/shadowarcanist/coolify-cli-v2`.

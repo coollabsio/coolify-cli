@@ -4,7 +4,7 @@ Only the Coolify team changes this repository. Pull requests from outside the te
 
 ## Report a bug
 
-Open an [issue](https://github.com/ShadowArcanist/coolify-cli-v2/issues/new/choose) with the bug report form. Give:
+Open an [issue](https://github.com/ShadowsWorkshop/coolify-cli-v2/issues/new/choose) with the bug report form. Give:
 
 - the CLI version (`coolify version`) and the Coolify version (`coolify context version`)
 - your operating system
