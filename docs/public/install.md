@@ -19,7 +19,7 @@ The scripts download a release from GitHub and install it only if its SHA-256 ma
 - Linux and macOS: `/usr/local/bin` if you can write to it, else `~/.local/bin`.
 - Windows: `%LOCALAPPDATA%\Programs\coolify`, which the script adds to your user `PATH`.
 
-The default is the latest stable release, or the newest pre-release if there is no stable release yet. To pin a version, use `sh -s -- --version 0.1.0-alpha.5` or set `COOLIFY_VERSION`. To choose the folder, use `--dir` or `COOLIFY_INSTALL_DIR`. For a reproducible install, load the script from the release tag instead of `main`.
+The default is the latest stable release, or the newest pre-release if there is no stable release yet. To pin a version, use `sh -s -- --version 2.0.0-beta.1` or set `COOLIFY_VERSION`. To choose the folder, use `--dir` or `COOLIFY_INSTALL_DIR`. For a reproducible install, load the script from the release tag instead of `main`.
 
 ## Check a download
 
@@ -49,7 +49,7 @@ Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghc
 
 ```sh
 docker run --rm -e COOLIFY_URL -e COOLIFY_TOKEN \
-  ghcr.io/shadowsworkshop/coolify-cli-v2:0.1.0-alpha.5 project list
+  ghcr.io/shadowsworkshop/coolify-cli-v2:2.0.0-beta.1 project list
 ```
 
 To use saved contexts, mount the config folder at `/home/coolify/.config/coolify`. See [examples](../../examples/) for Compose, a Dockerfile, and CI.

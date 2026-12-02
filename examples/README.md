@@ -1,6 +1,6 @@
 # Examples
 
-Copy these files into your own project. Each file pins CLI version `0.1.0-alpha.5`. Change it to the release you want.
+Copy these files into your own project. Each file pins CLI version `2.0.0-beta.1`. Change it to the release you want.
 
 | File | Use |
 |---|---|

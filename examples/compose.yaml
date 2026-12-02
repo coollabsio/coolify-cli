@@ -7,7 +7,7 @@
 # The `tools` profile keeps `docker compose up` from starting these services.
 
 x-cli: &cli
-  image: ghcr.io/shadowsworkshop/coolify-cli-v2:0.1.0-alpha.5
+  image: ghcr.io/shadowsworkshop/coolify-cli-v2:2.0.0-beta.1
   profiles: [tools]
   read_only: true
   cap_drop: [ALL]

@@ -1,7 +1,7 @@
 # Add to .gitlab-ci.yml. In Settings > CI/CD > Variables, add COOLIFY_URL
 # and COOLIFY_TOKEN. Mark COOLIFY_TOKEN as masked and protected.
 variables:
-  COOLIFY_VERSION: 0.1.0-alpha.5
+  COOLIFY_VERSION: 2.0.0-beta.1
 
 coolify-projects:
   image: alpine:3.22
