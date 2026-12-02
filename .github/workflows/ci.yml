@@ -68,9 +68,18 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # Every test file runs, also after a failure, and the run page gets a summary.
+      # Every test file runs, also after a failure, and the run page gets a summary. Not the
+      # live tests: without a Coolify they only skip, and the live jobs and clippy build them.
+      # Each test file is a binary of its own, and linking is slow on Windows.
       - name: Run the tests
-        run: .github/scripts/run-tests.sh "Tests on $RUNNER_OS" cargo test --locked --all-targets --no-fail-fast
+        run: |
+          tests=()
+          for file in tests/*.rs; do
+            name="$(basename "$file" .rs)"
+            [[ "$name" == live_* ]] || tests+=(--test "$name")
+          done
+          .github/scripts/run-tests.sh "Tests on $RUNNER_OS" \
+            cargo test --locked --bins "${tests[@]}" --no-fail-fast
       # Package the build like the release workflow, with a good and a bad
       # checksums.txt, so the test covers the real download path.
       - name: Make test releases
@@ -155,6 +164,19 @@ jobs:
         with:
           files: examples/github-actions.yml
           profile: correctness
+      # The live jobs run only the groups in their matrix: a new tests/live_<group>.rs must be in it.
+      - name: Every live test file has a live job
+        run: |
+          groups="$(sed -n 's/^ *group: \[\(.*\)\]$/\1/p' .github/workflows/ci.yml | tr ', ' '\n\n')"
+          missing=0
+          for file in tests/live_*.rs; do
+            group="$(basename "$file" .rs)"
+            if ! grep -qx "${group#live_}" <<< "$groups"; then
+              echo "::error file=$file::$file is in no group of the live job in ci.yml"
+              missing=1
+            fi
+          done
+          exit "$missing"
       # The image is pinned by digest. Update the tag and the digest together.
       - name: shellcheck
         run: >-
@@ -195,8 +217,10 @@ jobs:
       # and one that fails doesn't stop the others.
       fail-fast: false
       matrix:
-        # One group for each tests/live_<group>.rs.
-        group: [core, apps, databases, services, servers, inputs, access, backups, races]
+        # The tests/live_<group>.rs files that share a job and its Coolify, one after the
+        # other. Starting Coolify takes about a minute, so the short groups share one job.
+        # Each job runs about two or three minutes of tests. A new file: add it to a group.
+        group: [inputs, apps, services databases, core servers access races backups]
         # The newest patch of each Coolify minor version that the CLI supports
         # (docs/internal/releasing.md), and the commit of that release. A new Coolify version:
         # a new line in both lists.
@@ -220,7 +244,9 @@ jobs:
           VERSION: ${{ matrix.coolify }}
           COMMIT: ${{ matrix.commit }}
         run: |
-          cargo test --locked --test "live_$GROUP" --no-run > "$RUNNER_TEMP/build.log" 2>&1 &
+          tests=()
+          for group in $GROUP; do tests+=(--test "live_$group"); done
+          cargo test --locked "${tests[@]}" --no-run > "$RUNNER_TEMP/build.log" 2>&1 &
           build=$!
           output="$(.github/scripts/coolify-up.sh "$VERSION" "$COMMIT")"
           # Each token and the S3 secret of the output are hidden in the log.
@@ -242,8 +268,10 @@ jobs:
           LIVE_RANDOM: "40"
           VERSION: ${{ matrix.coolify }}
         run: |
+          tests=()
+          for group in $GROUP; do tests+=(--test "live_$group"); done
           .github/scripts/run-tests.sh "Live tests: $GROUP, Coolify $VERSION" \
-            cargo test --locked --test "live_$GROUP" -- --test-threads=1
+            cargo test --locked --no-fail-fast "${tests[@]}" -- --test-threads=1
       - name: Show the Coolify logs
         if: ${{ failure() }}
         run: .github/scripts/coolify-logs.sh

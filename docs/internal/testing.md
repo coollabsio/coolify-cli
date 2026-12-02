@@ -29,7 +29,7 @@ COOLIFY_LIVE=1 COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=… \
 
 The token needs the `root` ability. The tests that change the settings of the whole instance run only with `COOLIFY_LIVE_THROWAWAY=1`. Some tests need what only the CI script makes in the database of its Coolify, and end without a check elsewhere: the server test (an SSH key), the `access` group (tokens with fewer permissions and a second team), the `backups` group (an S3 storage), and the web UI test of the `races` group (the Coolify container on the same machine). `LIVE_RANDOM` sets how many random texts each input test adds.
 
-In CI, each group is one `Live tests` job with a throwaway Coolify of its own, started by [`.github/scripts/coolify-up.sh`](../../.github/scripts/coolify-up.sh), so the groups run at the same time and need no secret. The Coolify release is set in the matrix of that job in [`ci.yml`](../../.github/workflows/ci.yml).
+In CI, the groups run in four `Live tests` jobs for each Coolify version: the short groups share a job, one after the other. Each job has a throwaway Coolify of its own, started by [`.github/scripts/coolify-up.sh`](../../.github/scripts/coolify-up.sh), so the groups run at the same time and need no secret. The Coolify release is set in the matrix of that job in [`ci.yml`](../../.github/workflows/ci.yml).
 
 ## Fuzz tests
 
