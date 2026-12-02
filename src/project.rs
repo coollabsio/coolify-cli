@@ -9,6 +9,10 @@ use serde_json::{Map, Value};
 use ureq::http::Method;
 
 const NOUN: Noun = Noun("project", "projects");
+const OWNER: resource::Owner = resource::Owner {
+    path: "projects",
+    command: "project",
+};
 const FIELDS: &[Column] = &[
     col("UUID", "uuid"),
     col("Name", "name"),
@@ -127,14 +131,16 @@ pub enum Environments {
 }
 
 fn send(
-    target: &Target,
+    target: &mut Target,
     ui: Ui,
     request: (Method, String, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
+    let (client, label) = target.connect(&OWNER)?;
     let path = format!("/projects/{}{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, (method, path, body), message)
+    let request = (method, path, body.map(Value::Object));
+    resource::change(client, &label, ui, request, message)
 }
 
 fn name_and_description(name: Option<String>, description: Option<String>) -> Map<String, Value> {
@@ -150,8 +156,8 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&api)?;
             resource::list(client, &label, ui, &NOUN, "/projects", COLUMNS)
         }
-        Command::Get(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        Command::Get(mut target) => {
+            let (client, label) = target.connect(&OWNER)?;
             let path = format!("/projects/{}", target.uuid);
             resource::show(client, &label, ui, &NOUN, &path, FIELDS)
         }
@@ -178,28 +184,29 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
             Ok(())
         }
         Command::Update {
-            target,
+            mut target,
             name,
             description,
         } => {
             let body = name_and_description(name, description);
             let message = format!("Updated project {}.", target.uuid);
             send(
-                &target,
+                &mut target,
                 ui,
                 (Method::PATCH, String::new(), Some(body)),
                 &message,
             )?;
             Ok(())
         }
-        Command::Delete { target, yes } => {
+        Command::Delete { mut target, yes } => {
             let question = format!("Delete project {}? It must be empty.", target.uuid);
             resource::confirm(ui, yes, "project delete", &question)?;
+            let message = format!("Deleted project {}.", target.uuid);
             send(
-                &target,
+                &mut target,
                 ui,
                 (Method::DELETE, String::new(), None),
-                &format!("Deleted project {}.", target.uuid),
+                &message,
             )?;
             Ok(())
         }
@@ -224,8 +231,8 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
 fn environments(command: Environments, ui: Ui) -> Result<()> {
     let env = |name: &str| resource::segment(name);
     match command {
-        Environments::List(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        Environments::List(mut target) => {
+            let (client, label) = target.connect(&OWNER)?;
             let path = format!("/projects/{}/environments", target.uuid);
             resource::list(
                 client,
@@ -237,10 +244,10 @@ fn environments(command: Environments, ui: Ui) -> Result<()> {
             )
         }
         Environments::Get {
-            target,
+            mut target,
             environment,
         } => {
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&OWNER)?;
             let path = format!("/projects/{}/{}", target.uuid, env(&environment)?);
             resource::show(
                 client,
@@ -251,11 +258,11 @@ fn environments(command: Environments, ui: Ui) -> Result<()> {
                 ENVIRONMENT_FIELDS,
             )
         }
-        Environments::Create { target, name } => {
+        Environments::Create { mut target, name } => {
             let body = name_and_description(Some(name.clone()), None);
             let message = format!("Created environment {name}.");
             let answer = send(
-                &target,
+                &mut target,
                 ui,
                 (Method::POST, "/environments".to_owned(), Some(body)),
                 &message,
@@ -266,35 +273,32 @@ fn environments(command: Environments, ui: Ui) -> Result<()> {
             Ok(())
         }
         Environments::Update {
-            target,
+            mut target,
             environment,
             name,
             description,
         } => {
             let body = name_and_description(name, description);
             let suffix = format!("/environments/{}", env(&environment)?);
+            let message = format!("Updated environment {environment}.");
             send(
-                &target,
+                &mut target,
                 ui,
                 (Method::PATCH, suffix, Some(body)),
-                &format!("Updated environment {environment}."),
+                &message,
             )?;
             Ok(())
         }
         Environments::Delete {
-            target,
+            mut target,
             environment,
             yes,
         } => {
             let question = format!("Delete environment {environment}? It must be empty.");
             resource::confirm(ui, yes, "project environments delete", &question)?;
             let suffix = format!("/environments/{}", env(&environment)?);
-            send(
-                &target,
-                ui,
-                (Method::DELETE, suffix, None),
-                &format!("Deleted environment {environment}."),
-            )?;
+            let message = format!("Deleted environment {environment}.");
+            send(&mut target, ui, (Method::DELETE, suffix, None), &message)?;
             Ok(())
         }
     }

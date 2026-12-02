@@ -290,14 +290,16 @@ fn compose(input: &str) -> Result<String> {
 }
 
 fn send(
-    target: &Target,
+    target: &mut Target,
     ui: Ui,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
+    let (client, label) = target.connect(&OWNER)?;
     let path = format!("/services/{}{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, (method, path, body), message)
+    let request = (method, path, body.map(Value::Object));
+    resource::change(client, &label, ui, request, message)
 }
 
 pub fn run(command: Command, ui: Ui) -> Result<()> {
@@ -306,8 +308,8 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&api)?;
             resource::list(client, &label, ui, &NOUN, "/services", COLUMNS)
         }
-        Command::Get(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        Command::Get(mut t) => {
+            let (client, label) = t.connect(&OWNER)?;
             resource::show(
                 client,
                 &label,
@@ -318,16 +320,17 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
             )
         }
         Command::Create(args) => create(&args, ui),
-        Command::Update(args) => update(&args, ui),
+        Command::Update(mut args) => update(&mut args, ui),
         Command::Lifecycle(command) => lifecycle(command, ui),
         Command::Relocate(command) => crate::relocate::run(&OWNER, command, ui),
         Command::Application(command) => parts::application(command, ui),
         Command::Database(command) => parts::database(command, ui),
         Command::Env(command) => crate::envs::run(&OWNER, command, ui),
         Command::Storage(command) => crate::storage::run(&OWNER, command, ui),
-        Command::RunStorageBackup { target, storage } => {
-            crate::storage::run_backup(&OWNER, &target, &storage, ui)
-        }
+        Command::RunStorageBackup {
+            mut target,
+            storage,
+        } => crate::storage::run_backup(&OWNER, &mut target, &storage, ui),
         Command::Tag(command) => crate::tags::run(&OWNER, command, ui),
         Command::Task(command) => crate::tasks::run(&OWNER, command, ui),
         Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui),
@@ -337,7 +340,7 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
 fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
     match command {
         Lifecycle::Delete {
-            target,
+            mut target,
             delete_configurations,
             delete_volumes,
             docker_cleanup,
@@ -359,16 +362,16 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             }
             resource::confirm(ui, yes, "service delete", &question)?;
             let message = format!("Deleted service {}.", target.uuid);
-            send(&target, ui, (Method::DELETE, &suffix, None), &message)?;
+            send(&mut target, ui, (Method::DELETE, &suffix, None), &message)?;
             Ok(())
         }
-        Lifecycle::Start(target) => {
+        Lifecycle::Start(mut target) => {
             let message = format!("Starting service {}.", target.uuid);
-            send(&target, ui, (Method::POST, "/start", None), &message)?;
+            send(&mut target, ui, (Method::POST, "/start", None), &message)?;
             Ok(())
         }
         Lifecycle::Stop {
-            target,
+            mut target,
             no_docker_cleanup,
         } => {
             let suffix = if no_docker_cleanup {
@@ -376,36 +379,28 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             } else {
                 "/stop"
             };
-            send(
-                &target,
-                ui,
-                (Method::POST, suffix, None),
-                &format!("Stopping service {}.", target.uuid),
-            )?;
+            let message = format!("Stopping service {}.", target.uuid);
+            send(&mut target, ui, (Method::POST, suffix, None), &message)?;
             Ok(())
         }
-        Lifecycle::Restart { target, latest } => {
+        Lifecycle::Restart { mut target, latest } => {
             let suffix = if latest {
                 "/restart?latest=true"
             } else {
                 "/restart"
             };
-            send(
-                &target,
-                ui,
-                (Method::POST, suffix, None),
-                &format!("Restarting service {}.", target.uuid),
-            )?;
+            let message = format!("Restarting service {}.", target.uuid);
+            send(&mut target, ui, (Method::POST, suffix, None), &message)?;
             Ok(())
         }
         Lifecycle::Logs {
-            target,
+            mut target,
             sub_service_name,
             lines,
             follow,
             show_timestamps,
         } => {
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&OWNER)?;
             let mut path = format!(
                 "/services/{}/logs?sub_service_name={}&lines={lines}",
                 target.uuid,
@@ -464,7 +459,7 @@ fn create(args: &CreateArgs, ui: Ui) -> Result<()> {
     Ok(())
 }
 
-fn update(args: &UpdateArgs, ui: Ui) -> Result<()> {
+fn update(args: &mut UpdateArgs, ui: Ui) -> Result<()> {
     let mut body = Map::new();
     args.extra.put(&mut body)?;
     put(&mut body, "name", args.name.as_ref());
@@ -487,7 +482,12 @@ fn update(args: &UpdateArgs, ui: Ui) -> Result<()> {
         crate::needs("service update", "a value to change");
     }
     let message = format!("Updated service {}.", args.target.uuid);
-    send(&args.target, ui, (Method::PATCH, "", Some(body)), &message)?;
+    send(
+        &mut args.target,
+        ui,
+        (Method::PATCH, "", Some(body)),
+        &message,
+    )?;
     Ok(())
 }
 

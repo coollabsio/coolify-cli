@@ -7,7 +7,7 @@ use crate::{
     ui::Ui,
 };
 use clap::Subcommand;
-use serde_json::Map;
+use serde_json::{Map, Value};
 use ureq::http::Method;
 
 #[derive(Subcommand)]
@@ -56,13 +56,15 @@ pub enum Relocate {
 pub fn run(owner: &Owner, command: Relocate, ui: Ui) -> Result<()> {
     // `applications` is `application` in messages.
     let noun = owner.path.trim_end_matches('s');
-    let send = |target: &Target, action: &str, body, message: &str| {
+    let send = |target: &mut Target, action: &str, body, message: &str| {
+        let (client, label) = target.connect(owner)?;
         let path = format!("{}/{action}", owner.base(&target.uuid));
-        resource::change_at(&target.api, ui, (Method::POST, path, Some(body)), message)
+        let request = (Method::POST, path, Some(Value::Object(body)));
+        resource::change(client, &label, ui, request, message)
     };
     match command {
         Relocate::Move {
-            target,
+            mut target,
             environment_uuid,
         } => {
             let mut body = Map::new();
@@ -71,10 +73,10 @@ pub fn run(owner: &Owner, command: Relocate, ui: Ui) -> Result<()> {
                 "Moved {noun} {} to environment {environment_uuid}.",
                 target.uuid
             );
-            send(&target, "move", body, &message)?;
+            send(&mut target, "move", body, &message)?;
         }
         Relocate::Migrate {
-            target,
+            mut target,
             destination,
             migrate_volumes,
             yes,
@@ -93,10 +95,10 @@ pub fn run(owner: &Owner, command: Relocate, ui: Ui) -> Result<()> {
                 "Started moving {noun} {} to destination {destination}.",
                 target.uuid
             );
-            send(&target, "migrate", body, &message).map_err(resource::migrate_error)?;
+            send(&mut target, "migrate", body, &message).map_err(resource::migrate_error)?;
         }
         Relocate::Clone {
-            target,
+            mut target,
             destination,
             name,
             clone_volumes,
@@ -106,7 +108,7 @@ pub fn run(owner: &Owner, command: Relocate, ui: Ui) -> Result<()> {
             put(&mut body, "name", name);
             put(&mut body, "clone_volumes", clone_volumes.then_some(true));
             let message = format!("Copied {noun} {}.", target.uuid);
-            let answer = send(&target, "clone", body, &message)?;
+            let answer = send(&mut target, "clone", body, &message)?;
             resource::print_uuid(ui, &answer["uuid"], "The copy");
         }
     }

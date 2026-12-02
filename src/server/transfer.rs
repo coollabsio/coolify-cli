@@ -53,11 +53,11 @@ pub enum HostKey {
 }
 
 /// Moves a server to another Coolify instance in the background.
-pub fn migrate(target: &Target, url: &str, token_stdin: bool, yes: bool, ui: Ui) -> Result<()> {
+pub fn migrate(target: &mut Target, url: &str, token_stdin: bool, yes: bool, ui: Ui) -> Result<()> {
     // The API needs https; checking it here fails before any question.
     let url = normalize_url(url, false)?;
     let host = api::host_of(&url);
-    let (client, label) = crate::client(&target.api)?;
+    let (client, label) = target.connect(&super::OWNER)?;
     let question = format!(
         "Move server {} from {label} to {host}? All its secrets go to {host}, and {label} stops managing it.",
         target.uuid
@@ -90,18 +90,18 @@ pub fn migrate(target: &Target, url: &str, token_stdin: bool, yes: bool, ui: Ui)
 
 pub fn transfer(command: Transfer, ui: Ui) -> Result<()> {
     match command {
-        Transfer::Status(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        Transfer::Status(mut target) => {
+            let (client, label) = target.connect(&super::OWNER)?;
             let path = format!("/servers/{}/transfer", target.uuid);
             resource::show_all(client, &label, ui, "transfer state", &path)
         }
         Transfer::Complete {
-            target,
+            mut target,
             export_id,
             target_url,
             yes,
         } => {
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&super::OWNER)?;
             let question = format!(
                 "Stop managing server {} on {label}? Do this only when the other instance already manages it.",
                 target.uuid
@@ -126,7 +126,7 @@ pub fn transfer(command: Transfer, ui: Ui) -> Result<()> {
 
 pub fn host_key(command: HostKey, ui: Ui) -> Result<()> {
     let HostKey::Reset {
-        target,
+        mut target,
         key,
         key_file,
     } = command;
@@ -135,7 +135,7 @@ pub fn host_key(command: HostKey, ui: Ui) -> Result<()> {
         (None, Some(file)) => Some(read_key(&file)?),
         (None, None) => None,
     };
-    let (client, label) = crate::client(&target.api)?;
+    let (client, label) = target.connect(&super::OWNER)?;
     let mut body = Map::new();
     put(&mut body, "ssh_host_key", key.as_deref().map(str::trim));
     let path = format!("/servers/{}/host-key/reset", target.uuid);

@@ -361,16 +361,16 @@ fn environments() {
     assert_eq!(line, "DELETE /api/v1/projects/p1/environments/staging");
 }
 
-/// A 404 for one resource says where to find its UUID; a list doesn't.
+/// A 404 for one resource says where to find its UUID; a list doesn't. A
+/// UUID in the current format is never looked up as a name, so the 404 is
+/// the only answer (`names.rs` has the names).
 #[test]
 fn not_found_says_where_the_uuids_are() {
     let body = br#"{"message":"Project not found."}"#;
+    let uuid = "x1x1x1x1x1x1x1x1x1x1x1x1";
     for (args, hint) in [
-        (
-            &["project", "get", "shop"][..],
-            Some("coolify project list"),
-        ),
-        (&["app", "env", "list", "shop"], Some("coolify app list")),
+        (&["project", "get", uuid][..], Some("coolify project list")),
+        (&["app", "env", "list", uuid], Some("coolify app list")),
         (&["project", "list"], None),
         (&["deploy", "get", "d1"], None),
     ] {

@@ -243,7 +243,7 @@ pub struct DatabaseUpdate {
 pub fn application(command: Application, ui: Ui) -> Result<()> {
     match command {
         Application::Common(part) => run(APPLICATIONS, part, ui),
-        Application::Update(args) => {
+        Application::Update(mut args) => {
             let mut body = Map::new();
             args.extra.put(&mut body)?;
             put(&mut body, "url", args.url.as_ref());
@@ -270,7 +270,7 @@ pub fn application(command: Application, ui: Ui) -> Result<()> {
             } else {
                 ""
             };
-            update(APPLICATIONS, &args.target, &args.part, body, query, ui)
+            update(APPLICATIONS, &mut args.target, &args.part, body, query, ui)
         }
     }
 }
@@ -279,7 +279,7 @@ pub fn database(command: Database, ui: Ui) -> Result<()> {
     match command {
         Database::Common(part) => run(DATABASES, part, ui),
         Database::Import(command) => crate::database::imports::run_service(command, ui),
-        Database::Update(args) => {
+        Database::Update(mut args) => {
             let mut body = Map::new();
             args.extra.put(&mut body)?;
             put(&mut body, "human_name", args.human_name.as_ref());
@@ -290,14 +290,14 @@ pub fn database(command: Database, ui: Ui) -> Result<()> {
             put(&mut body, "is_public", args.public);
             put(&mut body, "public_port", args.public_port);
             put(&mut body, "public_port_timeout", args.public_port_timeout);
-            update(DATABASES, &args.target, &args.part, body, "", ui)
+            update(DATABASES, &mut args.target, &args.part, body, "", ui)
         }
     }
 }
 
 fn update(
     kind: &Kind,
-    target: &Target,
+    target: &mut Target,
     part: &str,
     body: Map<String, Value>,
     query: &str,
@@ -306,7 +306,7 @@ fn update(
     if body.is_empty() {
         crate::needs(&format!("{} update", kind.command), "a value to change");
     }
-    let (client, label) = crate::client(&target.api)?;
+    let (client, label) = target.connect(&super::OWNER)?;
     let path = format!("/services/{}/{}/{part}{query}", target.uuid, kind.path);
     let message = format!("Updated {} {part}.", kind.noun.0);
     let request = (Method::PATCH, path, Some(Value::Object(body)));
@@ -316,36 +316,36 @@ fn update(
 
 fn run(kind: &Kind, command: Part, ui: Ui) -> Result<()> {
     let base = |target: &Target| format!("/services/{}/{}", target.uuid, kind.path);
-    let action = |target: &Target, part: &str, suffix: &str, verb: &str| -> Result<()> {
-        let (client, label) = crate::client(&target.api)?;
+    let action = |target: &mut Target, part: &str, suffix: &str, verb: &str| -> Result<()> {
+        let (client, label) = target.connect(&super::OWNER)?;
         let path = format!("{}/{part}/{suffix}", base(target));
         let message = format!("{verb} {} {part}.", kind.noun.0);
         resource::change(client, &label, ui, (Method::POST, path, None), &message)?;
         Ok(())
     };
     match command {
-        Part::List(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        Part::List(mut target) => {
+            let (client, label) = target.connect(&super::OWNER)?;
             let path = base(&target);
             resource::list(client, &label, ui, &kind.noun, &path, kind.columns)
         }
-        Part::Get { target, part } => {
-            let (client, label) = crate::client(&target.api)?;
+        Part::Get { mut target, part } => {
+            let (client, label) = target.connect(&super::OWNER)?;
             let path = format!("{}/{part}", base(&target));
             resource::show(client, &label, ui, &kind.noun, &path, kind.fields)
         }
         Part::Logs {
-            target,
+            mut target,
             part,
             lines,
             follow,
         } => {
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&super::OWNER)?;
             let path = format!("{}/{part}/logs?lines={lines}", base(&target));
             logs(&client, &label, ui, &path, follow)
         }
         Part::Start {
-            target,
+            mut target,
             part,
             force,
             latest,
@@ -362,9 +362,9 @@ fn run(kind: &Kind, command: Part, ui: Ui) -> Result<()> {
             } else {
                 format!("start?{}", query.join("&"))
             };
-            action(&target, &part, &suffix, "Starting")
+            action(&mut target, &part, &suffix, "Starting")
         }
-        Part::Restart { target, part } => action(&target, &part, "restart", "Restarting"),
-        Part::Stop { target, part } => action(&target, &part, "stop", "Stopping"),
+        Part::Restart { mut target, part } => action(&mut target, &part, "restart", "Restarting"),
+        Part::Stop { mut target, part } => action(&mut target, &part, "stop", "Stopping"),
     }
 }

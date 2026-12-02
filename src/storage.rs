@@ -235,14 +235,16 @@ impl SetBackup {
 /// Sends a change to `{base}/storages{suffix}` and reports it.
 fn send(
     owner: &Owner,
-    target: &Target,
+    target: &mut Target,
     ui: Ui,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
+    let (client, label) = target.connect(owner)?;
     let path = format!("{}/storages{suffix}", owner.base(&target.uuid));
-    resource::change_at(&target.api, ui, (method, path, body), message)
+    let request = (method, path, body.map(Value::Object));
+    resource::change(client, &label, ui, request, message)
 }
 
 /// File content from a flag, or from stdin for `-`.
@@ -276,8 +278,8 @@ fn rows(value: &Value) -> Option<Vec<Value>> {
 
 pub fn run(owner: &Owner, command: Storage, ui: Ui) -> Result<()> {
     match command {
-        Storage::List(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        Storage::List(mut target) => {
+            let (client, label) = target.connect(owner)?;
             let message = format!("Looking up storages on {label}…");
             let path = format!("{}/storages", owner.base(&target.uuid));
             let value = resource::fetch(client, ui, &message, path)?;
@@ -292,7 +294,7 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui) -> Result<()> {
         Storage::Create(args) => create(owner, *args, ui),
         Storage::Update(args) => update(owner, *args, ui),
         Storage::Delete {
-            target,
+            mut target,
             storage,
             yes,
         } => {
@@ -306,27 +308,28 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui) -> Result<()> {
             let message = format!("Deleted storage {storage}.");
             send(
                 owner,
-                &target,
+                &mut target,
                 ui,
                 (Method::DELETE, &format!("/{storage}"), None),
                 &message,
             )?;
             Ok(())
         }
-        Storage::SetBackup(args) => {
+        Storage::SetBackup(mut args) => {
             let suffix = format!("/{}/backups", args.storage);
             let message = format!("Set the backup schedule of storage {}.", args.storage);
+            let body = args.body();
             send(
                 owner,
-                &args.target,
+                &mut args.target,
                 ui,
-                (Method::PUT, &suffix, Some(args.body())),
+                (Method::PUT, &suffix, Some(body)),
                 &message,
             )?;
             Ok(())
         }
         Storage::DeleteBackup {
-            target,
+            mut target,
             storage,
             yes,
         } => {
@@ -340,18 +343,21 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui) -> Result<()> {
             let message = format!("Deleted the backup schedule of storage {storage}.");
             send(
                 owner,
-                &target,
+                &mut target,
                 ui,
                 (Method::DELETE, &format!("/{storage}/backups"), None),
                 &message,
             )?;
             Ok(())
         }
-        Storage::RunBackup { target, storage } => run_backup(owner, &target, &storage, ui),
+        Storage::RunBackup {
+            mut target,
+            storage,
+        } => run_backup(owner, &mut target, &storage, ui),
     }
 }
 
-fn create(owner: &Owner, args: CreateArgs, ui: Ui) -> Result<()> {
+fn create(owner: &Owner, mut args: CreateArgs, ui: Ui) -> Result<()> {
     // Only a service has parts. Coolify refuses the field elsewhere.
     if args.resource_uuid.is_some() && owner.path != "services" {
         crate::conflict(
@@ -373,7 +379,7 @@ fn create(owner: &Owner, args: CreateArgs, ui: Ui) -> Result<()> {
     let message = format!("Added a storage at {}.", args.mount_path);
     send(
         owner,
-        &args.target,
+        &mut args.target,
         ui,
         (Method::POST, "", Some(body)),
         &message,
@@ -381,7 +387,7 @@ fn create(owner: &Owner, args: CreateArgs, ui: Ui) -> Result<()> {
     Ok(())
 }
 
-fn update(owner: &Owner, args: UpdateArgs, ui: Ui) -> Result<()> {
+fn update(owner: &Owner, mut args: UpdateArgs, ui: Ui) -> Result<()> {
     // clap makes sure that one of the two forms is given.
     let storage = args.storage.or(args.storage_flag).unwrap_or_default();
     let mut body = Map::new();
@@ -398,7 +404,7 @@ fn update(owner: &Owner, args: UpdateArgs, ui: Ui) -> Result<()> {
     let message = format!("Updated storage {storage}.");
     send(
         owner,
-        &args.target,
+        &mut args.target,
         ui,
         (Method::PATCH, "", Some(body)),
         &message,
@@ -407,7 +413,7 @@ fn update(owner: &Owner, args: UpdateArgs, ui: Ui) -> Result<()> {
 }
 
 /// Backs a volume up now.
-pub fn run_backup(owner: &Owner, target: &Target, storage: &str, ui: Ui) -> Result<()> {
+pub fn run_backup(owner: &Owner, target: &mut Target, storage: &str, ui: Ui) -> Result<()> {
     let message = format!("Started a backup of storage {storage}.");
     send(
         owner,

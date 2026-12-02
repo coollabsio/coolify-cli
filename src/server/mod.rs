@@ -13,6 +13,10 @@ use serde_json::{Map, Value};
 use ureq::http::Method;
 
 const NOUN: Noun = Noun("server", "servers");
+pub(crate) const OWNER: resource::Owner = resource::Owner {
+    path: "servers",
+    command: "server",
+};
 
 const COLUMNS: &[Column] = &[
     col("UUID", "uuid"),
@@ -150,8 +154,8 @@ pub enum Core {
     List(ApiArgs),
     /// Show a server.
     Get {
-        /// The UUID of the server, from `server list`.
-        #[arg(value_parser = resource::uuid)]
+        /// The UUID or the name of the server, from `server list`.
+        #[arg(value_name = "UUID", value_parser = resource::name_or_uuid)]
         uuid: String,
         /// Show the resources on the server instead of its details.
         #[arg(long)]
@@ -172,8 +176,8 @@ Examples:
     /// question.
     #[command(alias = "delete")]
     Remove {
-        /// The UUID of the server, from `server list`.
-        #[arg(value_parser = resource::uuid)]
+        /// The UUID or the name of the server, from `server list`.
+        #[arg(value_name = "UUID", value_parser = resource::name_or_uuid)]
         uuid: String,
         /// Also delete the resources on the server.
         #[arg(long)]
@@ -198,8 +202,8 @@ Examples:
     },
     /// Check the SSH connection and Docker on a server.
     Validate {
-        /// The UUID of the server, from `server list`.
-        #[arg(value_parser = resource::uuid)]
+        /// The UUID or the name of the server, from `server list`.
+        #[arg(value_name = "UUID", value_parser = resource::name_or_uuid)]
         uuid: String,
         /// Install Docker if it is missing.
         #[arg(long)]
@@ -210,8 +214,8 @@ Examples:
     /// List the domains of the resources on a server.
     #[command(alias = "domain")]
     Domains {
-        /// The UUID of the server, from `server list`.
-        #[arg(value_parser = resource::uuid)]
+        /// The UUID or the name of the server, from `server list`.
+        #[arg(value_name = "UUID", value_parser = resource::name_or_uuid)]
         uuid: String,
         #[command(flatten)]
         api: ApiArgs,
@@ -257,8 +261,8 @@ pub struct AddArgs {
     "wildcard_domain", "timezone", "public_ipv4", "public_ipv6",
 ])))]
 pub struct UpdateArgs {
-    /// The UUID of the server, from `server list`.
-    #[arg(value_parser = resource::uuid)]
+    /// The UUID or the name of the server, from `server list`.
+    #[arg(value_name = "UUID", value_parser = resource::name_or_uuid)]
     uuid: String,
     /// The new name.
     #[arg(long)]
@@ -324,6 +328,18 @@ pub struct UpdateArgs {
 }
 
 impl Core {
+    /// The server that the command works on.
+    fn server(&mut self) -> Option<&mut String> {
+        match self {
+            Self::List(_) | Self::Add(_) => None,
+            Self::Get { uuid, .. }
+            | Self::Update(UpdateArgs { uuid, .. })
+            | Self::Remove { uuid, .. }
+            | Self::Validate { uuid, .. }
+            | Self::Domains { uuid, .. } => Some(uuid),
+        }
+    }
+
     fn api(&self) -> &ApiArgs {
         match self {
             Self::List(api)
@@ -349,11 +365,11 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
         Command::Registry(c) => registry::run(c, ui),
         Command::HostKey(c) => transfer::host_key(c, ui),
         Command::Migrate {
-            target,
+            mut target,
             target_url,
             target_token_stdin,
             yes,
-        } => transfer::migrate(&target, &target_url, target_token_stdin, yes, ui),
+        } => transfer::migrate(&mut target, &target_url, target_token_stdin, yes, ui),
         Command::Transfer(c) => transfer::transfer(c, ui),
         Command::Destinations(c) => crate::destination::run_server(c, ui),
         Command::Hetzner(c) => provider::hetzner(c, ui),
@@ -363,8 +379,11 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
     }
 }
 
-fn run_core(command: Core, ui: Ui) -> Result<()> {
-    let (client, label) = crate::client(command.api())?;
+fn run_core(mut command: Core, ui: Ui) -> Result<()> {
+    let (mut client, label) = crate::client(command.api())?;
+    if let Some(server) = command.server() {
+        client = resource::resolve(client, &label, OWNER, server)?;
+    }
     let label = label.as_str();
     match command {
         Core::List(_) => resource::list(client, label, ui, &NOUN, "/servers", COLUMNS),

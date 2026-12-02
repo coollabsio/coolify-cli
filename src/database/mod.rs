@@ -235,14 +235,16 @@ pub struct UpdateArgs {
 }
 
 fn send(
-    target: &Target,
+    target: &mut Target,
     ui: Ui,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
+    let (client, label) = target.connect(&OWNER)?;
     let path = format!("/databases/{}{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, (method, path, body), message)
+    let request = (method, path, body.map(Value::Object));
+    resource::change(client, &label, ui, request, message)
 }
 
 pub fn run(command: Command, ui: Ui) -> Result<()> {
@@ -254,9 +256,10 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
         Command::Import(command) => imports::run(command, ui),
         Command::Env(command) => crate::envs::run(&OWNER, command, ui),
         Command::Storage(command) => crate::storage::run(&OWNER, command, ui),
-        Command::RunStorageBackup { target, storage } => {
-            crate::storage::run_backup(&OWNER, &target, &storage, ui)
-        }
+        Command::RunStorageBackup {
+            mut target,
+            storage,
+        } => crate::storage::run_backup(&OWNER, &mut target, &storage, ui),
         Command::Tag(command) => crate::tags::run(&OWNER, command, ui),
         Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui),
     }
@@ -268,8 +271,8 @@ fn core(command: Core, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&api)?;
             resource::list(client, &label, ui, &NOUN, "/databases", COLUMNS)
         }
-        Core::Get(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        Core::Get(mut t) => {
+            let (client, label) = t.connect(&OWNER)?;
             resource::show(
                 client,
                 &label,
@@ -280,7 +283,7 @@ fn core(command: Core, ui: Ui) -> Result<()> {
             )
         }
         Core::Create(args) => create(&args, ui),
-        Core::Update(args) => {
+        Core::Update(mut args) => {
             let mut body = Map::new();
             args.extra.put(&mut body)?;
             args.fields.put(&mut body)?;
@@ -293,11 +296,16 @@ fn core(command: Core, ui: Ui) -> Result<()> {
                 crate::needs("database update", "a value to change");
             }
             let message = format!("Updated database {}.", args.target.uuid);
-            send(&args.target, ui, (Method::PATCH, "", Some(body)), &message)?;
+            send(
+                &mut args.target,
+                ui,
+                (Method::PATCH, "", Some(body)),
+                &message,
+            )?;
             Ok(())
         }
         Core::Delete {
-            target,
+            mut target,
             delete_configurations,
             delete_volumes,
             docker_cleanup,
@@ -318,12 +326,8 @@ fn core(command: Core, ui: Ui) -> Result<()> {
                 question.push_str(" Its data is deleted too.");
             }
             resource::confirm(ui, yes, "database delete", &question)?;
-            send(
-                &target,
-                ui,
-                (Method::DELETE, &suffix, None),
-                &format!("Deleted database {}.", target.uuid),
-            )?;
+            let message = format!("Deleted database {}.", target.uuid);
+            send(&mut target, ui, (Method::DELETE, &suffix, None), &message)?;
             Ok(())
         }
     }
@@ -396,16 +400,12 @@ fn create(args: &CreateArgs, ui: Ui) -> Result<()> {
 
 fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
     match command {
-        Lifecycle::Start(target) => {
-            send(
-                &target,
-                ui,
-                (Method::POST, "/start", None),
-                &format!("Starting database {}.", target.uuid),
-            )?;
+        Lifecycle::Start(mut target) => {
+            let message = format!("Starting database {}.", target.uuid);
+            send(&mut target, ui, (Method::POST, "/start", None), &message)?;
         }
         Lifecycle::Stop {
-            target,
+            mut target,
             no_docker_cleanup,
         } => {
             let suffix = if no_docker_cleanup {
@@ -413,28 +413,20 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             } else {
                 "/stop"
             };
-            send(
-                &target,
-                ui,
-                (Method::POST, suffix, None),
-                &format!("Stopping database {}.", target.uuid),
-            )?;
+            let message = format!("Stopping database {}.", target.uuid);
+            send(&mut target, ui, (Method::POST, suffix, None), &message)?;
         }
-        Lifecycle::Restart(target) => {
-            send(
-                &target,
-                ui,
-                (Method::POST, "/restart", None),
-                &format!("Restarting database {}.", target.uuid),
-            )?;
+        Lifecycle::Restart(mut target) => {
+            let message = format!("Restarting database {}.", target.uuid);
+            send(&mut target, ui, (Method::POST, "/restart", None), &message)?;
         }
         Lifecycle::Logs {
-            target,
+            mut target,
             lines,
             follow,
             show_timestamps,
         } => {
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&OWNER)?;
             let mut path = format!("/databases/{}/logs?lines={lines}", target.uuid);
             if show_timestamps {
                 path.push_str("&show_timestamps=true");

@@ -4,7 +4,7 @@
 use crate::{
     ApiArgs,
     error::{Error, Result},
-    resource::{self, Column, Noun, Target, col, put},
+    resource::{self, Column, Noun, Owner, Target, col, put},
     ui::Ui,
 };
 use clap::{Subcommand, ValueEnum};
@@ -13,6 +13,19 @@ use serde_json::{Map, Value};
 use ureq::http::Method;
 
 const INTEGRATION_BASE: &str = "/security/integration-tokens";
+
+const PRIVATE_KEY: Owner = Owner {
+    path: "security/keys",
+    command: "private-key",
+};
+const CLOUD_TOKEN: Owner = Owner {
+    path: "cloud-tokens",
+    command: "cloud-token",
+};
+const INTEGRATION_TOKEN: Owner = Owner {
+    path: "security/integration-tokens",
+    command: "integration-token",
+};
 
 const KEYS: &[Column] = &[
     col("UUID", "uuid"),
@@ -44,24 +57,37 @@ const INTEGRATION_TOKENS: &[Column] = &[
     col("ZONES", "dns_zones_count"),
 ];
 
-/// Sends a change to `path` and reports it.
+/// Sends a change to `/{kind}/{uuid}{suffix}` and reports it.
 fn send(
-    api: &ApiArgs,
+    target: &mut Target,
+    kind: &Owner,
     ui: Ui,
-    request: (Method, String, Option<Map<String, Value>>),
+    request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
-    let (method, path, body) = request;
-    resource::change_at(api, ui, (method, path, body), message)
+    let (method, suffix, body) = request;
+    let (client, label) = target.connect(kind)?;
+    let path = format!("{}{suffix}", kind.base(&target.uuid));
+    let request = (method, path, body.map(Value::Object));
+    resource::change(client, &label, ui, request, message)
 }
 
-/// Asks, then deletes `path`.
-fn delete(api: &ApiArgs, ui: Ui, path: String, what: &str, command: &str, yes: bool) -> Result<()> {
+/// Asks, then deletes the resource.
+fn delete(
+    target: &mut Target,
+    kind: &Owner,
+    ui: Ui,
+    what: &str,
+    command: &str,
+    yes: bool,
+) -> Result<()> {
+    let what = format!("{what} {}", target.uuid);
     resource::confirm(ui, yes, command, &format!("Delete {what}?"))?;
     send(
-        api,
+        target,
+        kind,
         ui,
-        (Method::DELETE, path, None),
+        (Method::DELETE, "", None),
         &format!("Deleted {what}."),
     )?;
     Ok(())
@@ -124,8 +150,8 @@ pub fn private_key(command: PrivateKey, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&api)?;
             resource::list(client, &label, ui, &noun, "/security/keys", KEYS)
         }
-        PrivateKey::Get(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        PrivateKey::Get(mut t) => {
+            let (client, label) = t.connect(&PRIVATE_KEY)?;
             resource::show(
                 client,
                 &label,
@@ -149,7 +175,7 @@ pub fn private_key(command: PrivateKey, ui: Ui) -> Result<()> {
                 "private_key",
                 Some(resource::file_or_text(&key)?),
             );
-            let answer = send(
+            let answer = resource::change_at(
                 &api,
                 ui,
                 (Method::POST, "/security/keys".into(), Some(body)),
@@ -159,7 +185,7 @@ pub fn private_key(command: PrivateKey, ui: Ui) -> Result<()> {
             Ok(())
         }
         PrivateKey::Update {
-            target,
+            mut target,
             name,
             description,
             private_key,
@@ -174,20 +200,21 @@ pub fn private_key(command: PrivateKey, ui: Ui) -> Result<()> {
                     Some(resource::file_or_text(&key)?),
                 );
             }
-            let path = format!("/security/keys/{}", target.uuid);
+            let message = format!("Updated private key {}.", target.uuid);
             send(
-                &target.api,
+                &mut target,
+                &PRIVATE_KEY,
                 ui,
-                (Method::PATCH, path, Some(body)),
-                &format!("Updated private key {}.", target.uuid),
+                (Method::PATCH, "", Some(body)),
+                &message,
             )?;
             Ok(())
         }
-        PrivateKey::Remove { target, yes } => delete(
-            &target.api,
+        PrivateKey::Remove { mut target, yes } => delete(
+            &mut target,
+            &PRIVATE_KEY,
             ui,
-            format!("/security/keys/{}", target.uuid),
-            &format!("private key {}", target.uuid),
+            "private key",
             "private-key remove",
             yes,
         ),
@@ -259,8 +286,8 @@ pub fn cloud_token(command: CloudToken, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&api)?;
             resource::list(client, &label, ui, &noun, "/cloud-tokens", CLOUD_TOKENS)
         }
-        CloudToken::Get(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        CloudToken::Get(mut t) => {
+            let (client, label) = t.connect(&CLOUD_TOKEN)?;
             resource::show(
                 client,
                 &label,
@@ -271,33 +298,35 @@ pub fn cloud_token(command: CloudToken, ui: Ui) -> Result<()> {
             )
         }
         CloudToken::Create(args) => cloud_token_create(*args, ui),
-        CloudToken::Update { target, name } => {
+        CloudToken::Update { mut target, name } => {
             let mut body = Map::new();
             put(&mut body, "name", Some(&name));
-            let path = format!("/cloud-tokens/{}", target.uuid);
+            let message = format!("Renamed cloud token {}.", target.uuid);
             send(
-                &target.api,
+                &mut target,
+                &CLOUD_TOKEN,
                 ui,
-                (Method::PATCH, path, Some(body)),
-                &format!("Renamed cloud token {}.", target.uuid),
+                (Method::PATCH, "", Some(body)),
+                &message,
             )?;
             Ok(())
         }
-        CloudToken::Delete { target, yes } => delete(
-            &target.api,
+        CloudToken::Delete { mut target, yes } => delete(
+            &mut target,
+            &CLOUD_TOKEN,
             ui,
-            format!("/cloud-tokens/{}", target.uuid),
-            &format!("cloud token {}", target.uuid),
+            "cloud token",
             "cloud-token delete",
             yes,
         ),
-        CloudToken::Validate(target) => {
-            let path = format!("/cloud-tokens/{}/validate", target.uuid);
+        CloudToken::Validate(mut target) => {
+            let message = format!("Checked cloud token {}.", target.uuid);
             let answer = send(
-                &target.api,
+                &mut target,
+                &CLOUD_TOKEN,
                 ui,
-                (Method::POST, path, None),
-                &format!("Checked cloud token {}.", target.uuid),
+                (Method::POST, "/validate", None),
+                &message,
             )?;
             if answer["valid"] == false {
                 let message = answer["message"]
@@ -435,8 +464,8 @@ pub fn integration_token(command: IntegrationToken, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&api)?;
             resource::list(client, &label, ui, &noun, base, INTEGRATION_TOKENS)
         }
-        IntegrationToken::Get(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        IntegrationToken::Get(mut t) => {
+            let (client, label) = t.connect(&INTEGRATION_TOKEN)?;
             resource::show(
                 client,
                 &label,
@@ -448,20 +477,20 @@ pub fn integration_token(command: IntegrationToken, ui: Ui) -> Result<()> {
         }
         IntegrationToken::Create(args) => integration_create(*args, ui),
         IntegrationToken::Update(args) => integration_update(*args, ui),
-        IntegrationToken::Delete { target, yes } => delete(
-            &target.api,
+        IntegrationToken::Delete { mut target, yes } => delete(
+            &mut target,
+            &INTEGRATION_TOKEN,
             ui,
-            format!("{base}/{}", target.uuid),
-            &format!("integration token {}", target.uuid),
+            "integration token",
             "integration-token delete",
             yes,
         ),
-        IntegrationToken::SyncZones(target) => {
-            let path = format!("{base}/{}/sync-zones", target.uuid);
+        IntegrationToken::SyncZones(mut target) => {
             send(
-                &target.api,
+                &mut target,
+                &INTEGRATION_TOKEN,
                 ui,
-                (Method::POST, path, None),
+                (Method::POST, "/sync-zones", None),
                 "Loaded the DNS zones again.",
             )?;
             Ok(())
@@ -489,7 +518,7 @@ fn cloud_token_create(args: CloudTokenCreate, ui: Ui) -> Result<()> {
     put(&mut body, "provider", Some(provider));
     put(&mut body, "name", Some(&name));
     put(&mut body, "token", Some(token));
-    let answer = send(
+    let answer = resource::change_at(
         &api,
         ui,
         (Method::POST, "/cloud-tokens".into(), Some(body)),
@@ -525,7 +554,7 @@ fn integration_create(args: IntegrationCreate, ui: Ui) -> Result<()> {
     put(&mut body, "provider", Some(provider));
     put(&mut body, "name", Some(&name));
     put(&mut body, "token", Some(token));
-    let answer = send(
+    let answer = resource::change_at(
         &api,
         ui,
         (Method::POST, base.into(), Some(body)),
@@ -536,8 +565,7 @@ fn integration_create(args: IntegrationCreate, ui: Ui) -> Result<()> {
 }
 
 fn integration_update(args: IntegrationUpdate, ui: Ui) -> Result<()> {
-    let base = INTEGRATION_BASE;
-    let target = args.target;
+    let mut target = args.target;
     let name = args.name;
     let provider_token_stdin = args.provider_token_stdin;
     let capabilities = args.capabilities;
@@ -561,12 +589,13 @@ fn integration_update(args: IntegrationUpdate, ui: Ui) -> Result<()> {
     if body.is_empty() {
         crate::needs("integration-token update", "a value to change");
     }
-    let path = format!("{base}/{}", target.uuid);
+    let message = format!("Updated integration token {}.", target.uuid);
     send(
-        &target.api,
+        &mut target,
+        &INTEGRATION_TOKEN,
         ui,
-        (Method::PATCH, path, Some(body)),
-        &format!("Updated integration token {}.", target.uuid),
+        (Method::PATCH, "", Some(body)),
+        &message,
     )?;
     Ok(())
 }

@@ -4,7 +4,7 @@
 use crate::{
     ApiArgs,
     error::{Error, Result},
-    resource::{self, Column, Noun, Target, col, put},
+    resource::{self, Column, Noun, Owner, Target, col, put},
     ui::Ui,
 };
 use clap::{Args, Subcommand, ValueEnum};
@@ -159,6 +159,15 @@ fn create(fields: &Fields, ui: Ui) -> Result<()> {
     Ok(())
 }
 
+const S3_KIND: Owner = Owner {
+    path: "s3-storages",
+    command: "s3",
+};
+const CLOUD_INIT: Owner = Owner {
+    path: "cloud-init-scripts",
+    command: "cloud-init",
+};
+
 pub fn run(command: S3, ui: Ui) -> Result<()> {
     let noun = Noun("storage", "storages");
     match command {
@@ -166,8 +175,8 @@ pub fn run(command: S3, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&api)?;
             resource::list(client, &label, ui, &noun, "/s3-storages", STORAGES)
         }
-        S3::Get(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        S3::Get(mut t) => {
+            let (client, label) = t.connect(&S3_KIND)?;
             resource::show(
                 client,
                 &label,
@@ -179,7 +188,7 @@ pub fn run(command: S3, ui: Ui) -> Result<()> {
         }
         S3::Create(fields) => create(&fields, ui),
         S3::Update {
-            target,
+            mut target,
             name,
             changes,
         } => {
@@ -189,7 +198,7 @@ pub fn run(command: S3, ui: Ui) -> Result<()> {
             if body.is_empty() {
                 crate::needs("s3 update", "a value to change");
             }
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&S3_KIND)?;
             let request = (
                 Method::PATCH,
                 format!("/s3-storages/{}", target.uuid),
@@ -204,14 +213,14 @@ pub fn run(command: S3, ui: Ui) -> Result<()> {
             )?;
             Ok(())
         }
-        S3::Delete { target, yes } => {
+        S3::Delete { mut target, yes } => {
             resource::confirm(
                 ui,
                 yes,
                 "s3 delete",
                 &format!("Delete storage {}?", target.uuid),
             )?;
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&S3_KIND)?;
             let request = (
                 Method::DELETE,
                 format!("/s3-storages/{}", target.uuid),
@@ -226,8 +235,8 @@ pub fn run(command: S3, ui: Ui) -> Result<()> {
             )?;
             Ok(())
         }
-        S3::Validate(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        S3::Validate(mut target) => {
+            let (client, label) = target.connect(&S3_KIND)?;
             let request = (
                 Method::POST,
                 format!("/s3-storages/{}/validate", target.uuid),
@@ -323,8 +332,8 @@ fn cloud_init_list(api: &ApiArgs, ui: Ui) -> Result<()> {
 pub fn cloud_init(command: CloudInit, ui: Ui) -> Result<()> {
     match command {
         CloudInit::List(api) => cloud_init_list(&api, ui),
-        CloudInit::Get(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        CloudInit::Get(mut t) => {
+            let (client, label) = t.connect(&CLOUD_INIT)?;
             resource::show_all(
                 client,
                 &label,
@@ -359,7 +368,7 @@ pub fn cloud_init(command: CloudInit, ui: Ui) -> Result<()> {
             Ok(())
         }
         CloudInit::Update {
-            target,
+            mut target,
             name,
             script: text,
             script_file,
@@ -367,7 +376,7 @@ pub fn cloud_init(command: CloudInit, ui: Ui) -> Result<()> {
             let mut body = Map::new();
             put(&mut body, "name", name);
             put(&mut body, "script", script(text, script_file.as_deref())?);
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&CLOUD_INIT)?;
             let request = (
                 Method::PATCH,
                 format!("/cloud-init-scripts/{}", target.uuid),
@@ -382,14 +391,14 @@ pub fn cloud_init(command: CloudInit, ui: Ui) -> Result<()> {
             )?;
             Ok(())
         }
-        CloudInit::Delete { target, yes } => {
+        CloudInit::Delete { mut target, yes } => {
             resource::confirm(
                 ui,
                 yes,
                 "cloud-init delete",
                 &format!("Delete script {}?", target.uuid),
             )?;
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&CLOUD_INIT)?;
             let request = (
                 Method::DELETE,
                 format!("/cloud-init-scripts/{}", target.uuid),

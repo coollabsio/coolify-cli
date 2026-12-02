@@ -15,25 +15,27 @@ use serde_json::{Map, Value};
 use ureq::http::Method;
 
 /// Shows the settings at `/servers/{uuid}/{area}`.
-fn get(target: &Target, ui: Ui, title: &str, area: &str) -> Result<()> {
-    let (client, label) = crate::client(&target.api)?;
+fn get(target: &mut Target, ui: Ui, title: &str, area: &str) -> Result<()> {
+    let (client, label) = target.connect(&super::OWNER)?;
     let path = format!("/servers/{}/{area}", target.uuid);
     resource::show_all(client, &label, ui, title, &path)
 }
 
 /// Sends `method` to `/servers/{uuid}/{area}` with `body`.
 fn send(
-    target: &Target,
+    target: &mut Target,
     ui: Ui,
     request: (Method, &str, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, area, body) = request;
+    let (client, label) = target.connect(&super::OWNER)?;
     let path = format!("/servers/{}/{area}", target.uuid);
-    resource::change_at(&target.api, ui, (method, path, body), message)
+    let request = (method, path, body.map(Value::Object));
+    resource::change(client, &label, ui, request, message)
 }
 
-fn patch(target: &Target, ui: Ui, area: &str, body: Map<String, Value>) -> Result<()> {
+fn patch(target: &mut Target, ui: Ui, area: &str, body: Map<String, Value>) -> Result<()> {
     let message = format!("Updated the settings of server {}.", target.uuid);
     send(target, ui, (Method::PATCH, area, Some(body)), &message)?;
     Ok(())
@@ -105,8 +107,8 @@ const EXECUTION_COLUMNS: &[Column] = &[
 pub fn docker_cleanup(command: DockerCleanup, ui: Ui) -> Result<()> {
     const AREA: &str = "docker-cleanup";
     match command {
-        DockerCleanup::Get(target) => get(&target, ui, "Docker cleanup settings", AREA),
-        DockerCleanup::Update(args) => {
+        DockerCleanup::Get(mut target) => get(&mut target, ui, "Docker cleanup settings", AREA),
+        DockerCleanup::Update(mut args) => {
             let mut body = Map::new();
             put(&mut body, "docker_cleanup_frequency", args.frequency);
             put(&mut body, "docker_cleanup_threshold", args.threshold);
@@ -126,10 +128,10 @@ pub fn docker_cleanup(command: DockerCleanup, ui: Ui) -> Result<()> {
                 "disable_application_image_retention",
                 args.disable_image_retention,
             );
-            patch(&args.target, ui, AREA, body)
+            patch(&mut args.target, ui, AREA, body)
         }
         DockerCleanup::Run {
-            target,
+            mut target,
             delete_unused_volumes,
             delete_unused_networks,
             yes,
@@ -156,11 +158,11 @@ pub fn docker_cleanup(command: DockerCleanup, ui: Ui) -> Result<()> {
             );
             let message = format!("Started a Docker cleanup on server {}.", target.uuid);
             let request = (Method::POST, "docker-cleanup/run", Some(body));
-            send(&target, ui, request, &message)?;
+            send(&mut target, ui, request, &message)?;
             Ok(())
         }
-        DockerCleanup::Executions(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        DockerCleanup::Executions(mut target) => {
+            let (client, label) = target.connect(&super::OWNER)?;
             let path = format!("/servers/{}/docker-cleanup/executions", target.uuid);
             let noun = Noun("cleanup", "cleanups");
             resource::list(client, &label, ui, &noun, &path, EXECUTION_COLUMNS)
@@ -205,15 +207,15 @@ pub struct ImageScanningUpdate {
 pub fn image_scanning(command: ImageScanning, ui: Ui) -> Result<()> {
     const AREA: &str = "image-scanning";
     match command {
-        ImageScanning::Get(target) => get(&target, ui, "image scanning settings", AREA),
-        ImageScanning::Update(args) => {
+        ImageScanning::Get(mut target) => get(&mut target, ui, "image scanning settings", AREA),
+        ImageScanning::Update(mut args) => {
             let mut body = Map::new();
             put(&mut body, "is_image_scan_enabled", args.enabled);
             put(&mut body, "image_scan_memory_mb", args.memory_mb);
             put(&mut body, "image_scan_syft_timeout", args.syft_timeout);
             put(&mut body, "image_scan_grype_timeout", args.grype_timeout);
             put(&mut body, "image_scan_cpus", args.cpus);
-            patch(&args.target, ui, AREA, body)
+            patch(&mut args.target, ui, AREA, body)
         }
     }
 }
@@ -248,13 +250,13 @@ pub fn sentinel(command: JsonSettings, ui: Ui) -> Result<()> {
 
 fn json_settings(command: JsonSettings, ui: Ui, title: &str, area: &str) -> Result<()> {
     match command {
-        JsonSettings::Get(target) => get(&target, ui, title, area),
+        JsonSettings::Get(mut target) => get(&mut target, ui, title, area),
         JsonSettings::Update {
-            target,
+            mut target,
             json: fields,
         } => {
             let body = resource::json_object(&fields)?;
-            patch(&target, ui, area, body)
+            patch(&mut target, ui, area, body)
         }
     }
 }
@@ -283,31 +285,36 @@ pub enum CloudflareTunnel {
 pub fn cloudflare_tunnel(command: CloudflareTunnel, ui: Ui) -> Result<()> {
     const AREA: &str = "cloudflare-tunnel";
     match command {
-        CloudflareTunnel::Get(target) => get(&target, ui, "Cloudflare Tunnel settings", AREA),
-        CloudflareTunnel::Enable(target) => {
+        CloudflareTunnel::Get(mut target) => {
+            get(&mut target, ui, "Cloudflare Tunnel settings", AREA)
+        }
+        CloudflareTunnel::Enable(mut target) => {
             let message = format!("Server {} now uses its Cloudflare Tunnel.", target.uuid);
             send(
-                &target,
+                &mut target,
                 ui,
                 (Method::POST, "cloudflare-tunnel/enable", None),
                 &message,
             )?;
             Ok(())
         }
-        CloudflareTunnel::Disable(target) => {
+        CloudflareTunnel::Disable(mut target) => {
             let message = format!("Server {} no longer uses a Cloudflare Tunnel.", target.uuid);
             send(
-                &target,
+                &mut target,
                 ui,
                 (Method::POST, "cloudflare-tunnel/disable", None),
                 &message,
             )?;
             Ok(())
         }
-        CloudflareTunnel::Update { target, enabled } => {
+        CloudflareTunnel::Update {
+            mut target,
+            enabled,
+        } => {
             let mut body = Map::new();
             put(&mut body, "is_cloudflare_tunnel", enabled);
-            patch(&target, ui, AREA, body)
+            patch(&mut target, ui, AREA, body)
         }
     }
 }
@@ -375,8 +382,8 @@ pub struct ProxyUpdate {
 
 pub fn proxy(command: Proxy, ui: Ui) -> Result<()> {
     match command {
-        Proxy::Get(target) => get(&target, ui, "proxy settings", "proxy"),
-        Proxy::Update(args) => {
+        Proxy::Get(mut target) => get(&mut target, ui, "proxy settings", "proxy"),
+        Proxy::Update(mut args) => {
             let mut body = Map::new();
             put(&mut body, "redirect_enabled", args.redirect_enabled);
             put(&mut body, "redirect_url", args.redirect_url);
@@ -392,10 +399,10 @@ pub fn proxy(command: Proxy, ui: Ui) -> Result<()> {
                 args.certificate_resolver,
             );
             put(&mut body, "proxy_type", args.proxy_type);
-            patch(&args.target, ui, "proxy", body)
+            patch(&mut args.target, ui, "proxy", body)
         }
         Proxy::SetConfig {
-            target,
+            mut target,
             configuration,
             configuration_file,
         } => {
@@ -408,7 +415,7 @@ pub fn proxy(command: Proxy, ui: Ui) -> Result<()> {
             put(&mut body, "configuration", Some(configuration));
             let message = format!("Saved the proxy configuration of server {}.", target.uuid);
             send(
-                &target,
+                &mut target,
                 ui,
                 (Method::PUT, "proxy/configuration", Some(body)),
                 &message,
@@ -418,9 +425,14 @@ pub fn proxy(command: Proxy, ui: Ui) -> Result<()> {
             }
             Ok(())
         }
-        Proxy::Restart(target) => {
+        Proxy::Restart(mut target) => {
             let message = format!("Restarting the proxy of server {}.", target.uuid);
-            send(&target, ui, (Method::POST, "proxy/restart", None), &message)?;
+            send(
+                &mut target,
+                ui,
+                (Method::POST, "proxy/restart", None),
+                &message,
+            )?;
             Ok(())
         }
     }

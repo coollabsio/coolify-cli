@@ -595,6 +595,11 @@ pub enum Tag {
     },
 }
 
+const TAG: resource::Owner = resource::Owner {
+    path: "tags",
+    command: "tag",
+};
+
 pub fn tag(command: Tag, ui: Ui) -> Result<()> {
     let name_body = |name: &str| {
         let mut body = Map::new();
@@ -618,8 +623,8 @@ pub fn tag(command: Tag, ui: Ui) -> Result<()> {
             crate::app::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
-        Tag::Update { target, name } => {
-            let (client, label) = crate::client(&target.api)?;
+        Tag::Update { mut target, name } => {
+            let (client, label) = target.connect(&TAG)?;
             let request = (
                 Method::PATCH,
                 format!("/tags/{}", target.uuid),
@@ -634,14 +639,14 @@ pub fn tag(command: Tag, ui: Ui) -> Result<()> {
             )?;
             Ok(())
         }
-        Tag::Delete { target, yes } => {
+        Tag::Delete { mut target, yes } => {
             resource::confirm(
                 ui,
                 yes,
                 "tag delete",
                 &format!("Delete tag {}?", target.uuid),
             )?;
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&TAG)?;
             let request = (Method::DELETE, format!("/tags/{}", target.uuid), None);
             resource::change(
                 client,

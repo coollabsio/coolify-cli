@@ -6,7 +6,7 @@ use crate::{
     ApiArgs,
     api::Client,
     error::{Error, Result},
-    resource::{self, Column, Noun, Target, col},
+    resource::{self, ById, Column, Noun, Target, col},
     ui::Ui,
 };
 use clap::{Args, Subcommand, ValueEnum};
@@ -229,11 +229,11 @@ pub enum Deploy {
     /// List the deployments that are running now.
     List(ApiArgs),
     /// Show a deployment.
-    Get(Target),
+    Get(ById),
     /// Cancel a deployment. It asks first; --yes skips the question.
     Cancel {
         #[command(flatten)]
-        target: Target,
+        target: ById,
         /// Don't ask. Needed without a terminal.
         #[arg(long, short, alias = "force", short_alias = 'f')]
         yes: bool,
@@ -472,7 +472,7 @@ pub fn run(command: Deploy, ui: Ui) -> Result<()> {
     }
 }
 
-fn get(target: &Target, ui: Ui) -> Result<()> {
+fn get(target: &ById, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(&target.api)?;
     let path = format!("/deployments/{}", target.uuid);
     let value = resource::fetch(
@@ -505,8 +505,12 @@ fn get(target: &Target, ui: Ui) -> Result<()> {
 
 pub fn run_app(command: AppDeployments, ui: Ui) -> Result<()> {
     match command {
-        AppDeployments::List { target, take, skip } => {
-            let (client, label) = crate::client(&target.api)?;
+        AppDeployments::List {
+            mut target,
+            take,
+            skip,
+        } => {
+            let (client, label) = target.connect(&crate::app::OWNER)?;
             let message = format!("Looking up deployments on {label}…");
             let query: Vec<String> = [
                 skip.map(|n| format!("skip={n}")),
@@ -531,13 +535,13 @@ pub fn run_app(command: AppDeployments, ui: Ui) -> Result<()> {
             Ok(())
         }
         AppDeployments::Logs {
-            target,
+            mut target,
             deployment,
             lines,
             follow,
             debuglogs,
         } => {
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&crate::app::OWNER)?;
             let path = match &deployment {
                 Some(uuid) => format!("/deployments/{uuid}"),
                 None => format!("/deployments/applications/{}?skip=0&take=1", target.uuid),

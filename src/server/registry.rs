@@ -82,8 +82,8 @@ fn registry(input: &str) -> std::result::Result<String, String> {
 
 pub fn run(command: Registry, ui: Ui) -> Result<()> {
     match command {
-        Registry::List(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        Registry::List(mut target) => {
+            let (client, label) = target.connect(&super::OWNER)?;
             let message = format!("Looking up the registry logins on {label}…");
             let path = format!("/servers/{}/registries", target.uuid);
             let value = resource::fetch(client, ui, &message, path)?;
@@ -130,21 +130,24 @@ pub fn run(command: Registry, ui: Ui) -> Result<()> {
             }
             Ok(())
         }
-        Registry::Check { target, registry } => {
-            let (client, label) = crate::client(&target.api)?;
+        Registry::Check {
+            mut target,
+            registry,
+        } => {
+            let (client, label) = target.connect(&super::OWNER)?;
             let path = format!("/servers/{}/registries/{registry}/check", target.uuid);
             let message = format!("The login to {registry} on server {} works.", target.uuid);
             resource::change(client, &label, ui, (Method::POST, path, None), &message)?;
             Ok(())
         }
         Registry::Logout {
-            target,
+            mut target,
             registry,
             yes,
         } => {
             let question = format!("Log out from {registry} on server {}?", target.uuid);
             resource::confirm(ui, yes, "server registry logout", &question)?;
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&super::OWNER)?;
             let path = format!("/servers/{}/registries/{registry}", target.uuid);
             let message = format!("Logged out from {registry} on server {}.", target.uuid);
             resource::change(client, &label, ui, (Method::DELETE, path, None), &message)?;

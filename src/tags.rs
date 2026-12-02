@@ -36,29 +36,29 @@ pub enum Tag {
 
 pub fn run(owner: &Owner, command: Tag, ui: Ui) -> Result<()> {
     match command {
-        Tag::List(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        Tag::List(mut target) => {
+            let (client, label) = target.connect(owner)?;
             let path = format!("{}/tags", owner.base(&target.uuid));
             resource::list(client, &label, ui, &Noun("tag", "tags"), &path, COLUMNS)
         }
-        Tag::Add { target, names } => {
+        Tag::Add { mut target, names } => {
             let mut body = Map::new();
             if let [name] = names.as_slice() {
                 put(&mut body, "tag_name", Some(name));
             } else {
                 put(&mut body, "tag_names", Some(&names));
             }
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(owner)?;
             let path = format!("{}/tags", owner.base(&target.uuid));
             let message = format!("Added {}.", names.join(", "));
             let request = (Method::POST, path, Some(Value::Object(body)));
             resource::change(client, &label, ui, request, &message)?;
             Ok(())
         }
-        Tag::Remove { target, tag } => {
+        Tag::Remove { mut target, tag } => {
             // The API removes a tag by its UUID; find it by UUID or name
             // among the resource's tags, on the same connection.
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(owner)?;
             let base = format!("{}/tags", owner.base(&target.uuid));
             let tags = resource::fetch(
                 client.clone(),

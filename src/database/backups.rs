@@ -209,21 +209,23 @@ impl Options {
 }
 
 fn send(
-    target: &Target,
+    target: &mut Target,
     ui: Ui,
     request: (Method, String, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
+    let (client, label) = target.connect(&super::OWNER)?;
     let path = format!("/databases/{}/backups{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, (method, path, body), message)
+    let request = (method, path, body.map(Value::Object));
+    resource::change(client, &label, ui, request, message)
 }
 
 pub fn run(command: Backup, ui: Ui) -> Result<()> {
     match command {
-        Backup::List(target) => list(&target, ui),
+        Backup::List(mut target) => list(&mut target, ui),
         Backup::Create {
-            target,
+            mut target,
             frequency,
             options,
         } => {
@@ -231,7 +233,7 @@ pub fn run(command: Backup, ui: Ui) -> Result<()> {
             put(&mut body, "frequency", Some(&frequency));
             options.put(&mut body);
             let answer = send(
-                &target,
+                &mut target,
                 ui,
                 (Method::POST, String::new(), Some(body)),
                 "Added the scheduled backup.",
@@ -240,7 +242,7 @@ pub fn run(command: Backup, ui: Ui) -> Result<()> {
             Ok(())
         }
         Backup::Update {
-            target,
+            mut target,
             backup,
             frequency,
             options,
@@ -253,19 +255,19 @@ pub fn run(command: Backup, ui: Ui) -> Result<()> {
             }
             let message = format!("Updated scheduled backup {backup}.");
             send(
-                &target,
+                &mut target,
                 ui,
                 (Method::PATCH, format!("/{backup}"), Some(body)),
                 &message,
             )?;
             Ok(())
         }
-        Backup::Trigger { target, backup } => {
+        Backup::Trigger { mut target, backup } => {
             let mut body = Map::new();
             put(&mut body, "backup_now", Some(true));
             let message = format!("Started scheduled backup {backup}.");
             send(
-                &target,
+                &mut target,
                 ui,
                 (Method::PATCH, format!("/{backup}"), Some(body)),
                 &message,
@@ -273,7 +275,7 @@ pub fn run(command: Backup, ui: Ui) -> Result<()> {
             Ok(())
         }
         Backup::Delete {
-            target,
+            mut target,
             backup,
             delete_s3,
             yes,
@@ -286,26 +288,26 @@ pub fn run(command: Backup, ui: Ui) -> Result<()> {
                 if delete_s3 { "?delete_s3=true" } else { "" }
             );
             send(
-                &target,
+                &mut target,
                 ui,
                 (Method::DELETE, suffix, None),
                 &format!("Deleted scheduled backup {backup}."),
             )?;
             Ok(())
         }
-        Backup::Executions { target, backup } => executions(&target, &backup, ui),
+        Backup::Executions { mut target, backup } => executions(&mut target, &backup, ui),
         Backup::DeleteExecution {
-            target,
+            mut target,
             backup,
             execution,
             delete_s3,
             yes,
-        } => delete_execution(&target, &backup, &execution, delete_s3, yes, ui),
+        } => delete_execution(&mut target, &backup, &execution, delete_s3, yes, ui),
     }
 }
 
 fn delete_execution(
-    target: &Target,
+    target: &mut Target,
     backup: &str,
     execution: &str,
     delete_s3: bool,
@@ -327,8 +329,8 @@ fn delete_execution(
     Ok(())
 }
 
-fn list(target: &Target, ui: Ui) -> Result<()> {
-    let (client, label) = crate::client(&target.api)?;
+fn list(target: &mut Target, ui: Ui) -> Result<()> {
+    let (client, label) = target.connect(&super::OWNER)?;
     let path = format!("/databases/{}/backups", target.uuid);
     let noun = Noun("scheduled backup", "scheduled backups");
     let value = resource::fetch(
@@ -361,8 +363,8 @@ const BACKUP_COLUMNS: &[Column] = &[
     col("LAST RUN", "last_execution_at"),
 ];
 
-fn executions(target: &Target, backup: &str, ui: Ui) -> Result<()> {
-    let (client, label) = crate::client(&target.api)?;
+fn executions(target: &mut Target, backup: &str, ui: Ui) -> Result<()> {
+    let (client, label) = target.connect(&super::OWNER)?;
     let message = format!("Looking up backup runs on {label}…");
     let path = format!("/databases/{}/backups/{backup}/executions", target.uuid);
     let value = resource::fetch(client, ui, &message, path)?;

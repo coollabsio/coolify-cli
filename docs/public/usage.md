@@ -39,6 +39,12 @@ In CI and containers, set `COOLIFY_URL` and `COOLIFY_TOKEN` instead of a config 
 COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=... coolify project list
 ```
 
+## UUIDs and names
+
+Every command that takes the UUID of a resource also takes its name, as `list` shows it: `coolify app logs shop`, `coolify server get web-1`. Only deployments need the UUID. When two resources have the name, the command lists their UUIDs with project and environment, and exits with code 3; give the UUID then.
+
+A UUID in Coolify's current format (24 lowercase letters and digits) goes to the API as it is. Older UUIDs and names can look the same, so for any other value the CLI looks for the name only when Coolify answers 404. A name with a character that a UUID can't have, such as a space, is looked up at once.
+
 ## Applications
 
 ```sh

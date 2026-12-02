@@ -128,13 +128,13 @@ impl Options {
 /// Sends a change to the scheduled tasks of a resource and reports it.
 fn change(
     owner: &Owner,
-    target: &Target,
+    target: &mut Target,
     ui: Ui,
     request: (Method, String, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
-    let (client, label) = crate::client(&target.api)?;
+    let (client, label) = target.connect(owner)?;
     let path = format!("{}/scheduled-tasks{suffix}", owner.base(&target.uuid));
     let request = (method, path, body.map(Value::Object));
     resource::change(client, &label, ui, request, message)
@@ -142,15 +142,15 @@ fn change(
 
 pub fn run(owner: &Owner, command: Task, ui: Ui) -> Result<()> {
     let send =
-        |target: &Target, request, message: &str| change(owner, target, ui, request, message);
+        |target: &mut Target, request, message: &str| change(owner, target, ui, request, message);
     match command {
-        Task::List(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        Task::List(mut target) => {
+            let (client, label) = target.connect(owner)?;
             let path = format!("{}/scheduled-tasks", owner.base(&target.uuid));
             resource::list(client, &label, ui, &NOUN, &path, COLUMNS)
         }
         Task::Create {
-            target,
+            mut target,
             name,
             command,
             frequency,
@@ -162,12 +162,12 @@ pub fn run(owner: &Owner, command: Task, ui: Ui) -> Result<()> {
             put(&mut body, "frequency", Some(&frequency));
             options.put(&mut body);
             let request = (Method::POST, String::new(), Some(body));
-            let answer = send(&target, request, &format!("Added task {name}."))?;
+            let answer = send(&mut target, request, &format!("Added task {name}."))?;
             resource::print_uuid(ui, &answer["uuid"], "Its UUID");
             Ok(())
         }
         Task::Update {
-            target,
+            mut target,
             task,
             name,
             command,
@@ -186,13 +186,17 @@ pub fn run(owner: &Owner, command: Task, ui: Ui) -> Result<()> {
                 );
             }
             send(
-                &target,
+                &mut target,
                 (Method::PATCH, format!("/{task}"), Some(body)),
                 &format!("Updated task {task}."),
             )
             .map(drop)
         }
-        Task::Delete { target, task, yes } => {
+        Task::Delete {
+            mut target,
+            task,
+            yes,
+        } => {
             let question = format!("Delete task {task}?");
             resource::confirm(
                 ui,
@@ -201,22 +205,22 @@ pub fn run(owner: &Owner, command: Task, ui: Ui) -> Result<()> {
                 &question,
             )?;
             send(
-                &target,
+                &mut target,
                 (Method::DELETE, format!("/{task}"), None),
                 &format!("Deleted task {task}."),
             )
             .map(drop)
         }
-        Task::Executions { target, task } => {
-            let (client, label) = crate::client(&target.api)?;
+        Task::Executions { mut target, task } => {
+            let (client, label) = target.connect(owner)?;
             let path = format!(
                 "{}/scheduled-tasks/{task}/executions",
                 owner.base(&target.uuid)
             );
             resource::list(client, &label, ui, &Noun("run", "runs"), &path, EXECUTIONS)
         }
-        Task::Execute { target, task } => send(
-            &target,
+        Task::Execute { mut target, task } => send(
+            &mut target,
             (Method::POST, format!("/{task}/execute"), None),
             &format!("Started task {task}."),
         )

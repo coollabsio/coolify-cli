@@ -270,32 +270,32 @@ pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
     }
     match command {
         Env::List {
-            target,
+            mut target,
             preview,
             all,
-        } => list(owner, &target, preview, all, ui),
+        } => list(owner, &mut target, preview, all, ui),
         Env::Get {
-            target,
+            mut target,
             key,
             preview,
         } => {
             no_preview(owner, preview);
-            get(owner, &target, &key, preview, ui)
+            get(owner, &mut target, &key, preview, ui)
         }
         Env::Create {
-            target,
+            mut target,
             key,
             value: text,
             options,
-        } => create(owner, &target, &key, &text, &options, ui),
+        } => create(owner, &mut target, &key, &text, &options, ui),
         Env::Update {
-            target,
+            mut target,
             key,
             value: text,
             options,
         } => {
             // The API finds the variable by its key, so a UUID becomes a key.
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(owner)?;
             let base = format!("/{}/{}", owner.path, target.uuid);
             let items = fetch(&client, &label, ui, &base)?;
             let item = find(
@@ -331,13 +331,13 @@ pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
             .map(drop)
         }
         Env::Delete {
-            target,
+            mut target,
             key,
             preview,
             yes,
         } => {
             no_preview(owner, preview);
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(owner)?;
             let base = format!("/{}/{}", owner.path, target.uuid);
             let item = find(
                 &fetch(&client, &label, ui, &base)?,
@@ -363,15 +363,15 @@ pub fn run(owner: &Owner, command: Env, ui: Ui) -> Result<()> {
             .map(drop)
         }
         Env::Sync {
-            target,
+            mut target,
             file,
             options,
-        } => sync(owner, &target, &file, &options, ui),
+        } => sync(owner, &mut target, &file, &options, ui),
     }
 }
 
-fn list(owner: &Owner, target: &Target, preview: bool, all: bool, ui: Ui) -> Result<()> {
-    let (client, label) = crate::client(&target.api)?;
+fn list(owner: &Owner, target: &mut Target, preview: bool, all: bool, ui: Ui) -> Result<()> {
+    let (client, label) = target.connect(owner)?;
     let base = format!("/{}/{}", owner.path, target.uuid);
     let mut items = fetch(&client, &label, ui, &base)?;
     let is_preview = |item: &Value| item["is_preview"].as_bool().unwrap_or(false);
@@ -391,8 +391,8 @@ fn list(owner: &Owner, target: &Target, preview: bool, all: bool, ui: Ui) -> Res
     Ok(())
 }
 
-fn get(owner: &Owner, target: &Target, key: &str, preview: bool, ui: Ui) -> Result<()> {
-    let (client, label) = crate::client(&target.api)?;
+fn get(owner: &Owner, target: &mut Target, key: &str, preview: bool, ui: Ui) -> Result<()> {
+    let (client, label) = target.connect(owner)?;
     let base = format!("/{}/{}", owner.path, target.uuid);
     let mut item = find(
         &fetch(&client, &label, ui, &base)?,
@@ -425,7 +425,7 @@ fn cell(value: &Value) -> String {
 /// Adds a variable. A key that exists already gets a hint to update it.
 fn create(
     owner: &Owner,
-    target: &Target,
+    target: &mut Target,
     key: &str,
     text: &str,
     options: &Options,
@@ -437,7 +437,7 @@ fn create(
     options.put(&mut body);
     let message = format!("Added {key}.");
     let answer = send(
-        crate::client(&target.api)?,
+        target.connect(owner)?,
         &format!("/{}/{}", owner.path, target.uuid),
         ui,
         (Method::POST, "", Some(body)),
@@ -480,7 +480,7 @@ fn send(
 
 /// Changes the existing keys of a .env file in one request, and adds the
 /// new ones one by one. Nothing is deleted.
-fn sync(owner: &Owner, target: &Target, file: &str, options: &Options, ui: Ui) -> Result<()> {
+fn sync(owner: &Owner, target: &mut Target, file: &str, options: &Options, ui: Ui) -> Result<()> {
     let text = read_file(file)?;
     // A key that is in the file twice counts once; the last value wins,
     // as it would for a shell that reads the file.
@@ -495,7 +495,7 @@ fn sync(owner: &Owner, target: &Target, file: &str, options: &Options, ui: Ui) -
         let name = if file == "-" { "Stdin" } else { file };
         return Err(Error::config(format!("{name} has no variables.")));
     }
-    let (client, label) = crate::client(&target.api)?;
+    let (client, label) = target.connect(owner)?;
     let base = format!("/{}/{}", owner.path, target.uuid);
     // Only variables of the kind being synced count: the bulk request
     // changes a preview variable only with `--preview`.

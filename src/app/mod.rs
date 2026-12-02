@@ -18,7 +18,7 @@ use ureq::http::Method;
 
 const NOUN: Noun = Noun("application", "applications");
 
-const OWNER: resource::Owner = resource::Owner {
+pub(crate) const OWNER: resource::Owner = resource::Owner {
     path: "applications",
     command: "app",
 };
@@ -281,14 +281,16 @@ impl Target {
     /// Sends `method` to `/applications/{uuid}{suffix}` and reports it with
     /// `message`.
     fn send(
-        &self,
+        &mut self,
         ui: Ui,
         request: (Method, &str, Option<Map<String, Value>>),
         message: &str,
     ) -> Result<Value> {
         let (method, suffix, body) = request;
+        let (client, label) = self.connect(&OWNER)?;
         let path = format!("/applications/{}{suffix}", self.uuid);
-        resource::change_at(&self.api, ui, (method, path, body), message)
+        let request = (method, path, body.map(Value::Object));
+        resource::change(client, &label, ui, request, message)
     }
 }
 
@@ -302,14 +304,14 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
             );
             resource::list(client, &label, ui, &NOUN, &path, COLUMNS)
         }
-        Command::Get(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        Command::Get(mut t) => {
+            let (client, label) = t.connect(&OWNER)?;
             let path = format!("/applications/{}", t.uuid);
             resource::show(client, &label, ui, &NOUN, &path, FIELDS)
         }
         Command::Update(update) => {
             let Update {
-                target,
+                mut target,
                 fields,
                 compose,
                 settings,
@@ -328,7 +330,7 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
             Ok(())
         }
         Command::Delete {
-            target,
+            mut target,
             keep_configurations,
             keep_volumes,
             keep_networks,
@@ -359,9 +361,10 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
         Command::Storage(command) => crate::storage::run(&OWNER, command, ui),
         Command::Tag(command) => crate::tags::run(&OWNER, command, ui),
         Command::Task(command) => crate::tasks::run(&OWNER, command, ui),
-        Command::RunStorageBackup { target, storage } => {
-            crate::storage::run_backup(&OWNER, &target, &storage, ui)
-        }
+        Command::RunStorageBackup {
+            mut target,
+            storage,
+        } => crate::storage::run_backup(&OWNER, &mut target, &storage, ui),
         Command::Previews(command) => previews::run(command, ui),
         Command::Deployments(command) => crate::deploy::run_app(command, ui),
         Command::SecretManager(command) => crate::secrets::run(&OWNER, command, ui),
@@ -373,7 +376,7 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
 fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
     match command {
         Lifecycle::Start {
-            target,
+            mut target,
             force,
             instant_deploy,
             wait,
@@ -388,10 +391,10 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             let message = format!("Deploying application {}.", target.uuid);
             let answer = target.send(ui, (Method::POST, &suffix, None), &message)?;
             print_uuid(ui, &answer["deployment_uuid"], "The deployment");
-            wait_for(&target, ui, &answer, &wait)
+            wait_for(&mut target, ui, &answer, &wait)
         }
         Lifecycle::Stop {
-            target,
+            mut target,
             no_docker_cleanup,
         } => {
             let suffix = format!(
@@ -402,20 +405,20 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             target.send(ui, (Method::POST, &suffix, None), &message)?;
             Ok(())
         }
-        Lifecycle::Restart { target, wait } => {
+        Lifecycle::Restart { mut target, wait } => {
             let message = format!("Restarting application {}.", target.uuid);
             let answer = target.send(ui, (Method::POST, "/restart", None), &message)?;
             print_uuid(ui, &answer["deployment_uuid"], "The deployment");
-            wait_for(&target, ui, &answer, &wait)
+            wait_for(&mut target, ui, &answer, &wait)
         }
         Lifecycle::Logs {
-            target,
+            mut target,
             lines,
             follow,
             show_timestamps,
             service,
         } => {
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&OWNER)?;
             let mut path = format!("/applications/{}/logs?lines={lines}", target.uuid);
             if show_timestamps {
                 path.push_str("&show_timestamps=true");
@@ -438,19 +441,19 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
 }
 
 /// `--wait` of `app start` and `app restart`: the deployment in `answer`.
-fn wait_for(target: &Target, ui: Ui, answer: &Value, wait: &crate::deploy::Wait) -> Result<()> {
+fn wait_for(target: &mut Target, ui: Ui, answer: &Value, wait: &crate::deploy::Wait) -> Result<()> {
     let Some(deployment) = answer["deployment_uuid"].as_str() else {
         return Ok(());
     };
-    let (client, label) = crate::client(&target.api)?;
+    let (client, label) = target.connect(&OWNER)?;
     let deployments = [(deployment.to_owned(), target.uuid.clone())];
     wait.run(&client, &label, ui, &deployments)
 }
 
 fn rollback(command: Rollback, ui: Ui) -> Result<()> {
     match command {
-        Rollback::Images(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        Rollback::Images(mut t) => {
+            let (client, label) = t.connect(&OWNER)?;
             let message = format!("Looking up images on {label}…");
             let path = format!("/applications/{}/rollback-images", t.uuid);
             let value = resource::fetch(client, ui, &message, path)?;
@@ -470,7 +473,7 @@ fn rollback(command: Rollback, ui: Ui) -> Result<()> {
             );
             Ok(())
         }
-        Rollback::Run { target, commit } => {
+        Rollback::Run { mut target, commit } => {
             let mut map = Map::new();
             put(&mut map, "commit", Some(&commit));
             let message = format!("Rolling application {} back to {commit}.", target.uuid);
@@ -483,8 +486,8 @@ fn rollback(command: Rollback, ui: Ui) -> Result<()> {
 
 fn destinations(command: Destinations, ui: Ui) -> Result<()> {
     match command {
-        Destinations::List(t) => {
-            let (client, label) = crate::client(&t.api)?;
+        Destinations::List(mut t) => {
+            let (client, label) = t.connect(&OWNER)?;
             let message = format!("Looking up destinations on {label}…");
             let path = format!("/applications/{}/destinations", t.uuid);
             let value = resource::fetch(client, ui, &message, path)?;
@@ -499,7 +502,7 @@ fn destinations(command: Destinations, ui: Ui) -> Result<()> {
             Ok(())
         }
         Destinations::Add {
-            target,
+            mut target,
             destination,
         } => {
             let mut map = Map::new();
@@ -512,7 +515,7 @@ fn destinations(command: Destinations, ui: Ui) -> Result<()> {
             Ok(())
         }
         Destinations::Remove {
-            target,
+            mut target,
             destination,
             yes,
         } => {

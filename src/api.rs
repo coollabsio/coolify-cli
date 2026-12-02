@@ -1,7 +1,12 @@
 use crate::error::{Error, Kind, Result};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::{io, net::IpAddr, time::Duration};
+use std::{
+    io,
+    net::IpAddr,
+    sync::{Arc, OnceLock},
+    time::Duration,
+};
 use ureq::{
     Agent,
     http::{Method, Request, Uri},
@@ -381,6 +386,27 @@ pub struct Client {
     base: String,
     host: String,
     authorization: String,
+    alias: Option<Arc<Alias>>,
+}
+
+type Find = dyn Fn(&Client) -> Result<String> + Send + Sync;
+
+/// A name that the user gave in place of a UUID. Paths that start with
+/// `prefix` and the name go to the UUID once `find` has found it.
+struct Alias {
+    prefix: String,
+    name: String,
+    uuid: OnceLock<String>,
+    find: Box<Find>,
+}
+
+impl Alias {
+    /// `path` with the UUID in place of the name, if `path` names it.
+    fn path(&self, path: &str, uuid: &str) -> Option<String> {
+        let rest = path.strip_prefix(&self.prefix)?.strip_prefix(&self.name)?;
+        (rest.is_empty() || rest.starts_with(['/', '?']))
+            .then(|| format!("{}{uuid}{rest}", self.prefix))
+    }
 }
 
 impl Client {
@@ -399,7 +425,28 @@ impl Client {
             base: format!("{}/api/v1", base.trim_end_matches('/')),
             host: host_of(base),
             authorization: format!("Bearer {token}"),
+            alias: None,
         })
+    }
+
+    /// Lets `name` stand for a resource in the paths that start with
+    /// `prefix` (`/applications/`). When Coolify doesn't have
+    /// `prefix` + `name`, `find` gives the UUID of the resource with that
+    /// name, and the request goes again with it.
+    #[must_use]
+    pub fn alias(
+        mut self,
+        prefix: String,
+        name: String,
+        find: impl Fn(&Client) -> Result<String> + Send + Sync + 'static,
+    ) -> Self {
+        self.alias = Some(Arc::new(Alias {
+            prefix,
+            name,
+            uuid: OnceLock::new(),
+            find: Box::new(find),
+        }));
+        self
     }
 
     /// Sends `GET /api/v1{path}` and decodes the JSON response body.
@@ -477,6 +524,41 @@ impl Client {
     }
 
     fn request(
+        &self,
+        method: Method,
+        path: &str,
+        accept: &str,
+        body: Option<(&str, Vec<u8>)>,
+        timeout: Duration,
+    ) -> Result<Vec<u8>> {
+        let Some(alias) = self.alias.as_ref().filter(|a| a.path(path, "").is_some()) else {
+            return self.attempt(method, path, accept, body, timeout);
+        };
+        if let Some(uuid) = alias.uuid.get() {
+            let path = alias.path(path, uuid).unwrap_or_default();
+            return self.attempt(method, &path, accept, body, timeout);
+        }
+        let again = body.clone();
+        match self.attempt(method.clone(), path, accept, body, timeout) {
+            Err(e) if e.kind() == Kind::NotFound => {
+                let uuid = (alias.find)(self)?;
+                if uuid == alias.name {
+                    return Err(e);
+                }
+                let uuid = alias.uuid.get_or_init(|| uuid);
+                let path = alias.path(path, uuid).unwrap_or_default();
+                self.attempt(method, &path, accept, again, timeout)
+            }
+            Ok(answer) => {
+                // Coolify has it, so it is a UUID: no look-up later either.
+                alias.uuid.get_or_init(|| alias.name.clone());
+                Ok(answer)
+            }
+            other => other,
+        }
+    }
+
+    fn attempt(
         &self,
         method: Method,
         path: &str,

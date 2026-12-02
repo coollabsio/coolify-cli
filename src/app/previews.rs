@@ -116,25 +116,27 @@ pub enum Previews {
 }
 
 fn send(
-    target: &Target,
+    mut target: Target,
     ui: Ui,
     request: (Method, String, Option<Map<String, Value>>),
     message: &str,
 ) -> Result<Value> {
     let (method, suffix, body) = request;
+    let (client, label) = target.connect(&super::OWNER)?;
     let path = format!("/applications/{}/previews{suffix}", target.uuid);
-    resource::change_at(&target.api, ui, (method, path, body), message)
+    let request = (method, path, body.map(Value::Object));
+    resource::change(client, &label, ui, request, message)
 }
 
 pub fn run(command: Previews, ui: Ui) -> Result<()> {
     match command {
-        Previews::List(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        Previews::List(mut target) => {
+            let (client, label) = target.connect(&super::OWNER)?;
             let path = format!("/applications/{}/previews", target.uuid);
             resource::list(client, &label, ui, &NOUN, &path, COLUMNS)
         }
-        Previews::Get { target, pr } => {
-            let (client, label) = crate::client(&target.api)?;
+        Previews::Get { mut target, pr } => {
+            let (client, label) = target.connect(&super::OWNER)?;
             let path = format!("/applications/{}/previews/{pr}", target.uuid);
             resource::show(client, &label, ui, &NOUN, &path, COLUMNS)
         }
@@ -158,7 +160,7 @@ pub fn run(command: Previews, ui: Ui) -> Result<()> {
             put(&mut body, "instant_deploy", no_deploy.then_some(false));
             let message = format!("Created the preview of pull request {pr}.");
             let answer = send(
-                &target,
+                target,
                 ui,
                 (Method::POST, String::new(), Some(body)),
                 &message,
@@ -183,7 +185,7 @@ pub fn run(command: Previews, ui: Ui) -> Result<()> {
             );
             let message = format!("Updated the preview of pull request {pr}.");
             send(
-                &target,
+                target,
                 ui,
                 (Method::PATCH, format!("/{pr}"), Some(body)),
                 &message,
@@ -195,7 +197,7 @@ pub fn run(command: Previews, ui: Ui) -> Result<()> {
             resource::confirm(ui, yes, "app previews delete", &question)?;
             let message = format!("Deleted the preview of pull request {pr}.");
             send(
-                &target,
+                target,
                 ui,
                 (Method::DELETE, format!("/{pr}"), None),
                 &message,
@@ -203,14 +205,14 @@ pub fn run(command: Previews, ui: Ui) -> Result<()> {
             Ok(())
         }
         Previews::Logs {
-            target,
+            mut target,
             pr,
             lines,
             follow,
             show_timestamps,
             service,
         } => {
-            let (client, label) = crate::client(&target.api)?;
+            let (client, label) = target.connect(&super::OWNER)?;
             let mut path = format!(
                 "/applications/{}/previews/{pr}/logs?lines={lines}",
                 target.uuid

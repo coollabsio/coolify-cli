@@ -57,20 +57,23 @@ Create the token first with: coolify integration-token create")]
 }
 
 pub fn run(owner: &Owner, command: SecretManager, ui: Ui) -> Result<()> {
-    let send =
-        |target: &Target, request: (Method, &str, Option<Map<String, Value>>), message: &str| {
-            let (method, suffix, body) = request;
-            let path = format!("{}/secret-manager{suffix}", owner.base(&target.uuid));
-            resource::change_at(&target.api, ui, (method, path, body), message)
-        };
+    let send = |target: &mut Target,
+                request: (Method, &str, Option<Map<String, Value>>),
+                message: &str| {
+        let (method, suffix, body) = request;
+        let (client, label) = target.connect(owner)?;
+        let path = format!("{}/secret-manager{suffix}", owner.base(&target.uuid));
+        let request = (method, path, body.map(Value::Object));
+        resource::change(client, &label, ui, request, message)
+    };
     match command {
-        SecretManager::Get(target) => {
-            let (client, label) = crate::client(&target.api)?;
+        SecretManager::Get(mut target) => {
+            let (client, label) = target.connect(owner)?;
             let path = format!("{}/secret-manager", owner.base(&target.uuid));
             resource::show_all(client, &label, ui, "secret manager", &path)
         }
         SecretManager::Set {
-            target,
+            mut target,
             integration_token,
             settings,
         } => {
@@ -88,38 +91,38 @@ pub fn run(owner: &Owner, command: SecretManager, ui: Ui) -> Result<()> {
                 body.insert("settings".to_owned(), Value::Object(settings));
             }
             send(
-                &target,
+                &mut target,
                 (Method::PATCH, "", Some(body)),
                 "Linked the secret manager.",
             )?;
             Ok(())
         }
-        SecretManager::Unset { target, yes } => {
+        SecretManager::Unset { mut target, yes } => {
             let command = format!("{} secret-manager unset", owner.command);
             let question =
                 "Remove the secret manager? Its {{vault.*}} variables fail the next deployment.";
             resource::confirm(ui, yes, &command, question)?;
             send(
-                &target,
+                &mut target,
                 (Method::DELETE, "", None),
                 "Removed the secret manager.",
             )?;
             Ok(())
         }
-        SecretManager::Keys(target) => keys(owner, &target, ui),
-        SecretManager::Reference { target, key } => {
+        SecretManager::Keys(mut target) => keys(owner, &mut target, ui),
+        SecretManager::Reference { mut target, key } => {
             let mut body = Map::new();
             put(&mut body, "key", Some(&key));
             send(
-                &target,
+                &mut target,
                 (Method::POST, "/references", Some(body)),
                 &format!("Added {{{{vault.{key}}}}}."),
             )?;
             Ok(())
         }
-        SecretManager::Import(target) => {
+        SecretManager::Import(mut target) => {
             let answer = send(
-                &target,
+                &mut target,
                 (Method::POST, "/import", None),
                 "Imported the keys.",
             )?;
@@ -137,8 +140,8 @@ pub fn run(owner: &Owner, command: SecretManager, ui: Ui) -> Result<()> {
 }
 
 /// Prints the key names of the linked source, one per line.
-fn keys(owner: &Owner, target: &Target, ui: Ui) -> Result<()> {
-    let (client, label) = crate::client(&target.api)?;
+fn keys(owner: &Owner, target: &mut Target, ui: Ui) -> Result<()> {
+    let (client, label) = target.connect(owner)?;
     let message = format!("Looking up the keys on {label}…");
     let path = format!("{}/secret-manager/keys", owner.base(&target.uuid));
     let value = resource::fetch(client, ui, &message, path)?;

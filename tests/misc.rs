@@ -551,11 +551,14 @@ fn a_command_for_a_newer_coolify_says_which_version_it_needs() {
     // A command that every supported Coolify has asks for no version: a
     // second request would fail this server, which answers one.
     let (out, line, _) = common::exchange(
-        &["project", "get", "p1"],
+        &["project", "get", "p1p1p1p1p1p1p1p1p1p1p1p1"],
         "",
         "404 Not Found",
         r#"{"message":"Project not found."}"#,
     );
     assert_eq!(out.status.code(), Some(5));
-    assert_eq!(line, "GET /api/v1/projects/p1 HTTP/1.1");
+    assert_eq!(
+        line,
+        "GET /api/v1/projects/p1p1p1p1p1p1p1p1p1p1p1p1 HTTP/1.1"
+    );
 }

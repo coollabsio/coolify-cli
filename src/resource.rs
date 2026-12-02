@@ -30,8 +30,9 @@ pub const fn col(header: &'static str, key: &'static str) -> Column {
     Column { header, key }
 }
 
-/// The kind of resource that a shared sub-command (env, storage, tag,
-/// task) works on.
+/// A kind of resource: what a `Target` names, and what a shared
+/// sub-command (env, storage, tag, task) works on.
+#[derive(Clone, Copy)]
 pub struct Owner {
     /// The API path of the resource kind: `applications`.
     pub path: &'static str,
@@ -46,9 +47,51 @@ impl Owner {
     }
 }
 
-/// A resource by UUID, and where to find it.
+/// A resource by UUID or name, and where to find it. `connect` turns a
+/// name into the UUID.
 #[derive(clap::Args)]
 pub struct Target {
+    /// The UUID or the name, from `list`.
+    #[arg(value_name = "UUID", value_parser = name_or_uuid)]
+    pub uuid: String,
+    #[command(flatten)]
+    api: crate::ApiArgs,
+}
+
+impl Target {
+    /// Connects to the instance, so that `uuid` works in request paths
+    /// also when it is a name (see `resolve`).
+    pub fn connect(&mut self, kind: &Owner) -> Result<(Client, String)> {
+        let (client, label) = crate::client(&self.api)?;
+        let client = resolve(client, &label, *kind, &mut self.uuid)?;
+        Ok((client, label))
+    }
+}
+
+/// Makes `input`, the UUID or the name of a resource of `kind`, work in
+/// request paths. A UUID in the current format goes in as it is. A name
+/// with characters that a UUID can't have becomes the UUID now. Other
+/// input goes into paths as it is: older UUIDs and names can look the
+/// same, so only when Coolify doesn't find it does the client look for a
+/// resource with that name, and send the request again.
+pub fn resolve(client: Client, label: &str, kind: Owner, input: &mut String) -> Result<Client> {
+    if is_uuid(input) {
+        return Ok(client);
+    }
+    if uuid(input).is_err() {
+        *input = find(&client, label, kind, input)?;
+        return Ok(client);
+    }
+    let (label, name) = (label.to_owned(), input.clone());
+    let prefix = format!("/{}/", kind.path);
+    Ok(client.alias(prefix, input.clone(), move |client| {
+        find(client, &label, kind, &name)
+    }))
+}
+
+/// A resource that has no name, such as a deployment: by UUID only.
+#[derive(clap::Args)]
+pub struct ById {
     /// The UUID, from `list`.
     #[arg(value_parser = uuid)]
     pub uuid: String,
@@ -56,8 +99,104 @@ pub struct Target {
     pub api: crate::ApiArgs,
 }
 
+/// True for a UUID as Coolify makes it now: 24 lowercase letters and
+/// digits. Such input is never looked up as a name.
+fn is_uuid(input: &str) -> bool {
+    input.len() == 24
+        && input
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
+/// The UUID of the resource of `kind` with the UUID or the name `input`.
+fn find(client: &Client, label: &str, kind: Owner, input: &str) -> Result<String> {
+    let items: Value = client.get(&format!("/{}", kind.path))?;
+    let items = items.as_array().ok_or_else(|| unreadable(label))?;
+    if items.iter().any(|item| item["uuid"] == input) {
+        return Ok(input.to_owned());
+    }
+    let found: Vec<&Value> = items.iter().filter(|item| item["name"] == input).collect();
+    match found.as_slice() {
+        [one] => one["uuid"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| unreadable(label)),
+        [] => Err(Error::not_found(format!(
+            "{label} has no {} with the UUID or name {}.",
+            kind.command,
+            safe(input)
+        ))
+        .hint(format!("See them with: coolify {} list", kind.command))),
+        _ => Err(Error::config(format!(
+            "More than one {} is called {}: {}.",
+            kind.command,
+            safe(input),
+            places(client, &found)
+        ))
+        .hint("Give the UUID instead.")),
+    }
+}
+
+/// The UUIDs of `resources`, each with its project and environment when
+/// the token can read them: `a1b2 (shop / production), c3d4`.
+pub fn places(client: &Client, resources: &[&Value]) -> String {
+    let names = if resources.iter().any(|r| r["environment_id"].is_u64()) {
+        environments(client)
+    } else {
+        std::collections::HashMap::new()
+    };
+    resources
+        .iter()
+        .map(|r| {
+            let uuid = safe(r["uuid"].as_str().unwrap_or("?"));
+            match r["environment_id"].as_u64().and_then(|id| names.get(&id)) {
+                Some(place) => format!("{uuid} ({place})"),
+                None => uuid,
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// `project / environment` for each environment ID. Leaves out what the
+/// token can't read.
+fn environments(client: &Client) -> std::collections::HashMap<u64, String> {
+    let mut names = std::collections::HashMap::new();
+    let projects: Value = client.get("/projects").unwrap_or_default();
+    for project in projects.as_array().into_iter().flatten() {
+        let (Some(uuid), Some(project)) = (project["uuid"].as_str(), project["name"].as_str())
+        else {
+            continue;
+        };
+        if uuid.is_empty() || !uuid.chars().all(|c| c.is_ascii_alphanumeric()) {
+            continue;
+        }
+        let list: Value = client
+            .get(&format!("/projects/{uuid}/environments"))
+            .unwrap_or_default();
+        for environment in list.as_array().into_iter().flatten() {
+            if let (Some(id), Some(name)) =
+                (environment["id"].as_u64(), environment["name"].as_str())
+            {
+                names.insert(id, format!("{} / {}", safe(project), safe(name)));
+            }
+        }
+    }
+    names
+}
+
 /// The singular and plural name of a resource, for messages.
 pub struct Noun(pub &'static str, pub &'static str);
+
+/// Checks a UUID or a name. `Target::connect` turns a name into a UUID
+/// before it goes into a request path.
+pub fn name_or_uuid(input: &str) -> std::result::Result<String, String> {
+    let input = input.trim();
+    if input.is_empty() || input.chars().any(char::is_control) {
+        return Err("give a UUID or a name".into());
+    }
+    Ok(input.to_owned())
+}
 
 /// Checks a UUID before it goes into a request path.
 pub fn uuid(input: &str) -> std::result::Result<String, String> {
