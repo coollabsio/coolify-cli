@@ -153,6 +153,9 @@ line (`:v4.8`, `:v5`) to it. Its text is the change files of the branch.
 
 - A commit that has a build already gets no second build. While a build waits, a newer push
   replaces it: the newest commit gets the build.
+- A newer build of a line cancels the older `Publish a release` run of the line, also while
+  it waits for CI. The cancelled build keeps its tag but gets no release (at most a draft).
+  A release of `main` is never cancelled.
 - Builds are for testers. Install one by its version:
 
   ```sh
