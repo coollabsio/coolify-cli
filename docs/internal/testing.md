@@ -37,8 +37,10 @@ In CI, each group is one `Live tests` job with a throwaway Coolify of its own, s
 
 ```sh
 cargo test --locked --test fuzz                              # a short run
-FUZZ_RUNS=3000 cargo test --locked --test fuzz -- --nocapture  # as the Fuzz job in CI
+FUZZ_RUNS=3000 cargo test --locked --test fuzz -- --nocapture  # as the Fuzz jobs in CI
 ```
+
+In CI, five `Fuzz` jobs run the tests at the same time: [`.github/scripts/fuzz-part.sh`](../../.github/scripts/fuzz-part.sh) gives each job every fifth test of the sorted list, so a new test needs no change in the workflows.
 
 Each test prints its `FUZZ_SEED`. Set that variable to repeat a failed run. For random answers, the fuzz tests also check that no output has the API token, that a secret in any place of an answer never shows without `--show-sensitive`, and that each HTTP status gives its exit code.
 

@@ -28,6 +28,12 @@ defaults:
   run:
     shell: bash
 
+# Each build here starts from nothing: incremental files and debug info only cost time and
+# disk. A panic still names its file and line.
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
 jobs:
   check:
     name: Format and lint
@@ -159,7 +165,7 @@ jobs:
           docker run --rm --volume "$PWD:/mnt:ro"
           koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
           --severity=style scripts/compare.sh .github/scripts/coolify-up.sh .github/scripts/cargo-deny.sh
-          .github/scripts/test-update.sh
+          .github/scripts/test-update.sh .github/scripts/fuzz-part.sh
 
   # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
   # crate sources (deny.toml). On every run, so a new advisory for a crate that is in
@@ -238,20 +244,25 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: cargo test --locked --test "live_$GROUP" --no-run
       # A throwaway Coolify on this runner. The job uses no secret, so pull requests from
-      # forks run it too.
-      - name: Start Coolify
+      # forks run it too. The tests build while Coolify starts: each takes about 40 seconds.
+      - name: Build the tests and start Coolify
         env:
           VERSION: ${{ matrix.coolify }}
           COMMIT: ${{ matrix.commit }}
         run: |
+          cargo test --locked --test "live_$GROUP" --no-run > "$RUNNER_TEMP/build.log" 2>&1 &
+          build=$!
           output="$(.github/scripts/coolify-up.sh "$VERSION" "$COMMIT")"
           # Each token and the S3 secret of the output are hidden in the log.
           while read -r secret; do
             echo "::add-mask::$secret"
           done < <(sed -n -E 's/^COOLIFY_(TOKEN[A-Z_]*|TEST_S3_SECRET)=//p' <<< "$output")
           echo "$output" >> "$GITHUB_ENV"
+          if ! wait "$build"; then
+            cat "$RUNNER_TEMP/build.log"
+            exit 1
+          fi
       # One test at a time: the tests of a group share its Coolify. This Coolify is only
       # for the tests, so the tests that change instance settings run too, and the tests
       # with random input use more of it. A failed run prints FUZZ_SEED to repeat it.
@@ -266,12 +277,18 @@ jobs:
         run: sudo docker logs --tail 300 coolify
 
   # Random arguments, server answers, .env files, and config files, without a Coolify. The
-  # test jobs run the same tests with fewer cases on every system; this job runs many.
+  # test jobs run the same tests with fewer cases on every system; these jobs run many. Each
+  # job runs every fifth test of tests/fuzz.rs, so the tests run at the same time, and a new
+  # test needs no change here.
   fuzz:
-    name: Fuzz
+    name: Fuzz (${{ matrix.part }}/5)
     needs: check
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -282,4 +299,5 @@ jobs:
       - name: Run the fuzz tests
         env:
           FUZZ_RUNS: "3000"
-        run: cargo test --locked --test fuzz -- --nocapture
+          PART: ${{ matrix.part }}
+        run: .github/scripts/fuzz-part.sh "$PART" 5

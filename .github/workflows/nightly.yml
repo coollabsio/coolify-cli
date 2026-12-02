@@ -29,6 +29,12 @@ defaults:
   run:
     shell: bash
 
+# Each build here starts from nothing: incremental files and debug info only cost time and
+# disk. A panic still names its file and line.
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
 jobs:
   newest:
     name: Find the Coolify release
@@ -75,18 +81,24 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: cargo test --locked --test "live_$GROUP" --no-run
-      - name: Start Coolify
+      # The tests build while Coolify starts: each takes about 40 seconds.
+      - name: Build the tests and start Coolify
         env:
           VERSION: ${{ needs.newest.outputs.tag }}
           COMMIT: ${{ needs.newest.outputs.commit }}
         run: |
+          cargo test --locked --test "live_$GROUP" --no-run > "$RUNNER_TEMP/build.log" 2>&1 &
+          build=$!
           output="$(.github/scripts/coolify-up.sh "$VERSION" "$COMMIT")"
           # Each token and the S3 secret of the output are hidden in the log.
           while read -r secret; do
             echo "::add-mask::$secret"
           done < <(sed -n -E 's/^COOLIFY_(TOKEN[A-Z_]*|TEST_S3_SECRET)=//p' <<< "$output")
           echo "$output" >> "$GITHUB_ENV"
+          if ! wait "$build"; then
+            cat "$RUNNER_TEMP/build.log"
+            exit 1
+          fi
       - name: Run the live tests
         env:
           COOLIFY_LIVE: "1"
@@ -97,12 +109,17 @@ jobs:
         if: ${{ failure() }}
         run: sudo docker logs --tail 300 coolify
 
+  # Each job runs every fifth test of tests/fuzz.rs, so the tests run at the same time.
   fuzz:
-    name: Fuzz (large)
+    name: Fuzz (large, ${{ matrix.part }}/5)
     # Not for a run by hand for one Coolify release.
     if: ${{ inputs.coolify == '' }}
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -113,4 +130,5 @@ jobs:
       - name: Run the fuzz tests
         env:
           FUZZ_RUNS: "20000"
-        run: cargo test --locked --test fuzz -- --nocapture
+          PART: ${{ matrix.part }}
+        run: .github/scripts/fuzz-part.sh "$PART" 5
