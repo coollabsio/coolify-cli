@@ -11,15 +11,9 @@ use crate::{
 };
 use clap::{Args, Subcommand};
 use serde_json::{Map, Value};
-use std::{
-    hash::{BuildHasher, Hasher},
-    io::{Read, Seek, SeekFrom},
-    time::Duration,
-};
+use std::time::Duration;
 use ureq::http::Method;
 
-/// The chunk size of an upload, as in Coolify's web UI.
-const CHUNK: u64 = 10_000_000;
 /// The largest backup that Coolify takes (10 GiB).
 const MAX_FILE: u64 = 10 * 1024 * 1024 * 1024;
 
@@ -242,145 +236,21 @@ fn upload_and_print(api: &ApiArgs, base: &str, file: &str, ui: Ui) -> Result<()>
     Ok(())
 }
 
-/// Uploads a file in chunks with Dropzone's fields, as Coolify's web UI
-/// does, and returns the answer to the last chunk.
+/// Uploads a backup file to `{base}/uploads`.
 fn upload(client: &Client, label: &str, base: &str, path: &str, ui: Ui) -> Result<Value> {
-    let fail =
-        |e: std::io::Error| Error::config(format!("Couldn't read {path}.")).cause(e.to_string());
-    let mut file = std::fs::File::open(path).map_err(fail)?;
-    let size = file.metadata().map_err(fail)?.len();
-    if size == 0 {
-        return Err(Error::config(format!("{path} is empty.")));
-    }
-    if size > MAX_FILE {
-        return Err(Error::config(format!(
-            "{path} is larger than the 10 GiB that Coolify takes."
-        )));
-    }
-    let name: String = std::path::Path::new(path)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("backup")
-        .chars()
-        .filter(|c| !c.is_control() && *c != '"')
-        .collect();
-    let id = upload_id();
-    let boundary = boundary()?;
-    let chunks = size.div_ceil(CHUNK);
-    let mut answer = Value::Null;
-    for index in 0..chunks {
-        let offset = index * CHUNK;
-        let length = CHUNK.min(size - offset);
-        let mut chunk = Vec::with_capacity(usize::try_from(length).unwrap_or(0));
-        file.seek(SeekFrom::Start(offset)).map_err(fail)?;
-        (&mut file)
-            .take(length)
-            .read_to_end(&mut chunk)
-            .map_err(fail)?;
-        // A file that changes during the upload would arrive cut or mixed.
-        if chunk.len() as u64 != length {
-            return Err(Error::config(format!(
-                "{path} changed during the upload. Nothing was imported."
-            )));
-        }
-        let fields = [
-            ("upload_id", id.clone()),
-            ("dzuuid", id.clone()),
-            ("dzchunkindex", index.to_string()),
-            ("dztotalchunkcount", chunks.to_string()),
-            ("dztotalfilesize", size.to_string()),
-            ("dzchunksize", CHUNK.to_string()),
-            ("dzchunkbyteoffset", offset.to_string()),
-        ];
-        let body = multipart(&boundary, &fields, &name, &chunk);
-        let client = client.clone();
-        let content_type = format!("multipart/form-data; boundary={boundary}");
-        let path = format!("{base}/uploads");
-        let message = format!(
-            "Uploading {name} to {label}: part {} of {chunks}…",
-            index + 1
-        );
-        let reply = ui
-            .check(&message, move || client.upload(&path, &content_type, body))
-            .map_err(|e| {
-                if e.kind() == crate::error::Kind::Cancelled {
-                    Error::cancelled(
-                        "Stopped. The upload isn't complete, and nothing was imported.",
-                    )
-                } else {
-                    e
-                }
-            })?;
-        answer = serde_json::from_slice(&reply).unwrap_or(Value::Null);
-    }
+    let upload = crate::upload::Upload {
+        endpoint: format!("{base}/uploads"),
+        fields: Vec::new(),
+        limit: (MAX_FILE, "10 GiB"),
+        stopped: "nothing was imported",
+    };
+    let answer = crate::upload::chunks(client, label, path, &upload, ui)?;
     if answer["filename"].as_str().is_none_or(str::is_empty) {
         return Err(Error::api(format!(
             "{label} didn't put the uploaded parts together."
         )));
     }
     Ok(answer)
-}
-
-/// A random version 4 UUID for the upload, from the standard library's
-/// random hash keys.
-fn upload_id() -> String {
-    let random = || {
-        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
-        hasher.write_u128(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos()),
-        );
-        hasher.finish()
-    };
-    let bits = (u128::from(random()) << 64 | u128::from(random())) & !(0xF << 76) & !(0x3 << 62)
-        | 0x4 << 76
-        | 0x2 << 62;
-    let hex = format!("{bits:032x}");
-    format!(
-        "{}-{}-{}-{}-{}",
-        &hex[..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..]
-    )
-}
-
-/// A multipart/form-data body with text fields and one file part.
-/// The multipart boundary of one upload: random, so content that someone
-/// planted in the backup file can't end the file part and add form fields.
-fn boundary() -> Result<String> {
-    let mut bytes = [0u8; 16];
-    ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut bytes)
-        .map_err(|_| Error::config("The system gave no random numbers for the upload."))?;
-    Ok(format!("coolify-cli-{:032x}", u128::from_be_bytes(bytes)))
-}
-
-fn multipart(
-    boundary: &str,
-    fields: &[(&str, String)],
-    file_name: &str,
-    content: &[u8],
-) -> Vec<u8> {
-    let mut body = Vec::with_capacity(content.len() + 1024);
-    for (name, value) in fields {
-        body.extend_from_slice(
-            format!(
-                "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
-            )
-            .as_bytes(),
-        );
-    }
-    body.extend_from_slice(
-        format!(
-            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{file_name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
-        )
-        .as_bytes(),
-    );
-    body.extend_from_slice(content);
-    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
-    body
 }
 
 fn begin(base: &str, status_command: &str, start: &StartArgs, ui: Ui) -> Result<()> {
@@ -491,42 +361,12 @@ fn follow(client: &Client, label: &str, base: &str, id: u64, wait: &Wait, ui: Ui
 
 #[cfg(test)]
 mod tests {
-    use super::{boundary, multipart, seconds, upload_id};
+    use super::seconds;
 
     #[test]
     fn poll_intervals_take_go_durations() {
         assert_eq!(seconds("5"), Ok(5));
         assert_eq!(seconds("5s"), Ok(5));
         assert!(seconds("5m").is_err());
-    }
-
-    #[test]
-    fn upload_ids_are_version_4_uuids() {
-        let id = upload_id();
-        assert_eq!(id.len(), 36);
-        assert_eq!(&id[14..15], "4");
-        assert!(matches!(&id[19..20], "8" | "9" | "a" | "b"), "{id}");
-        assert_ne!(upload_id(), id);
-    }
-
-    #[test]
-    fn multipart_bodies_end_with_the_boundary() {
-        let boundary = boundary().unwrap();
-        assert_eq!(boundary.len(), "coolify-cli-".len() + 32);
-        assert_ne!(super::boundary().unwrap(), boundary);
-        let body = multipart(
-            &boundary,
-            &[("upload_id", "u1".into())],
-            "dump.sql",
-            b"DATA",
-        );
-        let text = String::from_utf8(body).unwrap();
-        assert!(text.starts_with(&format!(
-            "--{boundary}\r\nContent-Disposition: form-data; name=\"upload_id\"\r\n\r\nu1\r\n"
-        )));
-        assert!(text.contains(
-            "filename=\"dump.sql\"\r\nContent-Type: application/octet-stream\r\n\r\nDATA\r\n"
-        ));
-        assert!(text.ends_with(&format!("--{boundary}--\r\n")));
     }
 }

@@ -62,6 +62,7 @@ mod tasks;
 mod teams;
 mod ui;
 mod update;
+mod upload;
 mod versions;
 
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
