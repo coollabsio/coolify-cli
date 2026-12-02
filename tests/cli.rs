@@ -99,3 +99,33 @@ fn argument_errors_escape_control_characters() {
         "{stderr}"
     );
 }
+
+/// A stderr without a reader (`coolify … 2>&1 | true`) is not a panic: each
+/// error ends with its own exit code, not 101.
+#[test]
+fn a_closed_stderr_keeps_the_exit_code() {
+    let fixture = common::Fixture::new("http://127.0.0.1:1");
+    for (args, code) in [
+        (&["--format", "json", "projet", "list"][..], 2),
+        (&["projet", "list"], 2),
+        (
+            &["project", "list", "--context", "nope", "--format", "json"],
+            3,
+        ),
+        (&["project", "list", "--context", "nope"], 3),
+    ] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let status = std::process::Command::new(env!("CARGO_BIN_EXE_coolify"))
+            .args(args)
+            .env("HOME", fixture.home.path())
+            .env("APPDATA", fixture.home.path())
+            .env_remove("COOLIFY_URL")
+            .env_remove("COOLIFY_TOKEN")
+            .stdout(std::process::Stdio::null())
+            .stderr(writer)
+            .status()
+            .unwrap();
+        assert_eq!(status.code(), Some(code), "{args:?}");
+    }
+}

@@ -41,14 +41,6 @@ enum Mode {
     Json,
 }
 
-/// Writes a line to stderr. Unlike `eprintln!`, a closed stderr (a reader
-/// that is gone) is not a panic, which would abort the program.
-macro_rules! errln {
-    ($($arg:tt)*) => {{
-        let _ = writeln!(io::stderr(), $($arg)*);
-    }};
-}
-
 #[derive(Clone, Copy)]
 #[allow(clippy::struct_excessive_bools)] // Separate settings, not the states of one machine.
 pub struct Ui {

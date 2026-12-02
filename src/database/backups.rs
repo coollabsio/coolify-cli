@@ -338,7 +338,7 @@ fn list(target: &Target, ui: Ui) -> Result<()> {
         outln!("{value}");
     } else {
         if rows.is_empty() && !ui.rich() {
-            eprintln!("No scheduled backups for this database.");
+            errln!("No scheduled backups for this database.");
         }
         resource::table(ui, &label, &noun, rows, BACKUP_COLUMNS);
     }

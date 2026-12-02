@@ -1,3 +1,7 @@
+// `print!` and `eprint!` panic when the reader of a pipe is gone. The
+// `out!`, `outln!`, and `errln!` macros don't.
+#![warn(clippy::print_stdout, clippy::print_stderr)]
+
 /// `print!` for output: a closed pipe (`coolify … | head`) ends the program
 /// quietly instead of panicking.
 macro_rules! out {
@@ -14,6 +18,17 @@ macro_rules! outln {
     ($($arg:tt)*) => {
         $crate::ui::write_out(format_args!("{}\n", format_args!($($arg)*)))
     };
+}
+
+/// Writes a line to stderr. Unlike `eprintln!`, a closed stderr (a reader
+/// that is gone) is not a panic, which would abort the program.
+macro_rules! errln {
+    ($($arg:tt)*) => {{
+        let _ = std::io::Write::write_fmt(
+            &mut std::io::stderr(),
+            format_args!("{}\n", format_args!($($arg)*)),
+        );
+    }};
 }
 
 mod api;
@@ -431,13 +446,13 @@ fn parse_error(error: &clap::Error) -> ! {
         if !guidance.is_empty() {
             failure = failure.hint(guidance.trim());
         }
-        eprintln!("{}", failure.to_json(false));
+        errln!("{}", failure.to_json(false));
         std::process::exit(2);
     }
     if !error.use_stderr() || safe == text {
         error.exit();
     }
-    eprint!("{safe}");
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), safe.as_bytes());
     std::process::exit(error.exit_code());
 }
 

@@ -426,7 +426,7 @@ fn begin(base: &str, status_command: &str, start: &StartArgs, ui: Ui) -> Result<
         if !ui.rich() {
             outln!("{id}");
         }
-        eprintln!("Activity ID: {id}. Check status: coolify {status_command} {id} --wait");
+        errln!("Import ID: {id}. Follow it with: coolify {status_command} {id} --wait");
     }
     Ok(())
 }

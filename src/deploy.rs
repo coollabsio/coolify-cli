@@ -383,7 +383,7 @@ fn get(target: &Target, ui: Ui) -> Result<()> {
             .as_str()
             .and_then(|id| resource::uuid(id).ok())
             .unwrap_or_else(|| "<application-uuid>".into());
-        eprintln!(
+        errln!(
             "Build logs: coolify app deployments logs {app} {}",
             target.uuid
         );
