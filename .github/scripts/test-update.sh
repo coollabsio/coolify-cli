@@ -24,9 +24,9 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
 fi
 
 # The latest release as `coolify update` picks it: the latest stable release, or the newest
-# pre-release when there is no stable release.
+# pre-release when there is no stable release. Builds of a vN.x branch are never picked.
 latest="$(python3 - "$repo" <<'EOF'
-import json, os, sys, urllib.error, urllib.request
+import json, os, re, sys, urllib.error, urllib.request
 
 api = f"https://api.github.com/repos/{sys.argv[1]}/releases"
 
@@ -37,13 +37,21 @@ def get(url):
     with urllib.request.urlopen(request, timeout=30) as answer:
         return json.load(answer)
 
+def key(version):
+    core, _, pre = version.partition("-")
+    parts = [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in pre.split(".")] if pre else []
+    # A release sorts after its pre-releases.
+    return tuple(map(int, core.split("."))), (not pre, parts)
+
 try:
-    tag = get(api + "/latest")["tag_name"]
+    version = get(api + "/latest")["tag_name"].removeprefix("v")
 except urllib.error.HTTPError as error:
     if error.code != 404:
         raise
-    tag = get(api + "?per_page=1")[0]["tag_name"]
-print(tag.removeprefix("v"))
+    # The newest release, but not a build of a vN.x branch (2.1.0-v5.20261202.1).
+    versions = [release["tag_name"].removeprefix("v") for release in get(api + "?per_page=100")]
+    version = max((v for v in versions if not re.search(r"-v\d+\.", v)), key=key)
+print(version)
 EOF
 )"
 echo "Latest release: $latest. Pinned release: $pinned."
