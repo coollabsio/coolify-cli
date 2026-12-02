@@ -16,9 +16,10 @@ use std::ffi::OsString;
 /// A Coolify version: major, minor, patch.
 pub type Version = (u32, u32, u32);
 
-/// The oldest Coolify that the CLI supports. On v4.5.0, a change of a
-/// variable without a value clears the value.
-pub const MINIMUM: Version = (4, 5, 1);
+/// The oldest Coolify that the CLI supports: the oldest version that the
+/// live tests run on. v4.5.1 and v4.5.2 have another API for applications,
+/// databases, and token abilities, and security bugs that v4.5.3 fixed.
+pub const MINIMUM: Version = (4, 5, 3);
 
 /// A command, or one flag of a command, that needs a Coolify newer than
 /// `MINIMUM`. From the routes and controllers of Coolify v4.5.3, v4.6.0,

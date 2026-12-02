@@ -12,6 +12,9 @@ FEATURES:
 
 NOTES:
 
+* Supports Coolify v4.5.3 and newer, the oldest version that the live tests run on. v4.5.1 and
+  v4.5.2 have another API for applications, databases, and token abilities, and security bugs
+  that v4.5.3 fixed. `context add` and `context verify` warn on them.
 * The repository moved to `ShadowsWorkshop/coolify-cli-v2`, and new images go to
   `ghcr.io/shadowsworkshop/coolify-cli-v2`. The install scripts and `coolify update` download
   from the new name and accept a signature of the old name too, so older releases still
