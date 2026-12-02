@@ -39,6 +39,14 @@ In CI, set `COOLIFY_URL` and `COOLIFY_TOKEN` instead of a saved context. Add `--
 - [`CHANGELOG.md`](CHANGELOG.md) has what each release changed.
 - [All docs](docs/README.md), also those for the team.
 
+## Report a bug
+
+Open an [issue](https://github.com/ShadowArcanist/coolify-cli-v2/issues/new/choose) with the bug report form. Report a vulnerability privately, as the [security policy](.github/SECURITY.md) says.
+
+## Contributing
+
+Only the Coolify team changes this repository, and pull requests from outside the team are not accepted. See [CONTRIBUTING](.github/CONTRIBUTING.md).
+
 ## License
 
 [Apache License 2.0](LICENSE)

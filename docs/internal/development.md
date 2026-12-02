@@ -1,5 +1,8 @@
 # Development
 
+This page is for the team. Only team members change this repository; see
+[CONTRIBUTING](../../.github/CONTRIBUTING.md).
+
 ## Run locally
 
 With the Rust toolchain from `rust-toolchain.toml` installed, run:
