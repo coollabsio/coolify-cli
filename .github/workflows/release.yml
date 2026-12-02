@@ -76,7 +76,8 @@ jobs:
               echo "An automatic build of \`$branch\` at $GITHUB_SHA, for the coming Coolify ${branch%.x}. Not for production."
               notes="$(scripts/change.sh --notes)"
               if [ -n "$notes" ]; then
-                printf '\nNot released yet:\n\n%s\n' "$notes"
+                # The sections are "### " in CHANGELOG.md, and "## " in a release, as Coolify's.
+                printf '\nIt has these changes, which no release has yet:\n\n%s\n' "$notes" | sed 's/^### /## /'
               fi
             } > release-notes.md
             exit 0
@@ -92,11 +93,11 @@ jobs:
             echo "::error::CHANGELOG.md has no dated \"## $version (date)\" section"
             exit 1
           fi
-          # That section is the text of the release.
+          # That section is the text of the release, with "## " sections, as Coolify's.
           awk -v h="## $version (" '
             index($0, h) == 1 { found = 1; next }
             found && /^## / { exit }
-            found { print }
+            found { sub(/^### /, "## "); print }
           ' CHANGELOG.md > release-notes.md
           test -s release-notes.md
       # The Tests and checks workflow of this commit, from a push to its branch, passes every check: the same
