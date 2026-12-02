@@ -314,6 +314,9 @@ const LLMS_HEAD: &str = "# Coolify CLI
 - Exit codes: 0 success, 1 API error, 2 usage, 3 config, 4 token rejected,
   5 not found, 6 network, 130 stopped.
 - Resources are named by UUID. Teams and Git apps also take numeric IDs.
+- A deployment command exits when the deployment is queued. Add `--wait`
+  to exit when it ends: 0 finished, 1 failed or cancelled (`--timeout
+  SECONDS` caps the wait).
 - Without a terminal, nothing asks: a missing value is a usage error, and
   anything that can't be undone needs `--yes`.
 - Pass secrets on stdin (`--token -`, `--value -`, `--password-stdin`),
