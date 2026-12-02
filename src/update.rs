@@ -18,7 +18,10 @@ use std::{
 };
 use ureq::Agent;
 
-const REPO: &str = "ShadowArcanist/coolify-cli-v2";
+const REPO: &str = "ShadowsWorkshop/coolify-cli-v2";
+/// The repository before it moved. Its release workflow signed the
+/// releases up to 0.1.0-alpha.4, so a signature from it is valid too.
+const OLD_REPO: &str = "ShadowArcanist/coolify-cli-v2";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// Release archives are a few MB; this bounds a broken or hostile answer.
 const ARCHIVE_LIMIT: u64 = 100 * 1024 * 1024;
@@ -157,8 +160,8 @@ fn cosign_installed() -> bool {
         .is_ok_and(|status| status.success())
 }
 
-/// Checks with cosign that the release workflow of this repository, at
-/// the tag of `version`, signed `checksums.txt`. Returns false when it
+/// Checks with cosign that the release workflow of this repository (or of
+/// `OLD_REPO`), at the tag of `version`, signed `checksums.txt`. Returns false when it
 /// could not check (no cosign, or a release without a signature), which is
 /// an error with `require`.
 fn check_signature(
@@ -193,9 +196,9 @@ fn check_signature(
     };
     save("checksums.txt", sums)?;
     save(SIGNATURE, bundle)?;
-    let identity =
-        format!("https://github.com/{REPO}/.github/workflows/release.yml@refs/tags/v{version}");
-    let run = |extra: &[&str]| {
+    let run = |repo: &str, extra: &[&str]| {
+        let identity =
+            format!("https://github.com/{repo}/.github/workflows/release.yml@refs/tags/v{version}");
         Command::new("cosign")
             .arg("verify-blob")
             .args(extra)
@@ -211,11 +214,13 @@ fn check_signature(
     };
     // cosign 3 reads the bundle as it is; cosign 2.4 to 2.6 needs the flag.
     let mut last = String::new();
-    for extra in [&[][..], &["--new-bundle-format"]] {
-        match run(extra) {
-            Ok(output) if output.status.success() => return Ok(true),
-            Ok(output) => last = String::from_utf8_lossy(&output.stderr).into_owned(),
-            Err(e) => last = e.to_string(),
+    for repo in [REPO, OLD_REPO] {
+        for extra in [&[][..], &["--new-bundle-format"]] {
+            match run(repo, extra) {
+                Ok(output) if output.status.success() => return Ok(true),
+                Ok(output) => last = String::from_utf8_lossy(&output.stderr).into_owned(),
+                Err(e) => last = e.to_string(),
+            }
         }
     }
     Err(

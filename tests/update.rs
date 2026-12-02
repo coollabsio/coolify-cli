@@ -304,7 +304,7 @@ fn a_valid_signature_is_reported() {
         "{log}"
     );
     assert!(
-        log.contains("--certificate-identity https://github.com/ShadowArcanist/coolify-cli-v2/.github/workflows/release.yml@refs/tags/v9.9.9"),
+        log.contains("--certificate-identity https://github.com/ShadowsWorkshop/coolify-cli-v2/.github/workflows/release.yml@refs/tags/v9.9.9"),
         "{log}"
     );
     assert!(
@@ -331,13 +331,45 @@ fn a_bad_signature_changes_nothing() {
         "{stderr}"
     );
     assert_eq!(sha256(&fs::read(&exe).unwrap()), before);
-    // Both forms were tried: cosign 3, then the flag of cosign 2.
+    // Both forms were tried, cosign 3 and the flag of cosign 2, for the
+    // repository and for the one before it moved.
     let log = fs::read_to_string(dir.path().join("cosign.log")).unwrap();
-    assert_eq!(log.lines().count(), 2, "{log}");
+    let lines: Vec<&str> = log.lines().collect();
+    assert_eq!(lines.len(), 4, "{log}");
+    assert!(lines[1].contains("--new-bundle-format"), "{log}");
     assert!(
-        log.lines().nth(1).unwrap().contains("--new-bundle-format"),
+        lines[2].contains("/ShadowArcanist/coolify-cli-v2/"),
         "{log}"
     );
+}
+
+/// The releases up to 0.1.0-alpha.4 were signed before the repository
+/// moved: a signature of the old repository is valid too.
+#[test]
+fn a_signature_from_before_the_move_is_valid() {
+    let (dir, exe, bytes) = setup("9.9.9");
+    let tools = dir.path().join("tools");
+    fs::create_dir_all(&tools).unwrap();
+    let script = "#!/bin/sh\n[ \"$1\" = version ] && exit 0\ncase \"$*\" in *github.com/ShadowArcanist/coolify-cli-v2/*) exit 0;; esac\nexit 1\n";
+    let cosign = tools.join("cosign");
+    fs::write(&cosign, script).unwrap();
+    fs::set_permissions(&cosign, fs::Permissions::from_mode(0o755)).unwrap();
+    let hash = sha256(&bytes);
+    let (url, server) = signed_mirror(&bytes, &hash);
+    let out = update(
+        dir.path(),
+        &exe,
+        &url,
+        &["update", "9.9.9", "--format", "json"],
+    );
+    server.join().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let value: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["signature"], "verified");
 }
 
 /// Without cosign the SHA-256 alone decides, unless the signature is
