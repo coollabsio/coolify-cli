@@ -65,8 +65,9 @@ jobs:
           IFS=. read -r major minor _ <<< "${current%%-*}"
           base="$major.$((minor + 1)).0"
           today="$(date -u +%Y%m%d)"
-          count="$(git tag --list "v$base-$line.$today.*" | wc -l)"
-          tag="v$base-$line.$today.$((count + 1))"
+          # The number after the highest of the day: a deleted tag leaves a gap, not a clash.
+          last="$(git tag --list "v$base-$line.$today.*" | sed 's/.*\.//' | sort -n | tail -n 1)"
+          tag="v$base-$line.$today.$((${last:-0} + 1))"
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" > /dev/null
           gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
           echo "$BRANCH: $tag at $sha" | tee -a "$GITHUB_STEP_SUMMARY"
