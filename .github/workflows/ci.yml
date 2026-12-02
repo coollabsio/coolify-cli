@@ -167,11 +167,11 @@ jobs:
       # The live jobs run only the groups in their matrix: a new tests/live_<group>.rs must be in it.
       - name: Every live test file has a live job
         run: |
-          groups="$(sed -n 's/^ *group: \[\(.*\)\]$/\1/p' .github/workflows/ci.yml | tr ', ' '\n\n')"
+          groups="$(sed -n 's/^ *group: \[\(.*\)\]$/\1/p' .github/workflows/ci.yml | tr -d ',')"
           missing=0
           for file in tests/live_*.rs; do
             group="$(basename "$file" .rs)"
-            if ! grep -qx "${group#live_}" <<< "$groups"; then
+            if ! grep -qw -- "${group#live_}" <<< "$groups"; then
               echo "::error file=$file::$file is in no group of the live job in ci.yml"
               missing=1
             fi
