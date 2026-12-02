@@ -1088,6 +1088,15 @@ Usage: coolify app storage delete [OPTIONS] <UUID> <STORAGE>
   <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
+## coolify app storage get-backup
+
+Show the backup schedule of a volume (Coolify v4.8)
+
+Usage: coolify app storage get-backup [OPTIONS] <UUID> <STORAGE>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <STORAGE>  The storage, from `storage list` (required)
+
 ## coolify app storage set-backup
 
 Set the backup schedule of a volume, replacing the old one
@@ -2097,6 +2106,15 @@ Usage: coolify service storage delete [OPTIONS] <UUID> <STORAGE>
   <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
+## coolify service storage get-backup
+
+Show the backup schedule of a volume (Coolify v4.8)
+
+Usage: coolify service storage get-backup [OPTIONS] <UUID> <STORAGE>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <STORAGE>  The storage, from `storage list` (required)
+
 ## coolify service storage set-backup
 
 Set the backup schedule of a volume, replacing the old one
@@ -2850,6 +2868,15 @@ Usage: coolify database storage delete [OPTIONS] <UUID> <STORAGE>
   <UUID>  The UUID or the name, from `list` (required)
   <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
+
+## coolify database storage get-backup
+
+Show the backup schedule of a volume (Coolify v4.8)
+
+Usage: coolify database storage get-backup [OPTIONS] <UUID> <STORAGE>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <STORAGE>  The storage, from `storage list` (required)
 
 ## coolify database storage set-backup
 

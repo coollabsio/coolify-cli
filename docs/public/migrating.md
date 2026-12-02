@@ -149,7 +149,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `env sync` refuses a line whose key isn't a variable name (letters, digits, `_`, and `.`; no digit first), with the line number, before it sends anything. v1 sent such a line, and Coolify refused the whole file.
 - An application can have two variables with one key: the normal one, and the copy for preview deployments that Coolify makes of each new variable. **Breaking:** in `app env get`, `update`, and `delete`, a key means the normal variable; `--preview` (new for `get` and `delete`) means the preview one. v1 and earlier v2 builds took the first variable with the key, so after a delete the same command acted on the preview copy without a word. A UUID still means exactly that variable.
 - `app env sync` keeps `-f FILE` and its flags; `-f -` reads the file from stdin, and `export KEY=value` lines work. It prints one summary line. A quoted value can have a comment after its closing quote (`A="x" # note`); v1 then took the next lines into the value. A key that is in the file twice is sent once, with its last value.
-- `app storage` (also `storages`) keeps `list`, `create`, `update`, `delete`, `set-backup`, `delete-backup`, and `run-backup`, with the same flags; `app run-storage-backup` stays too. `storage update` drops the old `--id`; use `--uuid`. `--content -` reads the file content from stdin. `set-backup` adds `--s3-storage-uuids` and `--missing-backup-notification-days`.
+- `app storage` (also `storages`) keeps `list`, `create`, `update`, `delete`, `set-backup`, `delete-backup`, and `run-backup`, with the same flags; `app run-storage-backup` stays too. `storage update` drops the old `--id`; use `--uuid`. `--content -` reads the file content from stdin. `set-backup` adds `--s3-storage-uuids` and `--missing-backup-notification-days`. New: `get-backup` shows the backup schedule of a volume (Coolify v4.8), in `app`, `database`, and `service storage`.
 - **Breaking:** `storage create` and `storage update` (for apps, services, and databases) drop `--host-path`. Coolify refuses the field ("host_path: This field is not allowed."), so it never worked in v1.
 - `app storage delete` and `delete-backup` ask first. **Breaking:** v1 didn't ask, so scripts must add `--yes`.
 - `env create`, `task create`, and `project environments create` print the UUID of the new item on a second line, as the other `create` commands do. `service application get` and `service database get` show named fields, not every raw field.
@@ -228,7 +228,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, `app destinations deploy`, `database create influxdb`, and `notification get ntfy` and `update ntfy` need v4.8. On an older Coolify, such a command says which version it needs.
+Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, `app destinations deploy`, `database create influxdb`, `notification get ntfy` and `update ntfy`, and `storage get-backup` need v4.8. On an older Coolify, such a command says which version it needs.
 
 ## Not in v2
 

@@ -50,6 +50,14 @@ pub enum Storage {
         #[arg(long, short, alias = "force", short_alias = 'f')]
         yes: bool,
     },
+    /// Show the backup schedule of a volume (Coolify v4.8).
+    GetBackup {
+        #[command(flatten)]
+        target: Target,
+        /// The storage, from `storage list`.
+        #[arg(value_parser = resource::uuid)]
+        storage: String,
+    },
     /// Set the backup schedule of a volume, replacing the old one.
     SetBackup(Box<SetBackup>),
     /// Delete the backup schedule of a volume. It asks first; --yes skips
@@ -314,6 +322,15 @@ pub fn run(owner: &Owner, command: Storage, ui: Ui) -> Result<()> {
                 &message,
             )?;
             Ok(())
+        }
+        Storage::GetBackup {
+            mut target,
+            storage,
+        } => {
+            let (client, label) = target.connect(owner)?;
+            let path = format!("{}/storages/{storage}/backups", owner.base(&target.uuid));
+            let title = format!("backup schedule of storage {storage}");
+            resource::show_all(client, &label, ui, &title, &path)
         }
         Storage::SetBackup(mut args) => {
             let suffix = format!("/{}/backups", args.storage);

@@ -138,6 +138,28 @@ fn storage() {
     }
 }
 
+/// `get-backup` is new in Coolify v4.8, for all three owners.
+#[test]
+fn storage_get_backup() {
+    for (owner, base) in [
+        ("app", "applications"),
+        ("database", "databases"),
+        ("service", "services"),
+    ] {
+        let (out, line, _) = call(
+            &[owner, "storage", "get-backup", "a1", "v1"],
+            "",
+            "200 OK",
+            r#"{"uuid":"b1","frequency":"daily","enabled":true}"#,
+        );
+        assert_eq!(line, format!("GET /api/v1/{base}/a1/storages/v1/backups"));
+        assert_eq!(
+            stdout(&out),
+            "FIELD\tVALUE\nenabled\ttrue\nfrequency\tdaily\nuuid\tb1\n"
+        );
+    }
+}
+
 #[test]
 fn tags() {
     let (out, line, _) = call(

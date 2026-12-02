@@ -87,6 +87,7 @@ const NEEDS: &[Need] = &[
     command("app destinations deploy", (4, 8, 0)),
     value("database create", "engine", "influxdb", (4, 8, 0)),
     value("notification", "channel", "ntfy", (4, 8, 0)),
+    command("* storage get-backup", (4, 8, 0)),
     // coolify.json: v4.8.
     command("config", (4, 8, 0)),
     flag("deploy", "folder", (4, 8, 0)),
