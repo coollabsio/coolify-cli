@@ -90,7 +90,8 @@ if [ "$os" = darwin ] && [ "$arch" = amd64 ] &&
   arch=arm64
 fi
 
-tag_name() { sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1; }
+tag_name_all() { sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p'; }
+tag_name() { tag_name_all | head -n 1; }
 
 if [ -z "$version" ]; then
   [ -z "$base_url" ] || die "COOLIFY_DOWNLOAD_URL needs a version (--version)"
@@ -98,8 +99,9 @@ if [ -z "$version" ]; then
   if json=$(fetch "$api/latest" 2>/dev/null); then
     version=$(printf '%s\n' "$json" | tag_name)
   else
-    # No stable release yet: use the newest pre-release.
-    version=$(fetch "$api?per_page=1" | tag_name)
+    # No stable release yet: use the newest pre-release, but not a build for a coming
+    # Coolify version (2.1.0-v5.20261202.1). One tag per line, also for compact JSON.
+    version=$(fetch "$api?per_page=100" | tr ',' '\n' | tag_name_all | grep -Ev -e '-v[0-9]+\.' | head -n 1)
     [ -z "$version" ] || say "No stable release yet. Installing pre-release $version."
   fi
   [ -n "$version" ] || die "found no release of $REPO"

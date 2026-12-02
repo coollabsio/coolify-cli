@@ -51,8 +51,10 @@
         try {
             $Version = (Invoke-RestMethod -UseBasicParsing "$Api/latest").tag_name
         } catch {
-            # No stable release yet: use the newest pre-release.
-            $Newest = @(@(Invoke-RestMethod -UseBasicParsing "${Api}?per_page=1") | Where-Object { $_ })
+            # No stable release yet: use the newest pre-release, but not a build for a coming
+            # Coolify version (2.1.0-v5.20261202.1).
+            $Newest = @(@(Invoke-RestMethod -UseBasicParsing "${Api}?per_page=100") |
+                Where-Object { $_ -and $_.tag_name -notmatch '-v[0-9]+\.' })
             if ($Newest.Count -gt 0) {
                 $Version = $Newest[0].tag_name
                 Write-Host "No stable release yet. Installing pre-release $Version."
