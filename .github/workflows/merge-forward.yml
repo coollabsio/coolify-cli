@@ -5,6 +5,8 @@ name: Merge forward
 # branch is never merged into main here: that happens by hand when its Coolify is released.
 # On a conflict, main goes to the branch chore/merge-main-into-vN.x with a pull request into
 # vN.x. Merge it with a merge commit, not a squash, or the next merge conflicts again.
+# A push by GITHUB_TOKEN starts no workflow, so after a merge this workflow starts the Builds
+# workflow of that branch itself.
 on:
   push:
     branches: [main]
@@ -30,6 +32,7 @@ jobs:
     permissions:
       contents: write # push the merges
       pull-requests: write # open a pull request when a merge conflicts
+      actions: write # start the Builds workflow of a merged branch
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -54,7 +57,8 @@ jobs:
             title="chore(release): merge main into $branch"
             if git merge --quiet --no-edit --message "$title" origin/main; then
               git push --quiet origin "HEAD:$branch"
-              echo "$branch: merged" | tee -a "$GITHUB_STEP_SUMMARY"
+              gh workflow run builds.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+              echo "$branch: merged, build started" | tee -a "$GITHUB_STEP_SUMMARY"
               continue
             fi
             git merge --abort

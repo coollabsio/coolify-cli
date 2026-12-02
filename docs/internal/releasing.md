@@ -88,16 +88,17 @@ without its CDN.
 | Branch | Takes | Releases |
 | ------ | ----- | -------- |
 | `main` | everything for the Coolify versions that are out | releases with `scripts/release.sh` |
-| `v5.x` | the commands and changes for Coolify v5 | a build twice a day when it changed |
+| `v5.x` | the commands and changes for Coolify v5 | a build for each new commit |
 
 - **Merge forward:** each push to `main` merges `main` into every `vN.x` branch
   ([`merge-forward.yml`](../../.github/workflows/merge-forward.yml)), so they have every fix.
   On a conflict, the workflow opens a pull request from `chore/merge-main-into-vN.x`: resolve
   it there and merge it with a merge commit, never a squash.
-- **Builds:** [`builds.yml`](../../.github/workflows/builds.yml) runs at 05:17 and 17:17 UTC.
-  For each `vN.x` branch with a new commit, it creates a tag such as `v2.1.0-v5.20261202.1`
-  (the next minor version after the branch's version, the line, the date, and a count) and
-  starts the `Release` workflow on it. A build is a signed GitHub pre-release with every
+- **Builds:** [`builds.yml`](../../.github/workflows/builds.yml) runs on each push to a
+  `vN.x` branch, and after each merge forward into it. It creates a tag such as
+  `v2.1.0-v5.20261202.1` for the newest commit (the next minor version after the branch's
+  version, the line, the date, and a count) and starts the `Release` workflow on it. While a
+  build waits, a newer push replaces it. A build is a signed GitHub pre-release with every
   archive, and the image tag `v5` moves to it. Its text is the change files of the branch.
 - A build is for testers. `coolify update` of a build installs the newest build of its
   branch, and a release of `main` never updates to a build. The install scripts take a build
@@ -106,9 +107,10 @@ without its CDN.
 - When Coolify vN is released, merge `vN.x` into `main` with a merge commit, release from
   `main`, and delete `vN.x`. The release for the older Coolify then needs a branch of its own,
   as Coolify keeps `v4.x`.
-- The CI workflow runs on pushes and pull requests to `vN.x` too. A merge that the merge
-  forward workflow pushes starts no workflow (GitHub doesn't run workflows for pushes of
-  `GITHUB_TOKEN`), so the next build runs every CI check itself.
+- The CI workflow runs on pushes and pull requests to `vN.x` too, and the build of a push
+  waits for that CI run. A merge that the merge forward workflow pushes starts no workflow
+  (GitHub doesn't run workflows for pushes of `GITHUB_TOKEN`), so its build runs every CI
+  check itself.
 
 ## When the repository moves
 
