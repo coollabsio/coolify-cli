@@ -376,10 +376,16 @@ struct ApiArgs {
     /// then sent unencrypted.
     #[arg(long)]
     insecure: bool,
+    /// Use this API token instead of the token of the context or
+    /// `COOLIFY_TOKEN`. `-` reads it from the first line of stdin, or asks
+    /// for it hidden at a terminal. A token as a value shows up in shell
+    /// history and process lists.
+    #[arg(id = "api_token", long = "token", value_name = "TOKEN")]
+    token: Option<String>,
 }
 
-/// The arguments, with `--context NAME` and `--insecure` moved behind the
-/// command when they stand before it. They are options of each command
+/// The arguments, with `--context NAME`, `--token TOKEN`, and `--insecure`
+/// moved behind the command when they stand before it. They are options of each command
 /// that talks to Coolify, but `coolify --context prod server list` is what
 /// people type after `kubectl` and `docker`.
 fn arguments(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<std::ffi::OsString> {
@@ -391,9 +397,12 @@ fn arguments(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<std::ffi::Os
         if !text.starts_with('-') || text == "--" {
             break;
         }
-        if text == "--context" && i + 1 < args.len() {
+        if matches!(text.as_str(), "--context" | "--token") && i + 1 < args.len() {
             moved.extend(args.drain(i..i + 2));
-        } else if text == "--insecure" || text.starts_with("--context=") {
+        } else if text == "--insecure"
+            || text.starts_with("--context=")
+            || text.starts_with("--token=")
+        {
             moved.push(args.remove(i));
         } else {
             // `--format json` and `--style retro` take the next argument.
@@ -478,7 +487,47 @@ fn main() -> ExitCode {
         Cli::command().print_help().ok();
         return ExitCode::SUCCESS;
     };
-    let result = match command {
+    let result = match token_first() {
+        Err(error) => Err(error),
+        Ok(()) => run(command, ui, json, current, style_warning.as_ref()),
+    };
+    if let Err(error) = result {
+        // A command that the Coolify is too old for says so.
+        let error = versions::explain(error, arguments(env::args_os()), |api| {
+            let (client, host) = client(api).ok()?;
+            Some((host, client.version().ok()?))
+        });
+        ui.error(&error);
+        return ExitCode::from(error.exit_code());
+    }
+    ExitCode::SUCCESS
+}
+
+/// Reads `--token -` before the command runs: a command can read stdin too
+/// (`--value -`, `--json -`), and then gets what comes after the first line.
+fn token_first() -> error::Result<()> {
+    let Some((_, matches)) = versions::leaf(arguments(env::args_os())) else {
+        return Ok(());
+    };
+    let token = matches.try_get_one::<String>("api_token").ok().flatten();
+    if token.is_some_and(|token| token == "-") {
+        flag_token(&ApiArgs {
+            context: None,
+            insecure: false,
+            token: token.cloned(),
+        })?;
+    }
+    Ok(())
+}
+
+fn run(
+    command: Command,
+    ui: ui::Ui,
+    json: bool,
+    current: styles::Current,
+    style_warning: Option<&error::Error>,
+) -> error::Result<()> {
+    match command {
         Command::Version if json => {
             outln!(r#"{{"version":"{VERSION}"}}"#);
             Ok(())
@@ -501,9 +550,7 @@ fn main() -> ExitCode {
         }
         Command::Update(args) => update::run(args, ui),
         Command::Context(command) => context(command, ui),
-        Command::Style { name, list } => {
-            styles::run(ui, name, list, current, style_warning.as_ref())
-        }
+        Command::Style { name, list } => styles::run(ui, name, list, current, style_warning),
         Command::Api(request) => api_request(request, ui),
         Command::App(command) => app::run(command, ui),
         Command::Deploy(command) => deploy::run(command, ui),
@@ -530,22 +577,12 @@ fn main() -> ExitCode {
         Command::Service(command) => service::run(command, ui),
         Command::Destination(command) => destination::run(command, ui),
         Command::Project(command) => project::run(command, ui),
-    };
-    if let Err(error) = result {
-        // A command that the Coolify is too old for says so.
-        let error = versions::explain(error, arguments(env::args_os()), |api| {
-            let (client, host) = client(api).ok()?;
-            Some((host, client.version().ok()?))
-        });
-        ui.error(&error);
-        return ExitCode::from(error.exit_code());
     }
-    ExitCode::SUCCESS
 }
 
 /// Builds an API client and a label for its instance. Precedence:
 /// `--context`, then `COOLIFY_URL` with `COOLIFY_TOKEN`, then the active
-/// context.
+/// context. `--token` replaces the token of each, as in v1.
 fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
     let (row, source) = target(args)?;
     let saved = source != "environment";
@@ -560,9 +597,13 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
 }
 
 fn target(args: &ApiArgs) -> error::Result<(config::Instance, &'static str)> {
+    let flag = flag_token(args)?;
     if args.context.is_none() {
         let var = |name| env::var(name).ok().filter(|v: &String| !v.is_empty());
-        match (var("COOLIFY_URL"), var("COOLIFY_TOKEN")) {
+        match (
+            var("COOLIFY_URL"),
+            flag.clone().or_else(|| var("COOLIFY_TOKEN")),
+        ) {
             (Some(url), Some(token)) => {
                 // The same rules as `context add --url`: a bare host gets
                 // https://, and a pasted /api/v1 is dropped.
@@ -573,6 +614,7 @@ fn target(args: &ApiArgs) -> error::Result<(config::Instance, &'static str)> {
                 ));
             }
             (None, None) => {}
+            (None, _) if flag.is_some() && var("COOLIFY_TOKEN").is_none() => {}
             _ => {
                 return Err(error::Error::config(
                     "Set both COOLIFY_URL and COOLIFY_TOKEN, or neither.",
@@ -581,7 +623,10 @@ fn target(args: &ApiArgs) -> error::Result<(config::Instance, &'static str)> {
         }
     }
     let cfg = config::Config::load(&config::path()?)?;
-    let row = cfg.select(args.context.as_deref())?.clone();
+    let mut row = cfg.select(args.context.as_deref())?.clone();
+    if flag.is_some() {
+        row.token = flag;
+    }
     Ok((
         row,
         if args.context.is_some() {
@@ -590,6 +635,46 @@ fn target(args: &ApiArgs) -> error::Result<(config::Instance, &'static str)> {
             "default"
         },
     ))
+}
+
+/// The token of `--token`. For `-`, the first line of stdin, so the rest
+/// of stdin stays for the command (`--value -`, `--json -`), or typed
+/// hidden at a terminal. Read once: a second lookup in the same run gets
+/// the same token.
+fn flag_token(args: &ApiArgs) -> error::Result<Option<String>> {
+    static FROM_STDIN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    match args.token.as_deref() {
+        None => Ok(None),
+        Some("-") => {
+            if let Some(token) = FROM_STDIN.get() {
+                return Ok(Some(token.clone()));
+            }
+            let token = if std::io::IsTerminal::is_terminal(&std::io::stdin())
+                && let Some(ui) = ui::current()
+            {
+                resource::secret(ui, false, "--token", "--token", "Paste the API token")?
+            } else {
+                use std::io::{BufRead, Read};
+                let mut line = String::new();
+                std::io::stdin()
+                    .lock()
+                    .take(4096)
+                    .read_line(&mut line)
+                    .map_err(|e| {
+                        error::Error::config("Couldn't read stdin.").cause(e.to_string())
+                    })?;
+                line.trim().to_owned()
+            };
+            if token.is_empty() {
+                return Err(
+                    error::Error::config("--token - got an empty line on stdin.")
+                        .hint("Pipe the token in: printf '%s\\n' \"$TOKEN\" | coolify … --token -"),
+                );
+            }
+            Ok(Some(FROM_STDIN.get_or_init(|| token).clone()))
+        }
+        Some(token) => Ok(Some(token.to_owned())),
+    }
 }
 
 fn api_request(request: ApiRequest, ui: ui::Ui) -> error::Result<()> {
@@ -815,7 +900,10 @@ mod tests {
                     // Not changes: where to find Coolify, and the global flags.
                     let other = arg.is_positional()
                         || arg.is_global_set()
-                        || matches!(id, "context" | "insecure" | "help" | "version");
+                        || matches!(
+                            id,
+                            "context" | "insecure" | "api_token" | "help" | "version"
+                        );
                     assert!(
                         other || members.contains(&id),
                         "{path}: --{id} is not in the change group"

@@ -1,3 +1,12 @@
+## Unreleased
+
+FEATURES:
+
+* `--token` is back, as in v1: the API token of one command. It replaces the token of the
+  context or of `COOLIFY_TOKEN`, and the address stays. `--token -` reads the first line of
+  stdin, so `--value -` of the same command still gets the rest; at a terminal it asks for
+  the token, hidden. The saved token does not change.
+
 ## 0.1.0-alpha.4 (2026-12-02)
 
 NOTES:

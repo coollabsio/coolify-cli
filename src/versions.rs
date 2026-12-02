@@ -113,7 +113,7 @@ fn under(path: &[String], pattern: &str) -> bool {
 
 /// The command of these arguments as words (`["server", "list"]`, with the
 /// real names for aliases), and the arguments of that command.
-fn leaf(arguments: Vec<OsString>) -> Option<(Vec<String>, ArgMatches)> {
+pub fn leaf(arguments: Vec<OsString>) -> Option<(Vec<String>, ArgMatches)> {
     let root = Cli::command();
     let mut matches = root.clone().try_get_matches_from(arguments).ok()?;
     let mut command = &root;
@@ -179,6 +179,12 @@ pub fn explain(
             .flatten()
             .copied()
             .unwrap_or(false),
+        // `-` was read on the first lookup; that token comes back.
+        token: matches
+            .try_get_one::<String>("api_token")
+            .ok()
+            .flatten()
+            .cloned(),
     };
     let Some((host, text)) = version(&api) else {
         return error;

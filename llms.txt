@@ -33,7 +33,8 @@
   or set `COOLIFY_URL` and `COOLIFY_TOKEN`.
 - `coolify context verify` checks the address and the token.
 - Commands that talk to Coolify take `--context NAME` to use another saved
-  context, and `--insecure` to allow a plain http:// `COOLIFY_URL`.
+  context, `--token -` to use another token for this command only (first
+  line of stdin), and `--insecure` to allow a plain http:// `COOLIFY_URL`.
 - Tokens are made in Coolify at `/security/api-tokens`.
 
 ## Commands

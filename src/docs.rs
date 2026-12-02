@@ -287,7 +287,7 @@ pub fn llms_full(root: &Command) -> String {
         // The connection flags are on most commands; the head names them once.
         let args: Vec<&Arg> = args(&page)
             .into_iter()
-            .filter(|a| !matches!(a.get_id().as_str(), "context" | "insecure"))
+            .filter(|a| !matches!(a.get_id().as_str(), "context" | "insecure" | "api_token"))
             .collect();
         if !args.is_empty() {
             out.push('\n');
@@ -334,7 +334,8 @@ const LLMS_HEAD: &str = "# Coolify CLI
   or set `COOLIFY_URL` and `COOLIFY_TOKEN`.
 - `coolify context verify` checks the address and the token.
 - Commands that talk to Coolify take `--context NAME` to use another saved
-  context, and `--insecure` to allow a plain http:// `COOLIFY_URL`.
+  context, `--token -` to use another token for this command only (first
+  line of stdin), and `--insecure` to allow a plain http:// `COOLIFY_URL`.
 - Tokens are made in Coolify at `/security/api-tokens`.
 ";
 

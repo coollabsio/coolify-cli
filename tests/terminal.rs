@@ -235,6 +235,37 @@ fn editing_keys_and_a_paste() {
     assert_eq!(config(home.path())["instances"][0]["name"], "pasted-name");
 }
 
+/// `--token -` at a terminal asks for the token, hidden, and uses it for
+/// this command only: the saved token, which Coolify refuses here, stays.
+#[test]
+fn the_token_flag_asks_hidden_at_a_terminal() {
+    let url = coolify();
+    let home = home(&url);
+    let mut doc = config(home.path());
+    doc["instances"][0]["token"] = "5|OldToken".into();
+    fs::write(
+        home.path().join(".config/coolify/config.json"),
+        doc.to_string(),
+    )
+    .unwrap();
+    let result = terminal(
+        home.path(),
+        &["project", "list", "--token", "-"],
+        100,
+        &json!([
+            {"expect": "Paste the API token"},
+            {"send": "5|GoodToken\r"},
+            {"wait": 0.5},
+        ]),
+    );
+    assert_eq!(result["exit"], 0, "{}", result["text"]);
+    restored(&result);
+    let raw = result["raw"].as_str().unwrap();
+    assert!(raw.contains("shop"), "{raw:?}");
+    assert!(!raw.contains("GoodToken"), "the token showed: {raw:?}");
+    assert_eq!(config(home.path())["instances"][0]["token"], "5|OldToken");
+}
+
 #[test]
 fn ctrl_c_and_esc_cancel_and_restore_the_terminal() {
     let url = coolify();
