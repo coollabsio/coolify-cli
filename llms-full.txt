@@ -4419,7 +4419,7 @@ Update the CLI to the latest release, or to VERSION. It checks the download agai
 
 Usage: coolify update [OPTIONS] [VERSION]
 
-  <VERSION>  The version to install, for example 0.2.0. It can be older than the running one. Default: the latest stable release, or the newest pre-release if there is no stable release yet
+  <VERSION>  The version to install, for example 2.0.0. It can be older than the running one. Default: the latest stable release, or the newest pre-release if there is no stable release yet. A build for a coming Coolify version (2.1.0-v5.20261202.1) updates to the newest build for that Coolify version
   --check  Only say if a newer release is available. Change nothing
   --require-signature  Stop when the release signature can't be checked. Without it, the signature is checked when cosign is installed, and the SHA-256 always
 

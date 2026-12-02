@@ -29,9 +29,11 @@ const TEXT_LIMIT: u64 = 1024 * 1024;
 
 #[derive(Args)]
 pub struct Update {
-    /// The version to install, for example 0.2.0. It can be older than the
+    /// The version to install, for example 2.0.0. It can be older than the
     /// running one. Default: the latest stable release, or the newest
-    /// pre-release if there is no stable release yet.
+    /// pre-release if there is no stable release yet. A build for a coming
+    /// Coolify version (2.1.0-v5.20261202.1) updates to the newest build for
+    /// that Coolify version.
     #[arg(value_name = "VERSION")]
     target: Option<String>,
     /// Only say if a newer release is available. Change nothing.
@@ -299,29 +301,54 @@ fn download(agent: &Agent, url: &str, limit: u64) -> Result<Vec<u8>> {
     }
 }
 
+/// The line of a version: `v5` for `2.1.0-v5.20261202.1`, a build of the
+/// `v5.x` branch for a coming Coolify major version. `None` for a release
+/// of `main`.
+fn line(version: &str) -> Option<&str> {
+    let (_, pre) = parse(version)?;
+    pre.first().copied().filter(|part| {
+        part.strip_prefix('v')
+            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+    })
+}
+
+/// The newest version in a list of GitHub releases that is on `line`.
+fn newest(releases: &Value, line_of: Option<&str>) -> Option<String> {
+    releases
+        .as_array()?
+        .iter()
+        .filter_map(|release| release["tag_name"].as_str()?.strip_prefix('v'))
+        .filter(|version| parse(version).is_some() && line(version) == line_of)
+        .max_by(|a, b| compare(a, b).unwrap_or(Ordering::Equal))
+        .map(str::to_owned)
+}
+
 /// The latest stable release, or the newest pre-release if there is no
-/// stable release yet (as the install scripts choose).
+/// stable release yet (as the install scripts choose). A build of a `vN.x`
+/// branch gets the newest build of that branch.
 fn latest(agent: &Agent) -> Result<String> {
     let api = format!("https://api.github.com/repos/{REPO}/releases");
-    let tag = match download(agent, &format!("{api}/latest"), TEXT_LIMIT) {
-        Ok(body) => serde_json::from_slice::<Value>(&body)
-            .ok()
-            .map(|v| v["tag_name"].clone()),
-        Err(e) if e.kind() == Kind::NotFound => {
-            let body = download(agent, &format!("{api}?per_page=1"), TEXT_LIMIT)?;
-            serde_json::from_slice::<Value>(&body)
-                .ok()
-                .map(|v| v[0]["tag_name"].clone())
-        }
-        Err(e) => return Err(e),
+    let list = || -> Result<Value> {
+        let body = download(agent, &format!("{api}?per_page=100"), TEXT_LIMIT)?;
+        Ok(serde_json::from_slice(&body).unwrap_or(Value::Null))
     };
-    let tag = tag.as_ref().and_then(Value::as_str).unwrap_or_default();
-    let version = tag.trim_start_matches('v');
-    if parse(version).is_none() {
-        return Err(Error::api("GitHub sent no release this CLI can read.")
-            .cause(format!("latest tag: {tag:?}")));
-    }
-    Ok(version.to_owned())
+    let mine = line(CURRENT);
+    let version = match mine {
+        Some(_) => newest(&list()?, mine),
+        None => match download(agent, &format!("{api}/latest"), TEXT_LIMIT) {
+            Ok(body) => serde_json::from_slice::<Value>(&body)
+                .ok()
+                .and_then(|v| Some(v["tag_name"].as_str()?.trim_start_matches('v').to_owned()))
+                .filter(|version| parse(version).is_some()),
+            Err(e) if e.kind() == Kind::NotFound => newest(&list()?, None),
+            Err(e) => return Err(e),
+        },
+    };
+    version.ok_or_else(|| match mine {
+        Some(line) => Error::not_found(format!("GitHub has no build for Coolify {line}."))
+            .hint("Give a version: `coolify update VERSION`."),
+        None => Error::api("GitHub sent no release this CLI can read."),
+    })
 }
 
 /// The release archive of this platform, as the release workflow names it.
@@ -532,7 +559,8 @@ fn compare(a: &str, b: &str) -> Option<Ordering> {
 
 #[cfg(test)]
 mod tests {
-    use super::{compare, parse, verify};
+    use super::{compare, line, newest, parse, verify};
+    use serde_json::json;
     use std::cmp::Ordering::{Equal, Greater, Less};
 
     #[test]
@@ -577,6 +605,35 @@ mod tests {
             assert!(parse(good).is_some(), "{good}");
         }
         assert!(parse("").is_none());
+    }
+
+    #[test]
+    fn an_update_stays_on_its_line() {
+        assert_eq!(line("2.1.0-v5.20261202.1"), Some("v5"));
+        for other in [
+            "2.0.0",
+            "2.0.0-beta.1",
+            "2.0.0-v.1",
+            "2.0.0-vx.1",
+            "2.0.0-rc.v5",
+        ] {
+            assert_eq!(line(other), None, "{other}");
+        }
+        let releases = json!([
+            {"tag_name": "v2.1.0-v5.20261203.1"},
+            {"tag_name": "v2.1.0-v5.20261202.2"},
+            {"tag_name": "v2.0.0-beta.2"},
+            {"tag_name": "v2.1.0-v6.20261203.1"},
+            {"tag_name": "v2.0.0-beta.1"},
+            {"tag_name": "nightly"},
+        ]);
+        assert_eq!(newest(&releases, None).as_deref(), Some("2.0.0-beta.2"));
+        assert_eq!(
+            newest(&releases, Some("v5")).as_deref(),
+            Some("2.1.0-v5.20261203.1")
+        );
+        assert_eq!(newest(&releases, Some("v7")), None);
+        assert_eq!(newest(&json!({"message": "x"}), None), None);
     }
 
     #[test]
