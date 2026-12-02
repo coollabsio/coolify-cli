@@ -499,11 +499,16 @@ fn sync(owner: &Owner, target: &Target, file: &str, options: &Options, ui: Ui) -
     // Only variables of the kind being synced count: the bulk request
     // changes a preview variable only with `--preview`.
     let preview = options.preview.unwrap_or(false);
-    let existing: Vec<String> = fetch(&client, &label, ui, &base)?
-        .iter()
-        .filter(|item| item["is_preview"].as_bool().unwrap_or(false) == preview)
-        .filter_map(|item| item["key"].as_str().map(str::to_owned))
-        .collect();
+    let items = fetch(&client, &label, ui, &base)?;
+    let mut existing = 0;
+    for (key, _) in &pairs {
+        only_one(&items, key, preview, owner, &target.uuid)?;
+        if items.iter().any(|item| {
+            item["key"] == key.as_str() && item["is_preview"].as_bool().unwrap_or(false) == preview
+        }) {
+            existing += 1;
+        }
+    }
     let data: Vec<Value> = pairs
         .iter()
         .map(|(key, value)| {
@@ -526,18 +531,18 @@ fn sync(owner: &Owner, target: &Target, file: &str, options: &Options, ui: Ui) -
         ui,
         (Method::PATCH, path, Some(json!({ "data": data }))),
     )?;
-    let changed = pairs
-        .iter()
-        .filter(|(key, _)| existing.contains(key))
-        .count();
-    let (update, create) = (changed, pairs.len() - changed);
+    let added = pairs.len() - existing;
+    let noun = if pairs.len() == 1 {
+        "variable"
+    } else {
+        "variables"
+    };
     let message = format!(
-        "Synced {} variables: {} changed, {} added.",
-        pairs.len(),
-        update,
-        create
+        "Synced {} {noun}: {existing} existing, {added} added.",
+        pairs.len()
     );
-    let summary = json!({ "changed": update, "added": create });
+    // Keep the legacy JSON count for scripts. It counts keys present before sync.
+    let summary = json!({ "existing": existing, "changed": existing, "added": added });
     resource::report(ui, &summary, &message);
     Ok(())
 }

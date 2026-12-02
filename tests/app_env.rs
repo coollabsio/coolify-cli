@@ -167,6 +167,23 @@ fn create_update_and_delete() {
 }
 
 #[test]
+fn sync_refuses_ambiguous_preview_before_writing() {
+    let rows = br#"[{"uuid":"p1","key":"KEY","is_preview":true},{"uuid":"p2","key":"KEY","is_preview":true}]"#;
+    let (url, server) = serve_requests(
+        vec![("GET /api/v1/applications/a1/envs", response("200 OK", rows))],
+        1,
+    );
+    let out = run(
+        &Fixture::new(&url),
+        &["app", "env", "sync", "a1", "--preview", "-f", "-"],
+        "NEW=one\nKEY=two\n",
+    );
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("p1, p2"));
+    assert_eq!(server.join().unwrap().len(), 1);
+}
+
+#[test]
 fn sync_changes_existing_keys_and_adds_new_ones() {
     let file = "# app\nPORT=8080\nNEW_ONE=\"multi\nline\"\n";
     let (url, server) = serve_requests(
@@ -187,7 +204,7 @@ fn sync_changes_existing_keys_and_adds_new_ones() {
         &["app", "env", "sync", "a1", "-f", "-", "--build-time=false"],
         file,
     );
-    assert_eq!(text(&out), "Synced 2 variables: 1 changed, 1 added.\n");
+    assert_eq!(text(&out), "Synced 2 variables: 1 existing, 1 added.\n");
     // One bulk request changes the existing key and adds the new one.
     let requests = server.join().unwrap();
     assert_eq!(
@@ -358,7 +375,7 @@ fn sync_takes_the_last_value_of_a_repeated_key() {
         &["app", "env", "sync", "a1", "-f", "-"],
         "\u{feff}A=1\nB=x\nA=2\n",
     );
-    assert_eq!(text(&out), "Synced 2 variables: 0 changed, 2 added.\n");
+    assert_eq!(text(&out), "Synced 2 variables: 0 existing, 2 added.\n");
     let requests = server.join().unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(&requests[1].1).unwrap(),
