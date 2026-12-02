@@ -49,6 +49,8 @@ const FIELDS: &[Column] = &[
 pub enum Engine {
     Postgresql,
     Clickhouse,
+    /// Coolify v4.8.
+    Influxdb,
     Dragonfly,
     /// Redis or Valkey.
     Redis,
@@ -64,6 +66,7 @@ impl Engine {
         match self {
             Self::Postgresql => "postgresql",
             Self::Clickhouse => "clickhouse",
+            Self::Influxdb => "influxdb",
             Self::Dragonfly => "dragonfly",
             Self::Redis => "redis",
             Self::Keydb => "keydb",

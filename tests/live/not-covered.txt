@@ -12,6 +12,7 @@ app secret-manager keys
 app secret-manager reference
 app secret-manager set
 app secret-manager unset
+app storage get-backup
 app traffic
 cloud-token delete
 cloud-token update
@@ -42,6 +43,7 @@ database secret-manager keys
 database secret-manager reference
 database secret-manager set
 database secret-manager unset
+database storage get-backup
 dns create
 dns get
 dns release
@@ -93,6 +95,7 @@ server vultr os
 server vultr plans
 server vultr regions
 server vultr ssh-keys
+service activity
 service migrate
 service secret-manager get
 service secret-manager import
@@ -100,6 +103,7 @@ service secret-manager keys
 service secret-manager reference
 service secret-manager set
 service secret-manager unset
+service storage get-backup
 service traffic
 style
 vulnerabilities show

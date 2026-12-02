@@ -1088,6 +1088,15 @@ Usage: coolify app storage delete [OPTIONS] <UUID> <STORAGE>
   <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
+## coolify app storage get-backup
+
+Show the backup schedule of a volume (Coolify v4.8)
+
+Usage: coolify app storage get-backup [OPTIONS] <UUID> <STORAGE>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <STORAGE>  The storage, from `storage list` (required)
+
 ## coolify app storage set-backup
 
 Set the backup schedule of a volume, replacing the old one
@@ -1695,6 +1704,16 @@ Usage: coolify service restart [OPTIONS] <UUID>
   <UUID>  The UUID or the name, from `list` (required)
   --latest  Pull the latest images first
 
+## coolify service activity
+
+Show the status and output of a start or restart (Coolify v4.8). The output shows only to team admins, with a read:sensitive token. Exits with 1 when it failed
+
+Usage: coolify service activity [OPTIONS] <UUID> <ID>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <ID>  The activity ID that `service start` and `restart` print (required)
+  --wait  Wait until it ends
+
 ## coolify service logs
 
 Show the logs of one container of a service
@@ -2097,6 +2116,15 @@ Usage: coolify service storage delete [OPTIONS] <UUID> <STORAGE>
   <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
 
+## coolify service storage get-backup
+
+Show the backup schedule of a volume (Coolify v4.8)
+
+Usage: coolify service storage get-backup [OPTIONS] <UUID> <STORAGE>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <STORAGE>  The storage, from `storage list` (required)
+
 ## coolify service storage set-backup
 
 Set the backup schedule of a volume, replacing the old one
@@ -2338,7 +2366,7 @@ Create a database. Without password flags, Coolify generates them
 
 Usage: coolify database create [OPTIONS] --server-uuid <SERVER_UUID> --project-uuid <PROJECT_UUID> <--environment-name <ENVIRONMENT_NAME>|--environment-uuid <ENVIRONMENT_UUID>> <ENGINE>
 
-  <ENGINE>  The database engine (required; values: postgresql, clickhouse, dragonfly, redis, keydb, mariadb, mysql, mongodb, sqlite)
+  <ENGINE>  The database engine (required; values: postgresql, clickhouse, influxdb, dragonfly, redis, keydb, mariadb, mysql, mongodb, sqlite)
   --server-uuid <SERVER_UUID>  The server to deploy to (required)
   --project-uuid <PROJECT_UUID>  The project (required)
   --environment-name <ENVIRONMENT_NAME>  The environment, by name
@@ -2368,6 +2396,11 @@ Usage: coolify database create [OPTIONS] --server-uuid <SERVER_UUID> --project-u
   --postgres-conf <FILE>  A postgresql.conf file, or `-` for stdin
   --clickhouse-admin-user <CLICKHOUSE_ADMIN_USER>  The ClickHouse admin user
   --clickhouse-admin-password <CLICKHOUSE_ADMIN_PASSWORD>  The ClickHouse admin password
+  --influxdb-admin-user <INFLUXDB_ADMIN_USER>  The InfluxDB admin user
+  --influxdb-admin-password <INFLUXDB_ADMIN_PASSWORD>  The InfluxDB admin password
+  --influxdb-admin-token <INFLUXDB_ADMIN_TOKEN>  The InfluxDB admin API token
+  --influxdb-org <INFLUXDB_ORG>  The first InfluxDB organization
+  --influxdb-bucket <INFLUXDB_BUCKET>  The first InfluxDB bucket
   --dragonfly-password <DRAGONFLY_PASSWORD>  The DragonFly password
   --redis-password <REDIS_PASSWORD>  The Redis password
   --redis-conf <FILE>  A redis.conf file, or `-` for stdin
@@ -2428,6 +2461,11 @@ Usage: coolify database update [OPTIONS] <UUID>
   --postgres-conf <FILE>  A postgresql.conf file, or `-` for stdin
   --clickhouse-admin-user <CLICKHOUSE_ADMIN_USER>  The ClickHouse admin user
   --clickhouse-admin-password <CLICKHOUSE_ADMIN_PASSWORD>  The ClickHouse admin password
+  --influxdb-admin-user <INFLUXDB_ADMIN_USER>  The InfluxDB admin user
+  --influxdb-admin-password <INFLUXDB_ADMIN_PASSWORD>  The InfluxDB admin password
+  --influxdb-admin-token <INFLUXDB_ADMIN_TOKEN>  The InfluxDB admin API token
+  --influxdb-org <INFLUXDB_ORG>  The first InfluxDB organization
+  --influxdb-bucket <INFLUXDB_BUCKET>  The first InfluxDB bucket
   --dragonfly-password <DRAGONFLY_PASSWORD>  The DragonFly password
   --redis-password <REDIS_PASSWORD>  The Redis password
   --redis-conf <FILE>  A redis.conf file, or `-` for stdin
@@ -2840,6 +2878,15 @@ Usage: coolify database storage delete [OPTIONS] <UUID> <STORAGE>
   <UUID>  The UUID or the name, from `list` (required)
   <STORAGE>  The storage, from `storage list` (required)
   -y, --yes  Don't ask. Needed without a terminal
+
+## coolify database storage get-backup
+
+Show the backup schedule of a volume (Coolify v4.8)
+
+Usage: coolify database storage get-backup [OPTIONS] <UUID> <STORAGE>
+
+  <UUID>  The UUID or the name, from `list` (required)
+  <STORAGE>  The storage, from `storage list` (required)
 
 ## coolify database storage set-backup
 
@@ -3770,7 +3817,7 @@ Show the settings of a notification channel. Secrets show with -s
 
 Usage: coolify notification get [OPTIONS] <CHANNEL>
 
-  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, webhook)
+  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, ntfy, webhook)
 
 ## coolify notification update
 
@@ -3778,7 +3825,7 @@ Change the settings of a notification channel with a JSON object of the fields t
 
 Usage: coolify notification update [OPTIONS] --json <JSON> <CHANNEL>
 
-  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, webhook)
+  <CHANNEL>  The notification channel (required; values: email, discord, slack, telegram, pushover, ntfy, webhook)
   --json <JSON>  The fields to change, or `-` to read them from stdin (required)
 
 ## coolify settings

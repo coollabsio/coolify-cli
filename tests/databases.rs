@@ -96,6 +96,25 @@ fn create_checks_engine_flags_and_encodes_conf() {
     fails(&["database", "create", "oracle"], 2);
 }
 
+/// The `influxdb` engine is new in Coolify v4.8.
+#[test]
+fn create_influxdb() {
+    let mut args = vec!["database", "create", "influxdb"];
+    args.extend(PLACE);
+    args.extend(["--influxdb-org", "acme", "--influxdb-bucket", "metrics"]);
+    let (_, line, sent) = call(&args, "", "201 Created", r#"{"uuid":"d9"}"#);
+    assert_eq!(line, "POST /api/v1/databases/influxdb");
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap(),
+        json!({"server_uuid": "s1", "project_uuid": "p1", "environment_name": "production",
+            "influxdb_org": "acme", "influxdb_bucket": "metrics"})
+    );
+    let mut wrong = vec!["database", "create", "redis"];
+    wrong.extend(PLACE);
+    wrong.extend(["--influxdb-org", "acme"]);
+    assert!(fails(&wrong, 3).contains("--influxdb-org is for influxdb databases, not redis."));
+}
+
 #[test]
 fn update_delete_and_lifecycle() {
     let (_, line, sent) = call(

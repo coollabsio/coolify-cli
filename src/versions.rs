@@ -30,6 +30,8 @@ struct Need {
     command: &'static str,
     /// The flag (its clap ID), when only that flag needs the version.
     flag: Option<&'static str>,
+    /// The value of the flag or argument, when only that value needs it.
+    value: Option<&'static str>,
     version: Version,
 }
 
@@ -37,6 +39,7 @@ const fn command(command: &'static str, version: Version) -> Need {
     Need {
         command,
         flag: None,
+        value: None,
         version,
     }
 }
@@ -45,6 +48,21 @@ const fn flag(command: &'static str, flag: &'static str, version: Version) -> Ne
     Need {
         command,
         flag: Some(flag),
+        value: None,
+        version,
+    }
+}
+
+const fn value(
+    command: &'static str,
+    id: &'static str,
+    value: &'static str,
+    version: Version,
+) -> Need {
+    Need {
+        command,
+        flag: Some(id),
+        value: Some(value),
         version,
     }
 }
@@ -67,6 +85,10 @@ const NEEDS: &[Need] = &[
     command("* exec", (4, 8, 0)),
     command("app previews approve", (4, 8, 0)),
     command("app destinations deploy", (4, 8, 0)),
+    value("database create", "engine", "influxdb", (4, 8, 0)),
+    value("notification", "channel", "ntfy", (4, 8, 0)),
+    command("* storage get-backup", (4, 8, 0)),
+    command("service activity", (4, 8, 0)),
     // coolify.json: v4.8.
     command("config", (4, 8, 0)),
     flag("deploy", "folder", (4, 8, 0)),
@@ -148,13 +170,21 @@ fn need(path: &[String], matches: &ArgMatches) -> Option<(String, Version)> {
             need.flag.is_none_or(|id| {
                 matches.try_contains_id(id).unwrap_or(false)
                     && matches.value_source(id) == Some(ValueSource::CommandLine)
+                    && need.value.is_none_or(|value| {
+                        matches
+                            .get_raw(id)
+                            .into_iter()
+                            .flatten()
+                            .any(|raw| raw == value)
+                    })
             })
         })
         .max_by_key(|need| need.version)
         .map(|need| {
-            let what = match need.flag {
-                Some(id) => format!("--{}", id.replace('_', "-")),
-                None => format!("`coolify {}`", path.join(" ")),
+            let what = match (need.flag, need.value) {
+                (_, Some(value)) => format!("`coolify {} {value}`", path.join(" ")),
+                (Some(id), None) => format!("--{}", id.replace('_', "-")),
+                (None, None) => format!("`coolify {}`", path.join(" ")),
             };
             (what, need.version)
         })
@@ -296,6 +326,14 @@ mod tests {
             (4, 7, 0)
         );
         assert_eq!(find("app task update a1 t1 --enabled"), None);
+        // One value of an argument.
+        let create = "database create ENGINE --server-uuid s1 --project-uuid p1 --environment-name production";
+        assert_eq!(
+            find(&create.replace("ENGINE", "influxdb")),
+            Some(("`coolify database create influxdb`".to_owned(), (4, 8, 0)))
+        );
+        assert_eq!(find(&create.replace("ENGINE", "redis")), None);
+        assert_eq!(find("notification get ntfy").unwrap().1, (4, 8, 0));
         assert_eq!(words("server list"), ["server", "list"]);
     }
 }

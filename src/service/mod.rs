@@ -27,6 +27,16 @@ const COLUMNS: &[Column] = &[
     col("DESCRIPTION", "description"),
 ];
 
+const ACTIVITY: Noun = Noun("activity", "activities");
+
+const ACTIVITY_FIELDS: &[Column] = &[
+    col("ID", "id"),
+    col("Status", "status"),
+    col("Exit code", "exit_code"),
+    col("Created", "created_at"),
+    col("Finished", "finished_at"),
+];
+
 const FIELDS: &[Column] = &[
     col("UUID", "uuid"),
     col("Name", "name"),
@@ -144,6 +154,19 @@ pub enum Lifecycle {
         /// Pull the latest images first.
         #[arg(long)]
         latest: bool,
+    },
+    /// Show the status and output of a start or restart (Coolify v4.8).
+    /// The output shows only to team admins, with a read:sensitive token.
+    /// Exits with 1 when it failed.
+    Activity {
+        #[command(flatten)]
+        target: Target,
+        /// The activity ID that `service start` and `restart` print.
+        #[arg(value_name = "ID")]
+        activity: u64,
+        /// Wait until it ends.
+        #[arg(long)]
+        wait: bool,
     },
     /// Show the logs of one container of a service.
     Logs {
@@ -380,7 +403,8 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
         }
         Lifecycle::Start(mut target) => {
             let message = format!("Starting service {}.", target.uuid);
-            send(&mut target, ui, (Method::POST, "/start", None), &message)?;
+            let value = send(&mut target, ui, (Method::POST, "/start", None), &message)?;
+            follow_hint(ui, &target.uuid, &value);
             Ok(())
         }
         Lifecycle::Stop {
@@ -403,9 +427,15 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
                 "/restart"
             };
             let message = format!("Restarting service {}.", target.uuid);
-            send(&mut target, ui, (Method::POST, suffix, None), &message)?;
+            let value = send(&mut target, ui, (Method::POST, suffix, None), &message)?;
+            follow_hint(ui, &target.uuid, &value);
             Ok(())
         }
+        Lifecycle::Activity {
+            mut target,
+            activity: id,
+            wait,
+        } => activity(&mut target, id, wait, ui),
         Lifecycle::Logs {
             mut target,
             sub_service_name,
@@ -425,6 +455,58 @@ fn lifecycle(command: Lifecycle, ui: Ui) -> Result<()> {
             logs(&client, &label, ui, &path, follow)
         }
     }
+}
+
+/// Coolify v4.8 answers a start or restart with the ID of its activity.
+fn follow_hint(ui: Ui, service: &str, value: &Value) {
+    let Some(id) = value["activity_id"].as_u64() else {
+        return;
+    };
+    if ui.json() {
+        return;
+    }
+    let hint = format!("Follow it with: coolify service activity {service} {id} --wait");
+    if ui.rich() {
+        ui.note(&hint);
+    } else {
+        errln!("{hint}");
+    }
+}
+
+/// `service activity`: one look, or with `wait`, a look every two seconds
+/// until it ends.
+fn activity(target: &mut Target, id: u64, wait: bool, ui: Ui) -> Result<()> {
+    let (client, label) = target.connect(&OWNER)?;
+    let path = format!("/services/{}/activities/{id}", target.uuid);
+    let value: Value = loop {
+        let (client, path) = (client.clone(), path.clone());
+        let message = format!("Looking up activity {id} on {label}…");
+        match ui.check(&message, move || client.get::<Value>(&path)) {
+            Ok(value)
+                if wait && matches!(value["status"].as_str(), Some("queued" | "in_progress")) => {}
+            Ok(value) => break value,
+            // While it waits, a failed check (a network problem, or Coolify
+            // restarting) tries again. A rejected token or Ctrl+C ends it.
+            Err(e) if !wait || e.lasts() => return Err(e),
+            Err(_) => {}
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    };
+    resource::show_fields(&value, &label, ui, &ACTIVITY, ACTIVITY_FIELDS)?;
+    if !ui.json()
+        && let Some(output) = value["output"].as_str()
+    {
+        crate::app::print_logs(output);
+    }
+    let status = value["status"].as_str().unwrap_or_default();
+    let code = value["exit_code"].as_i64().unwrap_or(0);
+    if matches!(status, "error" | "killed" | "cancelled") || code != 0 {
+        return Err(Error::api(format!(
+            "Activity {id} ended as {} with exit code {code}.",
+            resource::cell(&value["status"])
+        )));
+    }
+    Ok(())
 }
 
 fn create(args: &CreateArgs, ui: Ui) -> Result<()> {

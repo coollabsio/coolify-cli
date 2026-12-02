@@ -126,7 +126,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Notifications, settings, and more
 
-- `notification` (also `notifications`) keeps `get CHANNEL` and `update CHANNEL --json`; `settings email get` and `update --json`, `audit list` (with `--per-page`, `--page`, `--search`, `--action`, `--source`), and `mcp enable` and `disable` stay too.
+- `notification` (also `notifications`) keeps `get CHANNEL` and `update CHANNEL --json`, and adds the `ntfy` channel (Coolify v4.8); `settings email get` and `update --json`, `audit list` (with `--per-page`, `--page`, `--search`, `--action`, `--source`), and `mcp enable` and `disable` stay too.
 - `--json -` reads the JSON from stdin. Webhook URLs, tokens, and keys in the settings show as `********` unless `-s` is set.
 - New: `vulnerabilities list` and `vulnerabilities show app|service|database UUID`, and `dns` (`zones`, `get`, `create`, `replace`, `release`) for Cloudflare records of domains. `dns release` deletes the Cloudflare record only with `--delete-record`, and a record that exists already (409) shows the `--record-id` and `--current` that `dns replace` needs.
 
@@ -149,7 +149,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `env sync` refuses a line whose key isn't a variable name (letters, digits, `_`, and `.`; no digit first), with the line number, before it sends anything. v1 sent such a line, and Coolify refused the whole file.
 - An application can have two variables with one key: the normal one, and the copy for preview deployments that Coolify makes of each new variable. **Breaking:** in `app env get`, `update`, and `delete`, a key means the normal variable; `--preview` (new for `get` and `delete`) means the preview one. v1 and earlier v2 builds took the first variable with the key, so after a delete the same command acted on the preview copy without a word. A UUID still means exactly that variable.
 - `app env sync` keeps `-f FILE` and its flags; `-f -` reads the file from stdin, and `export KEY=value` lines work. It prints one summary line. A quoted value can have a comment after its closing quote (`A="x" # note`); v1 then took the next lines into the value. A key that is in the file twice is sent once, with its last value.
-- `app storage` (also `storages`) keeps `list`, `create`, `update`, `delete`, `set-backup`, `delete-backup`, and `run-backup`, with the same flags; `app run-storage-backup` stays too. `storage update` drops the old `--id`; use `--uuid`. `--content -` reads the file content from stdin. `set-backup` adds `--s3-storage-uuids` and `--missing-backup-notification-days`.
+- `app storage` (also `storages`) keeps `list`, `create`, `update`, `delete`, `set-backup`, `delete-backup`, and `run-backup`, with the same flags; `app run-storage-backup` stays too. `storage update` drops the old `--id`; use `--uuid`. `--content -` reads the file content from stdin. `set-backup` adds `--s3-storage-uuids` and `--missing-backup-notification-days`. New: `get-backup` shows the backup schedule of a volume (Coolify v4.8), in `app`, `database`, and `service storage`.
 - **Breaking:** `storage create` and `storage update` (for apps, services, and databases) drop `--host-path`. Coolify refuses the field ("host_path: This field is not allowed."), so it never worked in v1.
 - `app storage delete` and `delete-backup` ask first. **Breaking:** v1 didn't ask, so scripts must add `--yes`.
 - `env create`, `task create`, and `project environments create` print the UUID of the new item on a second line, as the other `create` commands do. `service application get` and `service database get` show named fields, not every raw field.
@@ -169,13 +169,13 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `service delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks` (set them to false with `=false`), and adds `--delete-backups`. `service delete` and `database delete` also take the flags of `app delete`: `--keep-volumes`, `--keep-configurations`, `--keep-networks`, and `--no-docker-cleanup`.
 - `service logs` keeps `--sub-service-name`, `-n`, and `--show-timestamps`, and adds `--follow`.
 - `service application` and `service database` (also `app`, `db`) keep `list`, `get`, `update`, `logs`, `start`, `restart`, and `stop`. `application update` adds `--force-https-enabled`, `--redirect`, and `--max-restart-count`.
-- New: `service update`, `service migrate`, `service stop --no-docker-cleanup`, `service restart --latest`, and `service secret-manager`.
+- New: `service update`, `service migrate`, `service stop --no-docker-cleanup`, `service restart --latest`, and `service secret-manager`. With Coolify v4.8, `service start` and `restart` print the ID of their activity on stderr, and `service activity SERVICE ID` shows its status and output; `--wait` waits until it ends, and a failed activity exits with 1.
 
 ## Databases
 
 - `database` (also `databases`, `db`) keeps `list`, `get`, `create TYPE`, `update`, `delete`, `start`, `stop`, `restart`, `logs`, `move`, `clone`, `run-storage-backup`, `env`, `storage`, and `tag`, with the same arguments and flags.
 - `database get` hides passwords and connection URLs (`internal_db_url`, `external_db_url`) unless `-s` is set.
-- `database create` checks before it sends anything that each engine flag fits the type: `--mysql-user` with `postgresql` is an error, and so is a public SQLite database. Without password flags, Coolify generates the passwords; prefer that to a password in an argument. New: `--postgres-conf`, `--redis-conf`, and the other `--*-conf FILE` flags (`-` reads stdin), and the limits and engine fields of the API.
+- `database create` checks before it sends anything that each engine flag fits the type: `--mysql-user` with `postgresql` is an error, and so is a public SQLite database. Without password flags, Coolify generates the passwords; prefer that to a password in an argument. New: `--postgres-conf`, `--redis-conf`, and the other `--*-conf FILE` flags (`-` reads stdin), and the limits and engine fields of the API. New: the `influxdb` engine and its `--influxdb-*` flags (Coolify v4.8).
 - `database create mongodb` keeps `--mongo-database` and `--mongo-root-password`. **Breaking:** `database create --is-public` needs `--public-port`; without a port, Coolify saved the database as private without an error.
 - `database update` adds the engine fields, health checks, limits, `--is-log-drain-enabled`, and `--set` and `--json`.
 - `database delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks`, and adds `--delete-backups`.
@@ -228,7 +228,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, and `app destinations deploy` need v4.8. On an older Coolify, such a command says which version it needs.
+Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, `app destinations deploy`, `database create influxdb`, `notification get ntfy` and `update ntfy`, `storage get-backup`, and `service activity` need v4.8. On an older Coolify, such a command says which version it needs.
 
 ## Not in v2
 

@@ -478,6 +478,8 @@ const NO_SUCCESS: &[&str] = &[
     // with the exit code of the command.
     "app exec",
     "server exec",
+    // The status in the answer of the schema isn't one that ends well.
+    "service activity",
     "cloud-init list",
     "config revisions",
     "database backup list",
