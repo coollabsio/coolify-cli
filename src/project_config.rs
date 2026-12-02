@@ -69,6 +69,7 @@ const REVISION_COLUMNS: &[Column] = &[
 #[derive(Args)]
 #[command(after_help = "Examples:
   coolify config export ENVIRONMENT -o coolify.json
+  coolify config export --app APP
   coolify config plan ENVIRONMENT
   coolify config link create --project shop --environment production
   coolify config apply LINK -f coolify.json
@@ -80,12 +81,22 @@ pub struct Command {
 
 #[derive(Subcommand)]
 enum Config {
-    /// Print an environment as a coolify.json file. The file has no secret
-    /// values; the token needs the read:sensitive permission.
+    /// Print an environment, or one application, as a coolify.json file.
+    /// The file has no secret values; the token needs the read:sensitive
+    /// permission.
     Export {
         /// The UUID of the environment.
-        #[arg(value_name = "ENVIRONMENT", value_parser = resource::uuid)]
-        environment: String,
+        #[arg(
+            value_name = "ENVIRONMENT",
+            value_parser = resource::uuid,
+            required_unless_present = "app",
+            conflicts_with = "app"
+        )]
+        environment: Option<String>,
+        /// Export only this application (its UUID), in a file for its
+        /// environment.
+        #[arg(long, value_name = "APP", value_parser = resource::uuid)]
+        app: Option<String>,
         /// Write the file here (readable only by you) instead of to stdout.
         #[arg(long, short, value_name = "FILE")]
         output: Option<PathBuf>,
@@ -108,6 +119,10 @@ enum Config {
     /// Link an environment to coolify.json, and manage the link.
     #[command(subcommand)]
     Link(Link),
+    /// Create resources one time from a coolify.json file in a repository.
+    /// The file doesn't manage them after that.
+    #[command(subcommand)]
+    Template(Template),
     /// List the revisions of a link, newest first (the last 50).
     Revisions {
         /// The UUID of the link.
@@ -234,6 +249,82 @@ enum Link {
     },
 }
 
+#[derive(Subcommand)]
+enum Template {
+    /// Read coolify.json from a repository, and plan the resources that it
+    /// creates in an environment. Nothing changes. Exits with 1 when the
+    /// file has errors.
+    #[command(after_help = "Examples:
+  coolify config template plan ENVIRONMENT --repository https://github.com/acme/shop \\
+    --branch main --source-type public --server-uuid SERVER")]
+    Plan(Box<FromGit>),
+    /// Create the resources of coolify.json in an environment, from the
+    /// commit of the plan. Nothing deploys.
+    #[command(after_help = "Examples:
+  coolify config template create ENVIRONMENT --repository https://github.com/acme/shop \\
+    --branch main --source-type public --server-uuid SERVER --commit SHA")]
+    Create {
+        #[command(flatten)]
+        repository: Box<FromGit>,
+        /// The full SHA of the commit that `template plan` shows. Without
+        /// it, the head of the branch.
+        #[arg(long, value_parser = resource::sha)]
+        commit: Option<String>,
+    },
+}
+
+/// The coolify.json file of a template, and where its resources go.
+#[derive(Args)]
+struct FromGit {
+    /// The UUID of the environment.
+    #[arg(value_name = "ENVIRONMENT", value_parser = resource::uuid)]
+    environment: String,
+    /// The repository: a URL, or owner/name for a git app.
+    #[arg(long, value_parser = resource::text)]
+    repository: String,
+    /// The branch.
+    #[arg(long, value_parser = resource::text)]
+    branch: String,
+    /// The path of the file in the repository. Coolify's default is
+    /// coolify.json.
+    #[arg(long, value_parser = resource::text)]
+    file_path: Option<String>,
+    /// How Coolify reads the repository.
+    #[arg(long, value_enum)]
+    source_type: Source,
+    /// The UUID of the git app or the deploy key.
+    #[arg(long, value_parser = resource::uuid)]
+    source_uuid: Option<String>,
+    /// The server that reads the file, and that runs the resources that
+    /// name no server.
+    #[arg(long, value_parser = resource::uuid)]
+    server_uuid: String,
+    /// The destination on that server, when it has more than one.
+    #[arg(long, value_parser = resource::uuid)]
+    destination_uuid: Option<String>,
+    #[command(flatten)]
+    api: ApiArgs,
+}
+
+impl FromGit {
+    /// The request body, without the environment and the connection.
+    fn body(&self) -> Map<String, Value> {
+        let mut body = Map::new();
+        put(&mut body, "repository", Some(&self.repository));
+        put(&mut body, "branch", Some(&self.branch));
+        put(&mut body, "file_path", self.file_path.as_ref());
+        put(&mut body, "source_type", Some(self.source_type.name()));
+        put(&mut body, "source_uuid", self.source_uuid.as_ref());
+        put(&mut body, "server_uuid", Some(&self.server_uuid));
+        put(
+            &mut body,
+            "destination_uuid",
+            self.destination_uuid.as_ref(),
+        );
+        body
+    }
+}
+
 #[derive(Args)]
 #[command(after_help = "Examples:
   coolify config link create --project shop --environment production
@@ -295,6 +386,18 @@ enum Source {
     DeployKey,
 }
 
+impl Source {
+    fn name(self) -> &'static str {
+        match self {
+            Source::Public => "public",
+            Source::GithubApp => "github_app",
+            Source::GitlabApp => "gitlab_app",
+            Source::GiteaApp => "gitea_app",
+            Source::DeployKey => "deploy_key",
+        }
+    }
+}
+
 pub fn run(command: Command, ui: Ui) -> Result<()> {
     let Some(command) = command.command else {
         // As in the Go CLI: the path of the CLI's own config file.
@@ -304,9 +407,18 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
     match command {
         Config::Export {
             environment,
+            app,
             output,
             api,
-        } => export(&environment, output, &api, ui),
+        } => {
+            let path = match (environment, app) {
+                (_, Some(app)) => format!("/applications/{app}/config/export"),
+                (Some(environment), None) => format!("/environments/{environment}/config/export"),
+                // clap needs one of them.
+                (None, None) => unreachable!("ENVIRONMENT or --app is required"),
+            };
+            export(path, output, &api, ui)
+        }
         Config::Plan {
             environment,
             file,
@@ -320,6 +432,7 @@ pub fn run(command: Command, ui: Ui) -> Result<()> {
             plan_error(&plan)
         }
         Config::Link(command) => link(command, ui),
+        Config::Template(command) => template(command, ui),
         Config::Revisions { link, api } => {
             let (client, label) = crate::client(&api)?;
             let path = format!("/config/links/{link}/revisions");
@@ -405,14 +518,7 @@ fn link(command: Link, ui: Ui) -> Result<()> {
             put(&mut body, "repository", repository);
             put(&mut body, "branch", branch);
             put(&mut body, "file_path", file_path);
-            let source_type = source_type.map(|source| match source {
-                Source::Public => "public",
-                Source::GithubApp => "github_app",
-                Source::GitlabApp => "gitlab_app",
-                Source::GiteaApp => "gitea_app",
-                Source::DeployKey => "deploy_key",
-            });
-            put(&mut body, "source_type", source_type);
+            put(&mut body, "source_type", source_type.map(Source::name));
             put(&mut body, "source_uuid", source_uuid);
             put(&mut body, "server_uuid", server_uuid);
             put(&mut body, "destination_uuid", destination_uuid);
@@ -471,13 +577,66 @@ fn link(command: Link, ui: Ui) -> Result<()> {
     }
 }
 
+fn template(command: Template, ui: Ui) -> Result<()> {
+    match command {
+        Template::Plan(repository) => {
+            let (client, label) = crate::client(&repository.api)?;
+            let path = format!(
+                "/environments/{}/config/template/plan",
+                repository.environment
+            );
+            let body = Value::Object(repository.body());
+            let plan = post(client, &label, ui, path, Some(body))?;
+            show_plan(ui, &plan);
+            if let (false, Some(commit)) = (ui.json(), plan["commit"].as_str()) {
+                let next = format!(
+                    "Create the resources of this commit with the same flags and: --commit {}",
+                    safe(commit)
+                );
+                if ui.rich() {
+                    ui.note(&next);
+                } else {
+                    errln!("{next}");
+                }
+            }
+            plan_error(&plan)
+        }
+        Template::Create { repository, commit } => {
+            let (client, label) = crate::client(&repository.api)?;
+            let path = format!("/environments/{}/config/template", repository.environment);
+            let mut body = repository.body();
+            put(&mut body, "commit", commit);
+            let value = post(client, &label, ui, path, Some(Value::Object(body)))?;
+            if ui.json() {
+                outln!("{value}");
+                return Ok(());
+            }
+            let resources = value["resources"].as_array().map_or(&[][..], Vec::as_slice);
+            let rows: Vec<Vec<String>> = resources
+                .iter()
+                .map(|r| {
+                    ["uuid", "type", "name"]
+                        .map(|key| resource::cell(&r[key]))
+                        .to_vec()
+                })
+                .collect();
+            let count = match rows.len() {
+                1 => "1 resource".to_owned(),
+                n => format!("{n} resources"),
+            };
+            ui.say(Face::Happy, &format!("Created {count}. Nothing deployed."));
+            ui.table(&["UUID", "TYPE", "NAME"], &rows);
+            Ok(())
+        }
+    }
+}
+
 /// `config export`: the file as Coolify makes it, indented, with its keys
 /// in Coolify's order.
-fn export(environment: &str, output: Option<PathBuf>, api: &ApiArgs, ui: Ui) -> Result<()> {
+fn export(path: String, output: Option<PathBuf>, api: &ApiArgs, ui: Ui) -> Result<()> {
     let (client, label) = crate::client(api)?;
-    let path = format!("/environments/{environment}/config/export");
     let raw = ui.check(
-        &format!("Exporting the environment on {label}…"),
+        &format!("Exporting coolify.json on {label}…"),
         move || client.send(Method::GET, &path, None),
     )?;
     let text = std::str::from_utf8(&raw)

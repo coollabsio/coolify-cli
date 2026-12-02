@@ -293,3 +293,105 @@ fn link_update_needs_a_change() {
     assert_eq!(line, "PATCH /api/v1/config/links/l1 HTTP/1.1");
     assert_eq!(body, r#"{"auto_apply":true}"#);
 }
+
+#[test]
+fn export_of_one_application() {
+    let (out, line, _) = exchange(
+        &["config", "export", "--app", "a1"],
+        "",
+        "200 OK",
+        r#"{"version":1}"#,
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(line, "GET /api/v1/applications/a1/config/export HTTP/1.1");
+    assert_eq!(stdout(&out), "{\n    \"version\": 1\n}\n");
+
+    // One of the two, not both.
+    let f = Fixture::new("http://127.0.0.1:1");
+    for args in [
+        &["config", "export"][..],
+        &["config", "export", "e1", "--app", "a1"],
+    ] {
+        assert_eq!(f.run(args).status.code(), Some(2), "{args:?}");
+    }
+}
+
+const FROM_GIT: &[&str] = &[
+    "e1",
+    "--repository",
+    "https://github.com/acme/shop",
+    "--branch",
+    "main",
+    "--source-type",
+    "public",
+    "--server-uuid",
+    "s1",
+];
+
+#[test]
+fn template_plan_shows_the_commit_to_create_from() {
+    let plan = json!({
+        "changes":[{"kind":"create","key":"web","path":"","destructive":false,"secret":false,"from":null,"to":null}],
+        "errors":[],"warnings":[],"missing_required":[],"destructive":false,"removes_all":false,
+        "commit":"0123456789abcdef0123456789abcdef01234567"
+    });
+    let mut args = vec!["config", "template", "plan"];
+    args.extend(FROM_GIT);
+    let (out, line, body) = exchange(&args, "", "200 OK", &plan.to_string());
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(
+        line,
+        "POST /api/v1/environments/e1/config/template/plan HTTP/1.1"
+    );
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        body,
+        json!({"repository":"https://github.com/acme/shop","branch":"main",
+            "source_type":"public","server_uuid":"s1"})
+    );
+    assert_eq!(
+        stdout(&out),
+        "RESOURCE\tCHANGE\tSETTING\tDESTRUCTIVE\nweb\tcreate\t\tno\n"
+    );
+    assert!(
+        stderr(&out).contains("--commit 0123456789abcdef0123456789abcdef01234567"),
+        "{}",
+        stderr(&out)
+    );
+
+    // A file that Coolify can't read is 422, with its errors.
+    let answer = r#"{"message":"The file is not valid.","errors":[{"path":"resources.web.image","message":"An image is required."}]}"#;
+    let (out, _, _) = exchange(&args, "", "422 Unprocessable Entity", answer);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr(&out).contains("An image is required."),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn template_create_lists_the_new_resources() {
+    let created = r#"{"resources":[{"uuid":"a9","type":"application","name":"web"},{"uuid":"d9","type":"database","name":"db"}]}"#;
+    let mut args = vec!["config", "template", "create"];
+    args.extend(FROM_GIT);
+    args.extend(["--commit", "0123456789ABCDEF0123456789ABCDEF01234567"]);
+    let (out, line, body) = exchange(&args, "", "201 Created", created);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(
+        line,
+        "POST /api/v1/environments/e1/config/template HTTP/1.1"
+    );
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(body["commit"], "0123456789abcdef0123456789abcdef01234567");
+    assert_eq!(
+        stdout(&out),
+        "UUID\tTYPE\tNAME\na9\tapplication\tweb\nd9\tdatabase\tdb\n"
+    );
+
+    // A short commit is an error before any request.
+    let f = Fixture::new("http://127.0.0.1:1");
+    let mut short = args[..args.len() - 1].to_vec();
+    short.push("abc123");
+    assert_eq!(f.run(&short).status.code(), Some(2));
+}

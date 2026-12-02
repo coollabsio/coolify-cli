@@ -30,6 +30,8 @@ config resume
 config retry
 config revisions
 config suspend
+config template create
+config template plan
 context get
 context use
 database metrics

@@ -129,6 +129,14 @@ coolify config approve REVISION                 # a plan with destructive change
 
 A link connects an environment to the file. An api link applies the files of `config apply`; a git link (`--mode git`) reads the file from its branch on each push. A plan without destructive changes applies at once; one with them waits for `config approve`. `config revisions LINK` lists what the link applied. `config` without a sub-command prints the path of the CLI's config file.
 
+`config export --app APP` exports one application. A template creates resources one time from a coolify.json file in a repository; the file doesn't manage them after that, and nothing deploys:
+
+```sh
+coolify config template plan ENVIRONMENT --repository https://github.com/acme/shop \
+  --branch main --source-type public --server-uuid SERVER
+coolify config template create ENVIRONMENT ...same flags... --commit SHA   # the commit of the plan
+```
+
 ## Servers
 
 ```sh
