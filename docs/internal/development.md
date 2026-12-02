@@ -18,7 +18,7 @@ Use `cargo test --locked` to run the tests. Use `cargo build --release --locked`
 
 ## Changes of behavior
 
-Every change of behavior from the Go CLI (v1) goes into [the migration guide](../public/migrating.md), with a **Breaking** mark when it can stop a script that works with v1. Every change that users see goes into [`CHANGELOG.md`](../../CHANGELOG.md), in the `Unreleased` section.
+Every change of behavior from the Go CLI (v1) goes into [the migration guide](../public/migrating.md), with a **Breaking** mark when it can stop a script that works with v1. Every change that users see gets a change file in `.changes/` (`scripts/change.sh`); a release writes them into [`CHANGELOG.md`](../../CHANGELOG.md), as [Releasing](releasing.md#how-to-release) says.
 
 ## Commits
 

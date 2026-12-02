@@ -7,14 +7,14 @@ follows the plan of the Coolify Terraform provider.
 
 - The CLI has its own [semantic version](https://semver.org), not the version of Coolify.
   `CHANGELOG.md` says which Coolify versions each CLI version supports.
-- **0.x:** a release can break a command or its output. Each such change has a line under
-  `BREAKING CHANGES:` in `CHANGELOG.md`. From 1.0.0 on, only a new major version can.
-- **Pre-releases:** `-alpha.N` for test releases, `-rc.N` for a release candidate
-  (`0.1.0-alpha.2`, `0.1.0-rc.1`). GitHub marks them as pre-releases, and they never become
-  "latest". The install scripts and `coolify update` take a pre-release only when there is no
-  stable release yet, or when you name its version.
-- Until 0.1.0, the releases are test releases (`0.1.0-alpha.N`). They prove the release
-  workflow, the install scripts, and `coolify update`.
+- **2.0.0 is the first stable release.** v1 is the Go CLI, so this CLI starts at v2. The
+  releases before it (`0.1.0-alpha.N`, `2.0.0-beta.N`) can break a command or its output. Each
+  such change has a line under `BREAKING CHANGES:` in `CHANGELOG.md`. From 2.0.0 on, only a
+  new major version can.
+- **Pre-releases:** `-alpha.N` for test releases, `-beta.N` before the first release of a
+  version, `-rc.N` for a release candidate (`2.0.0-beta.1`, `2.1.0-rc.1`). GitHub marks them as
+  pre-releases, and they never become "latest". The install scripts and `coolify update` take a
+  pre-release only when there is no stable release yet, or when you name its version.
 
 ## Coolify versions
 
@@ -30,14 +30,26 @@ follows the plan of the Coolify Terraform provider.
 
 ## How to release
 
-1. Set the version: `version` in `Cargo.toml`, then `cargo build` (updates `Cargo.lock`),
-   `UPDATE_SNAPSHOTS=1 cargo test --bin coolify`, and the version in
-   `docs/public/install.md`, `scripts/install.sh`, and `examples/`.
-2. In `CHANGELOG.md`, give the section of the version a date: `## 0.1.0 (2026-12-01)`, not
-   `(Unreleased)`. Commit and push to `main`. Wait for a green CI run.
-3. Tag that commit with a signed tag and push the tag:
-   `git tag -s v0.1.0 -m v0.1.0 && git push origin v0.1.0`.
-4. The `Release` workflow then:
+Each change that a user notices has a change file in `.changes/`, in the same commit as the
+change. `CHANGELOG.md` gets the entries only at a release, so branches never conflict in it.
+
+```sh
+scripts/change.sh fix storage-list "\`storage list\` no longer crashes when ..."
+scripts/change.sh --notes    # the entries of the next release
+```
+
+The type is the section: `note` (NOTES), `breaking` (BREAKING CHANGES), `feature` (FEATURES),
+or `fix` (BUG FIXES). Write the text for a user, and wrap it at 95 columns.
+
+1. On an up-to-date `main` with a clean tree, run `scripts/release.sh 2.0.0-beta.1`. It:
+   - sets the version in `Cargo.toml`, `Cargo.lock`, the snapshots, `docs/public/install.md`,
+     `scripts/install.sh`, `examples/`, and the bug report form;
+   - writes the change files into a dated section of `CHANGELOG.md` and removes them;
+   - makes the commit `chore(release): set the version to 2.0.0-beta.1` and the signed tag
+     `v2.0.0-beta.1`;
+   - shows the commit and asks to push both. Say no to look at it first; the script prints how
+     to undo it.
+2. The pushed tag starts the `Release` workflow, which:
    - refuses a tag that is not on `main`, that differs from the version in `Cargo.toml`, or
      that has no dated section in `CHANGELOG.md`;
    - runs every check of the `CI` workflow, unless CI passed for that commit on `main`
@@ -48,7 +60,7 @@ follows the plan of the Coolify Terraform provider.
    - publishes the GitHub release with the changelog section as its text, and build
      provenance attestations;
    - builds and pushes the container image.
-5. Check the release: install it with `scripts/install.sh --version X`, and update to it with
+3. Check the release: install it with `scripts/install.sh --version X`, and update to it with
    `coolify update` from the release before.
 
 A release is never changed after it is published. A mistake gets a new version.

@@ -1,36 +1,3 @@
-## Unreleased
-
-FEATURES:
-
-* `--debug` is another name for `--verbose`, as in v1: it shows the raw cause of an error.
-* A name works in place of a UUID: `coolify app logs shop`, `coolify server get web-1`. This
-  works for every resource that has a name, but not for deployments. A UUID in Coolify's
-  current format goes to the API as it is. For any other value, the CLI looks for the name
-  when Coolify answers 404, or at once when the value has a character that a UUID can't
-  have, such as a space. When two resources have the name, the command lists their UUIDs
-  with project and environment, and exits with code 3.
-
-NOTES:
-
-* Supports Coolify v4.5.3 and newer, the oldest version that the live tests run on. v4.5.1 and
-  v4.5.2 have another API for applications, databases, and token abilities, and security bugs
-  that v4.5.3 fixed. `context add` and `context verify` warn on them.
-* The repository moved to `ShadowsWorkshop/coolify-cli-v2`, and new images go to
-  `ghcr.io/shadowsworkshop/coolify-cli-v2`. The install scripts and `coolify update` download
-  from the new name and accept a signature of the old name too, so older releases still
-  install. The images of 0.1.0-alpha.4 and older stay at
-  `ghcr.io/shadowarcanist/coolify-cli-v2`.
-
-BUG FIXES:
-
-* `coolify update` and `update --check` send `GH_TOKEN` or `GITHUB_TOKEN`, when set, to the
-  GitHub API, as `gh` does. Without a token, GitHub allows few requests from one address, and
-  in CI the command failed with `Couldn't download`. When the limit is used up, the error now
-  says so.
-* An unknown subcommand gets a subcommand with the same meaning, not only one with nearly the
-  same spelling: `context remove` suggests `delete`, `app ls` suggests `list`, and
-  `project show` suggests `get`.
-
 ## 0.1.0-alpha.5 (2026-12-02)
 
 NOTES:

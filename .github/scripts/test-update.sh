@@ -53,20 +53,7 @@ if [ "$latest" = "$pinned" ]; then
 fi
 
 # This commit as version 0.0.1. Cargo.lock changes with Cargo.toml, so --locked still works.
-python3 - <<'EOF'
-import re
-
-def change(path, pattern, count):
-    with open(path, newline="") as file:
-        text = file.read()
-    text, found = re.subn(pattern, r'\g<1>"0.0.1"', text, count=count)
-    assert found == 1, path
-    with open(path, "w", newline="") as file:
-        file.write(text)
-
-change("Cargo.toml", r'(?m)^(version = )"[^"]*"', 1)
-change("Cargo.lock", r'(name = "coolify"\r?\nversion = )"[^"]*"', 0)
-EOF
+.github/scripts/set-version.sh 0.0.1
 cargo build --locked --bin coolify
 build="target/debug/$exe"
 test "$("$build" version)" = 0.0.1

@@ -166,6 +166,7 @@ jobs:
           koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
           --severity=style scripts/compare.sh .github/scripts/coolify-up.sh .github/scripts/cargo-deny.sh
           .github/scripts/test-update.sh .github/scripts/fuzz-part.sh .github/scripts/coolify-logs.sh
+          .github/scripts/set-version.sh scripts/change.sh scripts/release.sh
 
   # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
   # crate sources (deny.toml). On every run, so a new advisory for a crate that is in

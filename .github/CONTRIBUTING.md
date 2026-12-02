@@ -21,4 +21,4 @@ Do not open an issue. Follow the [security policy](SECURITY.md).
 
 ## For the team
 
-Start with [Development](../docs/internal/development.md).
+Start with [Development](../docs/internal/development.md). A change that a user notices needs a change file (`scripts/change.sh`), as [Releasing](../docs/internal/releasing.md#how-to-release) says. Do not edit `CHANGELOG.md` by hand.
