@@ -42,6 +42,7 @@ mod destination;
 mod docs;
 mod envs;
 mod error;
+mod exec;
 mod git_apps;
 mod keys;
 mod metrics;
@@ -425,10 +426,28 @@ fn arguments(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<std::ffi::Os
     if args.get(i).is_some_and(|word| word == "login") {
         args.splice(i..=i, ["context".into(), "add".into()]);
     }
-    // Before a `--`: what follows that is never an option.
-    let end = args.iter().position(|a| a == "--").unwrap_or(args.len());
-    args.splice(end..end, moved);
+    if !moved.is_empty() {
+        // Right after the words of the sub-command, where every command
+        // takes them: at the end, the words of `exec` would take them in.
+        let end = subcommand_end(&args, i);
+        args.splice(end..end, moved);
+    }
     args
+}
+
+/// The index after the sub-command words that start at `start`
+/// (`app exec`), by the names and aliases of the commands.
+fn subcommand_end(args: &[std::ffi::OsString], start: usize) -> usize {
+    let mut command = Cli::command();
+    let mut end = start;
+    while let Some(word) = args.get(end).and_then(|a| a.to_str()) {
+        let Some(sub) = command.find_subcommand(word).cloned() else {
+            break;
+        };
+        command = sub;
+        end += 1;
+    }
+    end
 }
 
 // A failed clap parse has no matches from which to read the global format.
@@ -1120,11 +1139,21 @@ mod tests {
         );
         assert_eq!(
             run("coolify --format json --context=prod --insecure -q app get a1"),
-            "coolify --format json -q app get a1 --context=prod --insecure"
+            "coolify --format json -q app get --context=prod --insecure a1"
         );
         assert_eq!(
             run("coolify --context prod private-key add k -- --weird"),
-            "coolify private-key add k --context prod -- --weird"
+            "coolify private-key add --context prod k -- --weird"
+        );
+        // Not at the end, where the words of a command take them.
+        assert_eq!(
+            run("coolify --context prod app exec a1 ls -la"),
+            "coolify app exec --context prod a1 ls -la"
+        );
+        // An alias is a command word too.
+        assert_eq!(
+            run("coolify --context prod apps exec a1 ls"),
+            "coolify apps exec --context prod a1 ls"
         );
         // Behind the command, nothing moves.
         assert_eq!(
