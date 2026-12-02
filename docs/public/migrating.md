@@ -169,7 +169,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 - `service delete` asks first, like v1; `-f` and `--force` skip the question. It keeps `--delete-configurations`, `--delete-volumes`, `--docker-cleanup`, and `--delete-connected-networks` (set them to false with `=false`), and adds `--delete-backups`. `service delete` and `database delete` also take the flags of `app delete`: `--keep-volumes`, `--keep-configurations`, `--keep-networks`, and `--no-docker-cleanup`.
 - `service logs` keeps `--sub-service-name`, `-n`, and `--show-timestamps`, and adds `--follow`.
 - `service application` and `service database` (also `app`, `db`) keep `list`, `get`, `update`, `logs`, `start`, `restart`, and `stop`. `application update` adds `--force-https-enabled`, `--redirect`, and `--max-restart-count`.
-- New: `service update`, `service migrate`, `service stop --no-docker-cleanup`, `service restart --latest`, and `service secret-manager`.
+- New: `service update`, `service migrate`, `service stop --no-docker-cleanup`, `service restart --latest`, and `service secret-manager`. With Coolify v4.8, `service start` and `restart` print the ID of their activity on stderr, and `service activity SERVICE ID` shows its status and output; `--wait` waits until it ends, and a failed activity exits with 1.
 
 ## Databases
 
@@ -228,7 +228,7 @@ A new context address without a scheme gets `https://`, and a trailing slash is 
 
 ## Coolify versions
 
-Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, `app destinations deploy`, `database create influxdb`, `notification get ntfy` and `update ntfy`, and `storage get-backup` need v4.8. On an older Coolify, such a command says which version it needs.
+Some commands need a newer Coolify than v4.5.3: `metrics`, `traffic`, `exec`, `deploy FOLDER`, `config`, `app previews approve`, `app destinations deploy`, `database create influxdb`, `notification get ntfy` and `update ntfy`, `storage get-backup`, and `service activity` need v4.8. On an older Coolify, such a command says which version it needs.
 
 ## Not in v2
 

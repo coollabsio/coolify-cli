@@ -335,3 +335,64 @@ fn delete_takes_the_keep_flags() {
         "DELETE /api/v1/services/v1?delete_configurations=false&delete_volumes=false&docker_cleanup=false"
     );
 }
+
+/// Coolify v4.8 answers a start with its activity; `service activity
+/// --wait` checks it until it ends.
+#[test]
+fn activity_waits_until_the_start_ends() {
+    let (out, _, _) = call(
+        &["service", "start", "v1"],
+        "",
+        "200 OK",
+        r#"{"message":"Service starting request queued.","activity_id":42}"#,
+    );
+    let text = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        text.contains("coolify service activity v1 42 --wait"),
+        "{text}"
+    );
+
+    let running =
+        br#"{"id":42,"status":"in_progress","exit_code":null,"output":null,"finished_at":null}"#;
+    let done = br#"{"id":42,"status":"finished","exit_code":0,"output":"Pulling\nStarted","finished_at":"2026-12-02"}"#;
+    let (url, lines) = common::serve_sequence(vec![
+        common::response("200 OK", running),
+        common::response("200 OK", done),
+    ]);
+    let f = Fixture::new(&url);
+    let out = f.run(&[
+        "service",
+        "activity",
+        "v1",
+        "42",
+        "--wait",
+        "--context",
+        "second",
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        lines.join().unwrap(),
+        ["GET /api/v1/services/v1/activities/42 HTTP/1.1"; 2]
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("Status\tfinished\n"), "{text}");
+    assert!(text.ends_with("Pulling\nStarted\n"), "{text}");
+
+    // A failed activity is an error.
+    let (out, _, _) = common::exchange(
+        &["service", "activity", "v1", "43"],
+        "",
+        "200 OK",
+        r#"{"id":43,"status":"error","exit_code":1,"output":null}"#,
+    );
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        text.contains("Activity 43 ended as error with exit code 1."),
+        "{text}"
+    );
+}
