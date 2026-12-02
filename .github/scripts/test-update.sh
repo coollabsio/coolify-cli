@@ -11,7 +11,7 @@
 #   .github/scripts/test-update.sh <version>
 #
 # <version> is a published release other than the latest one. GH_TOKEN, when set, is used only to
-# ask the GitHub API which release is the latest. The script changes Cargo.toml and Cargo.lock;
+# ask the GitHub API which release is the latest, by this script and by `coolify update`. The script changes Cargo.toml and Cargo.lock;
 # run it last in a job.
 set -euo pipefail
 

@@ -41,6 +41,8 @@ The repository was `ShadowArcanist/coolify-cli-v2` before. For 0.1.0-alpha.4 and
 
 To update, run `coolify update`. It checks the download against `checksums.txt` the same way, and replaces the binary only after the new one runs. `coolify update VERSION` installs one version, and `coolify update --check` only says if a newer release is available.
 
+To find the latest release, `coolify update` asks the GitHub API. GitHub allows 60 requests an hour from one address without a token, and CI runners share their addresses. When `GH_TOKEN` or `GITHUB_TOKEN` is set, the CLI sends it to `api.github.com` only, as `gh` does. `coolify update VERSION` doesn't use the API.
+
 ## Docker image
 
 Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/shadowsworkshop/coolify-cli-v2`. Tags: the exact version on every release, and `latest` on stable releases only. The image has only the static binary, runs as UID 65532, and has a GitHub build provenance attestation. The images of 0.1.0-alpha.4 and older are at `ghcr.io/shadowarcanist/coolify-cli-v2`.

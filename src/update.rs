@@ -244,13 +244,40 @@ fn agent(mirror: Option<&str>) -> Agent {
         .into()
 }
 
+/// A GitHub token from `GH_TOKEN` or `GITHUB_TOKEN`, as `gh` reads them.
+/// GitHub allows few API requests without a token from one address, and
+/// CI runners share their addresses.
+fn github_token() -> Option<String> {
+    ["GH_TOKEN", "GITHUB_TOKEN"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .map(|token| token.trim().to_owned())
+        .find(|token| !token.is_empty())
+}
+
 fn download(agent: &Agent, url: &str, limit: u64) -> Result<Vec<u8>> {
     let failed = || Error::network(format!("Couldn't download {url}."));
-    let mut response = agent
-        .get(url)
+    let api = url.starts_with("https://api.github.com/");
+    let mut request = agent.get(url);
+    // Only to the API. ureq drops the header when GitHub redirects.
+    if let Some(token) = github_token().filter(|_| api) {
+        request = request.header("Authorization", format!("Bearer {token}"));
+    }
+    let mut response = request
         .call()
         .map_err(|e| failed().hint("Check your connection.").cause(e.to_string()))?;
+    let used_up = response
+        .headers()
+        .get("x-ratelimit-remaining")
+        .is_some_and(|left| left == "0");
     match response.status().as_u16() {
+        403 | 429 if api && used_up => Err(Error::network(
+            "GitHub allows no more API requests from this address for now.",
+        )
+        .hint(
+            "Try again later, set GH_TOKEN to a GitHub token, or give the version: \
+             `coolify update VERSION`.",
+        )),
         200 => response
             .body_mut()
             .with_config()
