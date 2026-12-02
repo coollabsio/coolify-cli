@@ -6,7 +6,7 @@
 //! without a check.
 mod live;
 
-use live::{Live, check_table, find, has, wait_for, wait_up_to};
+use live::{Live, check_table, find, has, wait_for};
 use std::env;
 
 /// The S3 of the CI script: endpoint, bucket, key, and secret. `None` on
@@ -223,7 +223,7 @@ fn a_volume_backup_goes_to_s3() {
     live.fails(format!("app storage delete-backup {app} {volume}"), 2);
     // Coolify refuses the delete while one of the two backups is queued or
     // runs, and says so.
-    let deleted = wait_up_to(5, || {
+    wait_for("end of the storage backups", 5, || {
         let out = live.run(format!("app storage delete-backup {app} {volume} --yes"));
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
@@ -232,24 +232,13 @@ fn a_volume_backup_goes_to_s3() {
         );
         out.status.success().then_some(())
     });
-    if deleted.is_some() {
-        // Without a schedule there is nothing to run or to delete.
-        assert_ne!(
-            live.run(format!("app storage delete-backup {app} {volume} --yes"))
-                .status
-                .code(),
-            Some(0)
-        );
-    } else {
-        // Coolify v4.5 can leave a volume backup running for good: in CI,
-        // 2 of 14 runs on v4.5.3, and never on v4.6 or newer. The refusal
-        // above is checked; the delete is not.
-        assert!(
-            live.older_than(4, 6),
-            "No end of the storage backups after 5 minutes."
-        );
-        eprintln!("Coolify v4.5 did not end a volume backup: the delete is not checked.");
-    }
+    // Without a schedule there is nothing to run or to delete.
+    assert_ne!(
+        live.run(format!("app storage delete-backup {app} {volume} --yes"))
+            .status
+            .code(),
+        Some(0)
+    );
     live.fails(format!("app storage run-backup {app} clitest-none"), 5);
     live.ok(format!("app stop {app} --no-docker-cleanup"));
 }

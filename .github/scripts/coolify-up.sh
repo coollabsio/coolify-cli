@@ -114,9 +114,9 @@ php='
 $settings = App\Models\InstanceSettings::findOrFail(0);
 $settings->is_api_enabled = true;
 // Coolify refuses an endpoint at a private address (since v4.7). The S3 storage of the backup
-// tests has one: allow its name and the private networks.
+// tests has one (this runner): allow the private networks.
 if (Illuminate\Support\Facades\Schema::hasColumn("instance_settings", "webhook_allowed_internal_hosts")) {
-    $settings->webhook_allowed_internal_hosts = ["clitest-s3", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
+    $settings->webhook_allowed_internal_hosts = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
 }
 $settings->save();
 $team = App\Models\Team::findOrFail(0);
@@ -201,9 +201,12 @@ ssh_check /tmp/test-key "$test_host"
 sudo docker exec -u root coolify rm -f /tmp/test-key
 echo "Coolify's container reaches this runner over SSH at $test_host" >&2
 
-# An S3 storage for the backup tests (tests/live_backups.rs): MinIO on the coolify network, so
-# Coolify and its backup containers reach it by name. The same images as in Coolify's own
-# development setup (docker-compose-maxio.dev.yml), with keys of this run and one bucket.
+# An S3 storage for the backup tests (tests/live_backups.rs), with keys of this run and one
+# bucket. The same images as in Coolify's own development setup (docker-compose-maxio.dev.yml).
+# MinIO runs on the network of this runner and Coolify gets the address $test_host, as a real
+# S3 is outside Docker: every container reaches it. On the coolify network it would be out of
+# reach for the upload helper of a volume backup, which runs on Docker's default network:
+# Docker drops traffic between its networks, and the upload waits until the backup times out.
 s3_key="clitest$(openssl rand -hex 6)"
 s3_secret="$(openssl rand -hex 20)"
 # A registry can end a download early (EOF): pull each image with a few tries first.
@@ -214,20 +217,20 @@ for image in ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z ghcr.io/cooll
 		sleep 10
 	done
 done
-sudo docker run -d --name clitest-s3 --network coolify \
+sudo docker run -d --name clitest-s3 --network host \
 	-e MINIO_ACCESS_KEY="$s3_key" -e MINIO_SECRET_KEY="$s3_secret" \
-	ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z server /data >/dev/null
+	ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z server /data --address :9000 >/dev/null
 # shellcheck disable=SC2016 # The variables are for the shell in the container.
-sudo docker run --rm --network coolify -e KEY="$s3_key" -e SECRET="$s3_secret" --entrypoint /bin/sh \
+sudo docker run --rm --network host -e KEY="$s3_key" -e SECRET="$s3_secret" --entrypoint /bin/sh \
 	ghcr.io/coollabsio/mx:0.1.0 -c '
 		for _ in $(seq 1 60); do
-			mc alias set local http://clitest-s3:9000 "$KEY" "$SECRET" >/dev/null 2>&1 && break
+			mc alias set local http://127.0.0.1:9000 "$KEY" "$SECRET" >/dev/null 2>&1 && break
 			sleep 2
 		done
 		mc mb local/clitest --ignore-existing' >&2
 
 echo "COOLIFY_URL=$url"
-echo "COOLIFY_TEST_S3_ENDPOINT=http://clitest-s3:9000"
+echo "COOLIFY_TEST_S3_ENDPOINT=http://$test_host:9000"
 echo "COOLIFY_TEST_S3_BUCKET=clitest"
 echo "COOLIFY_TEST_S3_KEY=$s3_key"
 echo "COOLIFY_TEST_S3_SECRET=$s3_secret"
