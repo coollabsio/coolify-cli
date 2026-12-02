@@ -273,6 +273,16 @@ pub fn show(
 ) -> Result<()> {
     let message = format!("Looking up the {} on {label}…", noun.0);
     let value = fetch(client, ui, &message, path.to_owned())?;
+    show_fields(&value, label, ui, noun, fields)
+}
+
+pub fn show_fields(
+    value: &Value,
+    label: &str,
+    ui: Ui,
+    noun: &Noun,
+    fields: &[Column],
+) -> Result<()> {
     if !value.is_object() {
         return Err(unreadable(label));
     }
@@ -289,7 +299,7 @@ pub fn show(
     // version does not have it. An empty row would say that it is empty.
     let rows: Vec<Vec<String>> = fields
         .iter()
-        .filter_map(|f| Some(vec![f.header.to_owned(), cell(sent(&value, f.key)?)]))
+        .filter_map(|f| Some(vec![f.header.to_owned(), cell(sent(value, f.key)?)]))
         .collect();
     ui.table(&["FIELD", "VALUE"], &rows);
     Ok(())

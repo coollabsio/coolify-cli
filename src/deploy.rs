@@ -197,10 +197,11 @@ fn uuids_of(client: &Client, label: &str, ui: Ui, names: &[String]) -> Result<Ve
                     Error::not_found(format!("There's no resource called {name}."))
                         .hint("See them with coolify resources list."),
                 ),
-                _ => Err(
-                    Error::config(format!("More than one resource is called {name}."))
-                        .hint("Deploy it by UUID with coolify deploy uuid."),
-                ),
+                _ => Err(Error::config(format!(
+                    "More than one resource is called {name}. Matching UUIDs: {}.",
+                    found.join(", ")
+                ))
+                .hint("Deploy it by UUID with coolify deploy uuid.")),
             }
         })
         .collect()
@@ -350,11 +351,7 @@ pub fn run(command: Deploy, ui: Ui) -> Result<()> {
             let (client, label) = crate::client(&api)?;
             resource::list(client, &label, ui, &NOUN, "/deployments", COLUMNS)
         }
-        Deploy::Get(target) => {
-            let (client, label) = crate::client(&target.api)?;
-            let path = format!("/deployments/{}", target.uuid);
-            resource::show(client, &label, ui, &NOUN, &path, FIELDS)
-        }
+        Deploy::Get(target) => get(&target, ui),
         Deploy::Cancel { target, yes } => {
             let (client, label) = crate::client(&target.api)?;
             resource::confirm(
@@ -369,6 +366,29 @@ pub fn run(command: Deploy, ui: Ui) -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn get(target: &Target, ui: Ui) -> Result<()> {
+    let (client, label) = crate::client(&target.api)?;
+    let path = format!("/deployments/{}", target.uuid);
+    let value = resource::fetch(
+        client,
+        ui,
+        &format!("Looking up the deployment on {label}…"),
+        path,
+    )?;
+    resource::show_fields(&value, &label, ui, &NOUN, FIELDS)?;
+    if !ui.json() && value["status"] == "failed" {
+        let app = value["application_uuid"]
+            .as_str()
+            .and_then(|id| resource::uuid(id).ok())
+            .unwrap_or_else(|| "<application-uuid>".into());
+        eprintln!(
+            "Build logs: coolify app deployments logs {app} {}",
+            target.uuid
+        );
+    }
+    Ok(())
 }
 
 pub fn run_app(command: AppDeployments, ui: Ui) -> Result<()> {

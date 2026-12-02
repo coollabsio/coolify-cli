@@ -128,6 +128,14 @@ fn list_get_and_cancel() {
         server.join().unwrap().0[0],
         "GET /api/v1/deployments/d1 HTTP/1.1"
     );
+    let (url, server) = serve_body(response(
+        "200 OK",
+        br#"{"status":"failed","application_uuid":"a1"}"#,
+    ));
+    let out = run(&url, &["deploy", "get", "d1"]);
+    assert!(out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("coolify app deployments logs a1 d1"));
+    server.join().unwrap();
     assert_eq!(
         run("http://127.0.0.1:1", &["deploy", "cancel", "d1"])
             .status
