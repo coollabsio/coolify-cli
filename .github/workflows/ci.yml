@@ -219,6 +219,7 @@ jobs:
           --severity=style .github/scripts/coolify-up.sh .github/scripts/cargo-deny.sh
           .github/scripts/test-update.sh .github/scripts/fuzz-part.sh .github/scripts/coolify-logs.sh
           .github/scripts/set-version.sh .github/scripts/run-tests.sh scripts/change.sh scripts/release.sh
+          .github/scripts/homebrew-formula.sh
 
   # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
   # crate sources (deny.toml). On every run, so a new advisory for a crate that is in

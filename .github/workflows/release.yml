@@ -312,6 +312,44 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$GITHUB_REF_NAME" --notes-file notes/release-notes.md "${flags[@]}"
 
+  homebrew:
+    name: Homebrew formula
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Write the formula from the published checksums.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern checksums.txt --dir "$RUNNER_TEMP"
+          .github/scripts/homebrew-formula.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/checksums.txt" > coolify-cli.rb
+          ruby -c coolify-cli.rb
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: homebrew-formula
+          path: coolify-cli.rb
+          if-no-files-found: error
+      # Off: the tap still installs the Go CLI (v1), and this step would replace it with v2.
+      # To turn it on, add the secret HOMEBREW_TAP_GITHUB_TOKEN (contents: write on the tap)
+      # and remove `false &&`. Only stable releases go to the tap.
+      - name: Update the tap
+        if: ${{ false && !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          FORMULA: repos/coollabsio/homebrew-coolify-cli/contents/Formula/coolify-cli.rb
+        run: |
+          sha=$(gh api "$FORMULA" --jq .sha)
+          gh api --method PUT "$FORMULA" -f message="coolify-cli ${GITHUB_REF_NAME#v}" \
+            -f content="$(base64 -w0 coolify-cli.rb)" -f sha="$sha"
+
   image:
     name: Container image
     # Runs only after the approved publish job.
