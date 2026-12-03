@@ -4135,11 +4135,13 @@ Usage: coolify server docker-cleanup run [OPTIONS] <UUID>
 
 ## coolify server docker-cleanup executions
 
-List past Docker cleanups
+List past Docker cleanups, newest first. Coolify v4.8 sends them in pages of 20
 
 Usage: coolify server docker-cleanup executions [OPTIONS] <UUID>
 
   <UUID>  The UUID or the name, from `list` (required)
+  --page <PAGE>  The page, from 1 (Coolify v4.8)
+  --per-page <PER_PAGE>  Cleanups per page, 1 to 100 (Coolify v4.8)
 
 ## coolify server image-scanning
 

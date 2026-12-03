@@ -113,6 +113,26 @@ fn docker_cleanup_sends_only_the_given_flags() {
         String::from_utf8(out.stdout).unwrap(),
         "UUID\tSTATUS\tFINISHED\tMESSAGE\ne1\tsuccess\t2026-11-30\tok\n"
     );
+    // Coolify v4.8 sends pages.
+    let (_, line, _) = call(
+        &[
+            "server",
+            "docker-cleanup",
+            "executions",
+            "s1",
+            "--page",
+            "2",
+            "--per-page",
+            "50",
+        ],
+        "",
+        "200 OK",
+        runs,
+    );
+    assert_eq!(
+        line,
+        "GET /api/v1/servers/s1/docker-cleanup/executions?page=2&per_page=50 HTTP/1.1"
+    );
 }
 
 #[test]
