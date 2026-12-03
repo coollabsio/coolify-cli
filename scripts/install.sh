@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the Coolify CLI on Linux or macOS from GitHub releases.
 #
-#   curl -fsSL https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.sh | sh
 #   curl -fsSL .../install.sh | sh -s -- --version 2.0.0-beta.1 --dir "$HOME/.local/bin"
 #
 # Options (or environment variables):
@@ -20,9 +20,7 @@
 # checks that this repository's release workflow signed checksums.txt.
 set -eu
 
-REPO="ShadowsWorkshop/coolify-cli-v2"
-# The repository before it moved. Its release workflow signed the releases up to 0.1.0-alpha.4.
-OLD_REPO="ShadowArcanist/coolify-cli-v2"
+REPO="coollabsio/coolify-cli"
 
 say() { printf '%s\n' "$*" >&2; }
 die() {
@@ -149,7 +147,6 @@ else
   }
   # cosign 3 reads the bundle as it is; cosign 2.4 to 2.6 needs the flag.
   verify "$REPO" || verify "$REPO" --new-bundle-format ||
-    verify "$OLD_REPO" || verify "$OLD_REPO" --new-bundle-format ||
     die "the release signature is not valid; nothing was installed"
   say "The release signature is valid."
 fi
