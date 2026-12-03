@@ -65,8 +65,18 @@ pub enum DockerCleanup {
         #[arg(long, short)]
         yes: bool,
     },
-    /// List past Docker cleanups.
-    Executions(Target),
+    /// List past Docker cleanups, newest first. Coolify v4.8 sends them in
+    /// pages of 20.
+    Executions {
+        #[command(flatten)]
+        target: Target,
+        /// The page, from 1 (Coolify v4.8).
+        #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
+        page: Option<u32>,
+        /// Cleanups per page, 1 to 100 (Coolify v4.8).
+        #[arg(long, value_parser = clap::value_parser!(u32).range(1..=100))]
+        per_page: Option<u32>,
+    },
 }
 
 #[derive(Args)]
@@ -161,11 +171,40 @@ pub fn docker_cleanup(command: DockerCleanup, ui: Ui) -> Result<()> {
             send(&mut target, ui, request, &message)?;
             Ok(())
         }
-        DockerCleanup::Executions(mut target) => {
+        DockerCleanup::Executions {
+            mut target,
+            page,
+            per_page,
+        } => {
             let (client, label) = target.connect(&super::OWNER)?;
-            let path = format!("/servers/{}/docker-cleanup/executions", target.uuid);
+            let query: Vec<String> = [
+                page.map(|n| format!("page={n}")),
+                per_page.map(|n| format!("per_page={n}")),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            let mut path = format!("/servers/{}/docker-cleanup/executions", target.uuid);
+            if !query.is_empty() {
+                path = format!("{path}?{}", query.join("&"));
+            }
             let noun = Noun("cleanup", "cleanups");
-            resource::list(client, &label, ui, &noun, &path, EXECUTION_COLUMNS)
+            let message = format!("Looking up cleanups on {label}…");
+            let value = resource::fetch(client, ui, &message, path)?;
+            let items = value
+                .as_array()
+                .ok_or_else(|| resource::unreadable(&label))?;
+            if ui.json() {
+                outln!("{value}");
+                return Ok(());
+            }
+            resource::table(ui, &label, &noun, items, EXECUTION_COLUMNS);
+            // A full page: there can be more.
+            if items.len() >= per_page.map_or(20, |n| n as usize) {
+                let page = page.unwrap_or(1);
+                ui.note(&format!("Page {page}; --page {} shows more.", page + 1));
+            }
+            Ok(())
         }
     }
 }
