@@ -107,8 +107,12 @@ jobs:
           export COOLIFY_VERSION="$VERSION"
           COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/good sh scripts/install.sh --dir "$RUNNER_TEMP/bin"
           test "$("$RUNNER_TEMP/bin/coolify" version)" = "$VERSION"
-          # Run it again to replace the installed binary.
-          COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/good sh scripts/install.sh --dir "$RUNNER_TEMP/bin"
+          # Run it again to replace the installed binary, with another coolify first in PATH.
+          mkdir "$RUNNER_TEMP/old" && cp target/debug/coolify "$RUNNER_TEMP/old/"
+          out=$(PATH="$RUNNER_TEMP/old:$PATH" COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/good \
+            sh scripts/install.sh --dir "$RUNNER_TEMP/bin" 2>&1)
+          echo "$out"
+          [[ "$out" == *"warning: coolify runs $RUNNER_TEMP/old/coolify,"* ]]
           if COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/bad sh scripts/install.sh --dir "$RUNNER_TEMP/badbin"; then
             echo "a bad checksum must fail"; exit 1
           fi
@@ -126,8 +130,16 @@ jobs:
             Get-Content -Raw scripts/install.ps1 | Invoke-Expression
             $installed = (& (Join-Path $env:COOLIFY_INSTALL_DIR 'coolify.exe') version | Out-String).Trim()
             if ($installed -ne $env:VERSION) { throw "installed $installed, expected $env:VERSION" }
-            # Run it again to replace the installed binary.
-            Get-Content -Raw scripts/install.ps1 | Invoke-Expression
+            # Run it again to replace the installed binary, with another coolify first in PATH.
+            $old = Join-Path $env:RUNNER_TEMP 'old'
+            New-Item -ItemType Directory -Path $old | Out-Null
+            Copy-Item target/debug/coolify.exe $old
+            $path = $env:Path
+            $env:Path = "$old;$env:Path"
+            $out = Get-Content -Raw scripts/install.ps1 | Invoke-Expression 6>&1 | Out-String
+            $env:Path = $path
+            Write-Host $out
+            if (-not $out.Contains("coolify runs $old\coolify.exe,")) { throw 'no warning about the other coolify in PATH' }
             $env:COOLIFY_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'badbin'
             $env:COOLIFY_DOWNLOAD_URL = 'http://127.0.0.1:8765/bad'
             $failed = $false
@@ -207,6 +219,7 @@ jobs:
           --severity=style .github/scripts/coolify-up.sh .github/scripts/cargo-deny.sh
           .github/scripts/test-update.sh .github/scripts/fuzz-part.sh .github/scripts/coolify-logs.sh
           .github/scripts/set-version.sh .github/scripts/run-tests.sh scripts/change.sh scripts/release.sh
+          .github/scripts/homebrew-formula.sh
 
   # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
   # crate sources (deny.toml). On every run, so a new advisory for a crate that is in
