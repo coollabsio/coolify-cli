@@ -16,8 +16,8 @@
 set -euo pipefail
 
 pinned="${1:?a published version other than the latest, such as 0.1.0-alpha.1}"
-# The same repository as REPO in src/update.rs.
-repo=ShadowsWorkshop/coolify-cli-v2
+# The releases of this repository: the build below gets it as COOLIFY_RELEASE_REPO (src/update.rs).
+repo="${GITHUB_REPOSITORY:-coollabsio/coolify-cli}"
 exe=coolify
 if [ "${RUNNER_OS:-}" = Windows ]; then
 	exe=coolify.exe
@@ -62,7 +62,7 @@ fi
 
 # This commit as version 0.0.1. Cargo.lock changes with Cargo.toml, so --locked still works.
 .github/scripts/set-version.sh 0.0.1
-cargo build --locked --bin coolify
+COOLIFY_RELEASE_REPO="$repo" cargo build --locked --bin coolify
 build="target/debug/$exe"
 test "$("$build" version)" = 0.0.1
 

@@ -1,6 +1,6 @@
 # Install the Coolify CLI on Windows from GitHub releases.
 #
-#   irm https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.ps1 | iex
 #
 # Options (environment variables):
 #   COOLIFY_VERSION       Release to install. Default: the latest stable release,
@@ -23,9 +23,7 @@
     Set-StrictMode -Version Latest
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-    $Repo = 'ShadowsWorkshop/coolify-cli-v2'
-    # The repository before it moved. Its release workflow signed the releases up to 0.1.0-alpha.4.
-    $OldRepo = 'ShadowArcanist/coolify-cli-v2'
+    $Repo = 'coollabsio/coolify-cli'
 
     function Fail([string] $Message) {
         throw "error: $Message"
@@ -104,18 +102,15 @@
         } else {
             # cosign 3 reads the bundle as it is; cosign 2.4 to 2.6 needs the flag.
             $Valid = $false
-            foreach ($Owner in @($Repo, $OldRepo)) {
-                $Identity = "https://github.com/$Owner/.github/workflows/release.yml@refs/tags/v$Version"
-                $Common = @('--bundle', $Bundle, '--certificate-identity', $Identity,
-                    '--certificate-oidc-issuer', 'https://token.actions.githubusercontent.com', $Sums)
-                foreach ($Extra in @(@(), @('--new-bundle-format'))) {
-                    $Arguments = @('verify-blob') + $Extra + $Common
-                    $ErrorActionPreference = 'Continue'
-                    & cosign @Arguments *> $null
-                    $ErrorActionPreference = 'Stop'
-                    if ($LASTEXITCODE -eq 0) { $Valid = $true; break }
-                }
-                if ($Valid) { break }
+            $Identity = "https://github.com/$Repo/.github/workflows/release.yml@refs/tags/v$Version"
+            $Common = @('--bundle', $Bundle, '--certificate-identity', $Identity,
+                '--certificate-oidc-issuer', 'https://token.actions.githubusercontent.com', $Sums)
+            foreach ($Extra in @(@(), @('--new-bundle-format'))) {
+                $Arguments = @('verify-blob') + $Extra + $Common
+                $ErrorActionPreference = 'Continue'
+                & cosign @Arguments *> $null
+                $ErrorActionPreference = 'Stop'
+                if ($LASTEXITCODE -eq 0) { $Valid = $true; break }
             }
             if (-not $Valid) { Fail 'the release signature is not valid; nothing was installed' }
             Write-Host 'The release signature is valid.'

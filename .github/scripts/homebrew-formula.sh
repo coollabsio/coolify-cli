@@ -14,7 +14,7 @@ set -euo pipefail
 }
 version=$1
 sums=$2
-repo=${GITHUB_REPOSITORY:-ShadowsWorkshop/coolify-cli-v2}
+repo=${GITHUB_REPOSITORY:-coollabsio/coolify-cli}
 
 # The URL and the SHA-256 of one archive, as two formula lines.
 archive() {
