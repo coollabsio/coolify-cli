@@ -513,6 +513,15 @@ fn service_with_postgres(live: &Live) -> (String, String) {
             .starts_with("running")
             .then_some(())
     });
+    // An import needs the status of the database itself to be running
+    // (Coolify's `StartDatabaseImport`), and it can come after the status of
+    // the service.
+    wait_for("running database of the service", 5, || {
+        live.json(format!("service database get {service} {database}"))["status"]
+            .as_str()?
+            .starts_with("running")
+            .then_some(())
+    });
     wait_for("start line in the logs", 3, || {
         let logs = live.ok(format!(
             "service database logs {service} {database} --lines 200"
