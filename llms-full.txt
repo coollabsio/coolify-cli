@@ -271,6 +271,8 @@ Usage: coolify app create public [OPTIONS] --server-uuid <SERVER_UUID> --project
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
   --git-commit-sha <GIT_COMMIT_SHA>  Deploy this commit instead of the latest one
+  --dockerfile-location <DOCKERFILE_LOCATION>  The path of the Dockerfile in the repository, such as /api/Dockerfile
+  --is-preserve-repository-enabled[=<BOOL>]  Copy the Git repository into the deployment folder on the server, so the files that a Docker Compose file mounts from it are there
   --build-command <BUILD_COMMAND>  The build command
   --start-command <START_COMMAND>  The start command
   --install-command <INSTALL_COMMAND>  The install command
@@ -334,6 +336,8 @@ Usage: coolify app create github [OPTIONS] --github-app-uuid <GITHUB_APP_UUID> -
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
   --git-commit-sha <GIT_COMMIT_SHA>  Deploy this commit instead of the latest one
+  --dockerfile-location <DOCKERFILE_LOCATION>  The path of the Dockerfile in the repository, such as /api/Dockerfile
+  --is-preserve-repository-enabled[=<BOOL>]  Copy the Git repository into the deployment folder on the server, so the files that a Docker Compose file mounts from it are there
   --build-command <BUILD_COMMAND>  The build command
   --start-command <START_COMMAND>  The start command
   --install-command <INSTALL_COMMAND>  The install command
@@ -397,6 +401,8 @@ Usage: coolify app create gitea [OPTIONS] --gitea-app-uuid <GITEA_APP_UUID> --se
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
   --git-commit-sha <GIT_COMMIT_SHA>  Deploy this commit instead of the latest one
+  --dockerfile-location <DOCKERFILE_LOCATION>  The path of the Dockerfile in the repository, such as /api/Dockerfile
+  --is-preserve-repository-enabled[=<BOOL>]  Copy the Git repository into the deployment folder on the server, so the files that a Docker Compose file mounts from it are there
   --build-command <BUILD_COMMAND>  The build command
   --start-command <START_COMMAND>  The start command
   --install-command <INSTALL_COMMAND>  The install command
@@ -460,6 +466,8 @@ Usage: coolify app create deploy-key [OPTIONS] --private-key-uuid <PRIVATE_KEY_U
   --compose-domain <SERVICE=URLS>  The domains of one Docker Compose service: `SERVICE=URL[,URL]`. Repeat it for more services
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
   --git-commit-sha <GIT_COMMIT_SHA>  Deploy this commit instead of the latest one
+  --dockerfile-location <DOCKERFILE_LOCATION>  The path of the Dockerfile in the repository, such as /api/Dockerfile
+  --is-preserve-repository-enabled[=<BOOL>]  Copy the Git repository into the deployment folder on the server, so the files that a Docker Compose file mounts from it are there
   --build-command <BUILD_COMMAND>  The build command
   --start-command <START_COMMAND>  The start command
   --install-command <INSTALL_COMMAND>  The install command
@@ -619,6 +627,9 @@ Usage: coolify app update [OPTIONS] <UUID>
   --docker-image <DOCKER_IMAGE>  The Docker image name
   --docker-tag <DOCKER_TAG>  The Docker image tag
   --dockerfile-target-build <DOCKERFILE_TARGET_BUILD>  The Dockerfile build stage to use
+  --dockerfile-location <DOCKERFILE_LOCATION>  The path of the Dockerfile in the repository, such as /api/Dockerfile
+  --git-commit-sha <GIT_COMMIT_SHA>  The commit to build: a full SHA, or HEAD for the newest commit of the branch
+  --is-preserve-repository-enabled[=<BOOL>]  Copy the Git repository into the deployment folder on the server, so the files that a Docker Compose file mounts from it are there
   --ports-exposes <PORTS_EXPOSES>  The ports that the app listens on, comma-separated
   --ports-mappings <PORTS_MAPPINGS>  Host port mappings, comma-separated: 8080:80
   --health-check-enabled[=<BOOL>]  The health check

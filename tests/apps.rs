@@ -118,6 +118,28 @@ fn update_sends_flags_settings_and_extra_fields() {
         })
     );
     fails_early(&["app", "update", "a1"], 2);
+    // The commit, the Dockerfile path, and the kept repository
+    // (coollabsio/coolify-cli#113, #97, and #108).
+    let (_, _, sent) = call(
+        &[
+            "app",
+            "update",
+            "a1",
+            "--git-commit-sha",
+            "HEAD",
+            "--dockerfile-location",
+            "/api/Dockerfile",
+            "--is-preserve-repository-enabled=false",
+        ],
+        "",
+        "200 OK",
+        APP,
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&sent).unwrap(),
+        json!({"git_commit_sha": "HEAD", "dockerfile_location": "/api/Dockerfile",
+            "is_preserve_repository_enabled": false})
+    );
     fails_early(
         &[
             "app",
