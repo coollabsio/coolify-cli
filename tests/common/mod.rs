@@ -55,6 +55,20 @@ impl Fixture {
             .unwrap()
     }
 
+    /// Runs the CLI in the folder `dir`.
+    pub fn run_in(&self, dir: &std::path::Path, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_coolify"))
+            .args(args)
+            .current_dir(dir)
+            .env("HOME", self.home.path())
+            .env("APPDATA", self.home.path())
+            .env_remove("COOLIFY_URL")
+            .env_remove("COOLIFY_TOKEN")
+            .env_remove("COOLIFY_STYLE")
+            .output()
+            .unwrap()
+    }
+
     /// Runs the CLI with `input` on stdin.
     pub fn run_with_stdin(&self, args: &[&str], vars: &[(&str, &str)], input: &str) -> Output {
         let mut child = Command::new(env!("CARGO_BIN_EXE_coolify"))

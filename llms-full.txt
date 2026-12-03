@@ -13,7 +13,7 @@ Usage: coolify [OPTIONS] [COMMAND]
   -q, --quiet  Plain output: no mascot, animation, or colors
   -s, --show-sensitive  Show secrets such as tokens, passwords, and keys. They are hidden by default
   --style <STYLE>  How the CLI looks at a terminal, for this run only. `coolify style --list` shows the styles, and `coolify style` keeps one (values: coolify, minimal, clack, retro, cloud, boxed, emoji, chat, receipt, tree)
-  --context <CONTEXT>  Use this saved context instead of `COOLIFY_URL` and `COOLIFY_TOKEN` or the default context
+  --context <CONTEXT>  Use this saved context instead of `COOLIFY_URL` and `COOLIFY_TOKEN`, the context of a `.coolify.json` file, or the default context
   --insecure  Allow a plain http:// `COOLIFY_URL` on a remote host. The token is then sent unencrypted
   --token <TOKEN>  Use this API token instead of the token of the context or `COOLIFY_TOKEN`. `-` reads it from the first line of stdin, or asks for it hidden at a terminal. A token as a value shows up in shell history and process lists
 
