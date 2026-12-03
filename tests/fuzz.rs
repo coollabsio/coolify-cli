@@ -397,9 +397,12 @@ fn random_arguments_and_answers() {
             String::new()
         };
         let Some(out) = run(home.path(), Some(&url), &args, &stdin) else {
-            // Only a command that follows a log may run until it is stopped.
-            let follows = args.iter().any(|arg| arg == "--follow" || arg == "-f");
-            assert!(follows, "case {case}: coolify {args:?} did not end");
+            // Only a command that follows a log, or waits until Coolify says that a task ended,
+            // may run until it is stopped: the test server gives every check the same answer.
+            let endless = args
+                .iter()
+                .any(|arg| matches!(arg.as_str(), "--follow" | "-f" | "--wait"));
+            assert!(endless, "case {case}: coolify {args:?} did not end");
             continue;
         };
         codes[usize::try_from(check_exit(&args, &out)).unwrap()] += 1;
