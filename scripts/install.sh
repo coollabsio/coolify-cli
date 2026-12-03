@@ -184,3 +184,11 @@ case ":$PATH:" in
   *":$dir:"*) ;;
   *) say "Add $dir to your PATH, for example: export PATH=\"$dir:\$PATH\"" ;;
 esac
+# Another coolify before it in PATH, such as the Go CLI (v1) in /usr/local/bin, still
+# runs when you type coolify.
+first=$(command -v coolify 2>/dev/null || true)
+if [ -n "$first" ] &&
+  [ "$(cd "$(dirname "$first")" && pwd -P)" != "$(cd "$dir" && pwd -P)" ]; then
+  say "warning: coolify runs $first, not this install, because it comes first in PATH."
+  say "Remove $first, or put $dir before it in PATH."
+fi
