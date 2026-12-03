@@ -158,9 +158,10 @@ fn a_database_backup_goes_to_s3_and_comes_back() {
     ));
     live.ok(format!("database storage run-backup {database} {volume}"));
     live.ok(format!("database run-storage-backup {database} {volume}"));
-    live.ok(format!(
-        "database storage delete-backup {database} {volume} --yes"
-    ));
+    delete_backup_schedule(
+        &live,
+        &format!("database storage delete-backup {database} {volume}"),
+    );
 
     // The schedule goes, with its files in S3.
     live.ok(format!(
@@ -221,17 +222,7 @@ fn a_volume_backup_goes_to_s3() {
         "app storage set-backup {app} {volume} --frequency weekly --enabled=false"
     ));
     live.fails(format!("app storage delete-backup {app} {volume}"), 2);
-    // Coolify refuses the delete while one of the two backups is queued or
-    // runs, and says so.
-    wait_for("end of the storage backups", 5, || {
-        let out = live.run(format!("app storage delete-backup {app} {volume} --yes"));
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        assert!(
-            out.status.success() || stderr.contains("queued or running storage backup"),
-            "{stderr}"
-        );
-        out.status.success().then_some(())
-    });
+    delete_backup_schedule(&live, &format!("app storage delete-backup {app} {volume}"));
     // Without a schedule there is nothing to run or to delete.
     assert_ne!(
         live.run(format!("app storage delete-backup {app} {volume} --yes"))
@@ -241,6 +232,22 @@ fn a_volume_backup_goes_to_s3() {
     );
     live.fails(format!("app storage run-backup {app} clitest-none"), 5);
     live.ok(format!("app stop {app} --no-docker-cleanup"));
+}
+
+/// Deletes the backup schedule of a volume with `command` (a `storage
+/// delete-backup` without `--yes`). Coolify refuses the delete with 409
+/// while a backup of the volume is queued or runs, and says so: try again
+/// until the backups end.
+fn delete_backup_schedule(live: &Live, command: &str) {
+    wait_for("end of the storage backups", 5, || {
+        let out = live.run(format!("{command} --yes"));
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            out.status.success() || stderr.contains("queued or running storage backup"),
+            "{stderr}"
+        );
+        out.status.success().then_some(())
+    });
 }
 
 /// A service whose `web` part has a volume.
@@ -321,19 +328,10 @@ fn a_volume_of_a_service_is_backed_up() {
         format!("service storage delete-backup {service} {volume}"),
         2,
     );
-    // Coolify refuses the delete while a backup is queued or runs, and
-    // says so.
-    wait_for("end of the storage backups", 5, || {
-        let out = live.run(format!(
-            "service storage delete-backup {service} {volume} --yes"
-        ));
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        assert!(
-            out.status.success() || stderr.contains("queued or running storage backup"),
-            "{stderr}"
-        );
-        out.status.success().then_some(())
-    });
+    delete_backup_schedule(
+        &live,
+        &format!("service storage delete-backup {service} {volume}"),
+    );
     // Without a schedule there is nothing to run or to delete.
     let refused = live.fails(
         format!("service storage delete-backup {service} {volume} --yes"),
