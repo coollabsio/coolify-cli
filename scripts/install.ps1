@@ -156,4 +156,10 @@
         Write-Host "Added $Dir to your user PATH. Open a new terminal to use it."
     }
     Write-Host "Installed Coolify CLI $Version to $Target"
+    # Another coolify before it in PATH, such as the Go CLI (v1), still runs when you type coolify.
+    $First = Get-Command coolify -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($First -and [IO.Path]::GetFullPath($First.Source) -ne [IO.Path]::GetFullPath($Target)) {
+        Write-Host "Warning: coolify runs $($First.Source), not this install, because it comes first in PATH."
+        Write-Host "Remove $($First.Source), or put $Dir before it in PATH."
+    }
 }
