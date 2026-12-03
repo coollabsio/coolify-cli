@@ -378,8 +378,8 @@ enum HttpMethod {
 
 #[derive(Args, Clone)]
 struct ApiArgs {
-    /// Use this saved context instead of `COOLIFY_URL` and `COOLIFY_TOKEN` or
-    /// the default context.
+    /// Use this saved context instead of `COOLIFY_URL` and `COOLIFY_TOKEN`,
+    /// the context of a `.coolify.json` file, or the default context.
     #[arg(long, value_parser = resource::text)]
     context: Option<String>,
     /// Allow a plain http:// `COOLIFY_URL` on a remote host. The token is
@@ -800,18 +800,34 @@ fn target(args: &ApiArgs) -> error::Result<(config::Instance, &'static str)> {
         }
     }
     let cfg = config::Config::load(&config::path()?)?;
-    let mut row = cfg.select(args.context.as_deref())?.clone();
+    // Then the context that `.coolify.json` of this folder, or of a folder
+    // above it, names.
+    let folder = match &args.context {
+        Some(_) => None,
+        None => env::current_dir()
+            .ok()
+            .map(|dir| config::folder_context(&dir))
+            .transpose()?
+            .flatten(),
+    };
+    let (mut row, source) = match (&args.context, &folder) {
+        (Some(name), _) => (cfg.select(Some(name))?.clone(), "explicit"),
+        (None, Some((path, name))) => {
+            let row = cfg.select(Some(name)).map_err(|_| {
+                error::Error::config(format!(
+                    "{} names the context {name}, but there's no context called that.",
+                    path.display()
+                ))
+                .hint("Add it with coolify context add, choose another with --context, or remove the file.")
+            })?;
+            (row.clone(), "folder")
+        }
+        (None, None) => (cfg.select(None)?.clone(), "default"),
+    };
     if flag.is_some() {
         row.token = flag;
     }
-    Ok((
-        row,
-        if args.context.is_some() {
-            "explicit"
-        } else {
-            "default"
-        },
-    ))
+    Ok((row, source))
 }
 
 /// The token of `--token`. For `-`, the first line of stdin, so the rest
@@ -883,15 +899,27 @@ fn context(command: ContextCommand, ui: ui::Ui) -> error::Result<()> {
     match command {
         ContextCommand::Current(args) => {
             let (row, source) = target(&args)?;
+            // The file that chose the context.
+            let file = (source == "folder")
+                .then(|| env::current_dir().ok())
+                .flatten()
+                .and_then(|dir| config::folder_context(&dir).ok().flatten())
+                .map(|(path, _)| path.display().to_string());
             if ui.json() {
-                outln!(
-                    "{}",
-                    serde_json::json!({"name":row.name,"fqdn":row.fqdn,"source":source})
-                );
+                let mut value =
+                    serde_json::json!({"name":row.name,"fqdn":row.fqdn,"source":source});
+                if let Some(file) = file {
+                    value["file"] = file.into();
+                }
+                outln!("{value}");
             } else {
                 ui.table(
                     &["NAME", "URL", "SOURCE"],
-                    &[vec![row.name, row.fqdn, source.into()]],
+                    &[vec![
+                        row.name,
+                        row.fqdn,
+                        file.unwrap_or_else(|| source.into()),
+                    ]],
                 );
             }
             Ok(())

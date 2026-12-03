@@ -39,6 +39,14 @@ In CI and containers, set `COOLIFY_URL` and `COOLIFY_TOKEN` instead of a config 
 COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=... coolify project list
 ```
 
+A repository can name its context in a `.coolify.json` file. Commands in that folder, and in the folders under it, then use that context instead of the active one:
+
+```json
+{ "context": "production" }
+```
+
+The file holds only the name; the token stays in your config file. The CLI uses the nearest `.coolify.json` above the current folder. The order is: `--context`, then `COOLIFY_URL` and `COOLIFY_TOKEN`, then `.coolify.json`, then the active context. A file that names a context you don't have, or that isn't valid JSON, is an error: the CLI never falls back to another Coolify. `coolify context current` shows which file chose the context.
+
 ## UUIDs and names
 
 Every command that takes the UUID of a resource also takes its name, as `list` shows it: `coolify app logs shop`, `coolify server get web-1`. Only deployments need the UUID. When two resources have the name, the command lists their UUIDs with project and environment, and exits with code 3; give the UUID then.

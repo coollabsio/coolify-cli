@@ -288,6 +288,72 @@ fn current_reports_the_effective_target_offline() {
     }
 }
 
+/// A `.coolify.json` in a folder or above it chooses the context
+/// (coollabsio/coolify-cli#58), after `--context` and `COOLIFY_URL`.
+#[test]
+fn a_folder_file_chooses_the_context() {
+    let f = Fixture::new("https://two.invalid");
+    let repo = tempfile::tempdir().unwrap();
+    let nested = repo.path().join("web/src");
+    fs::create_dir_all(&nested).unwrap();
+    fs::write(repo.path().join(".coolify.json"), r#"{"context":"second"}"#).unwrap();
+    let current = |dir: &std::path::Path, extra: &[&str]| {
+        let args = [&["context", "current", "--format", "json"][..], extra].concat();
+        let out = f.run_in(dir, &args);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    // From a folder under it, with the path of the file.
+    let target = current(&nested, &[]);
+    assert_eq!(target["name"], "second");
+    assert_eq!(target["source"], "folder");
+    // The end of the path: the start can differ (/private/var on macOS).
+    let folder = repo.path().file_name().unwrap().to_str().unwrap();
+    let end = format!("{folder}{}.coolify.json", std::path::MAIN_SEPARATOR);
+    let file = target["file"].as_str().unwrap();
+    assert!(file.ends_with(&end), "{file}");
+    // --context comes first.
+    assert_eq!(
+        current(&nested, &["--context", "first"])["source"],
+        "explicit"
+    );
+    // The nearest file wins, also without a context: then the active one.
+    fs::write(nested.join(".coolify.json"), r#"{"application_uuid":"a1"}"#).unwrap();
+    assert_eq!(current(&nested, &[])["source"], "default");
+    fs::remove_file(nested.join(".coolify.json")).unwrap();
+
+    // COOLIFY_URL and COOLIFY_TOKEN come before the file, as in CI.
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_coolify"))
+        .args(["context", "current", "--format", "json"])
+        .current_dir(&nested)
+        .env("HOME", f.home.path())
+        .env("APPDATA", f.home.path())
+        .env("COOLIFY_URL", "env.invalid")
+        .env("COOLIFY_TOKEN", "test-secret")
+        .output()
+        .unwrap();
+    let target: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(target["source"], "environment");
+
+    // A context that isn't there, and a file that isn't JSON, are errors:
+    // never another Coolify.
+    for (text, says) in [
+        (r#"{"context":"gone"}"#, "names the context gone"),
+        ("{context", "Couldn't read"),
+        (r#"{"context":7}"#, "Couldn't read"),
+    ] {
+        fs::write(repo.path().join(".coolify.json"), text).unwrap();
+        let out = f.run_in(&nested, &["project", "list"]);
+        assert_eq!(out.status.code(), Some(3), "{text}");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(stderr.contains(says), "{text}: {stderr}");
+    }
+}
+
 #[test]
 fn machine_usage_errors_and_login_help() {
     let f = Fixture::new("https://two.invalid");
