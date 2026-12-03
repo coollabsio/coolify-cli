@@ -6,7 +6,7 @@ Items marked **Breaking** can stop a script that works with v1.
 
 ## Install and config
 
-- **Install v2 with its install script.** `coolify update` of v1 finds only v1 releases. See [Install and update](install.md). The script installs to `~/.local/bin` when it can't write to `/usr/local/bin`, where the v1 script installs with sudo. If the v1 binary then still comes first in `PATH`, the script says so: remove it, for example with `sudo rm /usr/local/bin/coolify`.
+- **Update from v1.** From 2.0.0 on, `coolify update` of v1 replaces v1 with v2 where it is installed. The install scripts install v2 too, see [Install and update](install.md). They install to `~/.local/bin` when they can't write to `/usr/local/bin`, where the v1 script installs with sudo. If the v1 binary then still comes first in `PATH`, the script says so: remove it, for example with `sudo rm /usr/local/bin/coolify`.
 - **Same config file.** v2 reads and writes `~/.config/coolify/config.json` (`%APPDATA%\coolify\config.json` on Windows), so your contexts work without changes. v2 keeps fields that it doesn't use, and writes `default` only when it is true, like v1.
 - **One new file.** v2 saves its output style in `cli.json` next to the config. v1 removes unknown fields when it saves `config.json`, so the style can't go there.
 - **A lock file stays.** Changes to the config are made under a lock on `config.json.lock`. The lock file stays after the change; this is on purpose.
