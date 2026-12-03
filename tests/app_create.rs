@@ -77,6 +77,21 @@ fn public_sends_place_git_and_options() {
     );
 }
 
+/// The Dockerfile path and the kept repository of a Git application
+/// (coollabsio/coolify-cli#97 and #108).
+#[test]
+fn git_sends_dockerfile_location_and_preserve_repository() {
+    let mut extra = GIT.to_vec();
+    extra.extend([
+        "--dockerfile-location",
+        "/api/Dockerfile",
+        "--is-preserve-repository-enabled",
+    ]);
+    let (_, _, body) = create("public", &extra, "");
+    assert_eq!(body["dockerfile_location"], "/api/Dockerfile");
+    assert_eq!(body["is_preserve_repository_enabled"], true);
+}
+
 #[test]
 fn private_sources_use_their_endpoints() {
     for (kind, path, flag, key) in [

@@ -59,6 +59,17 @@ pub struct Fields {
     /// The Dockerfile build stage to use.
     #[arg(long)]
     pub dockerfile_target_build: Option<String>,
+    /// The path of the Dockerfile in the repository, such as /api/Dockerfile.
+    #[arg(long)]
+    pub dockerfile_location: Option<String>,
+    /// The commit to build: a full SHA, or HEAD for the newest commit of
+    /// the branch.
+    #[arg(long)]
+    pub git_commit_sha: Option<String>,
+    /// Copy the Git repository into the deployment folder on the server, so
+    /// the files that a Docker Compose file mounts from it are there.
+    #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
+    pub is_preserve_repository_enabled: Option<bool>,
     /// The ports that the app listens on, comma-separated.
     #[arg(long)]
     pub ports_exposes: Option<String>,
@@ -105,6 +116,17 @@ impl Fields {
             "dockerfile_target_build",
             self.dockerfile_target_build.as_ref(),
         );
+        put(
+            body,
+            "dockerfile_location",
+            self.dockerfile_location.as_ref(),
+        );
+        put(
+            body,
+            "is_preserve_repository_enabled",
+            self.is_preserve_repository_enabled.as_ref(),
+        );
+        put(body, "git_commit_sha", self.git_commit_sha.as_ref());
         put(body, "ports_exposes", self.ports_exposes.as_ref());
         put(body, "ports_mappings", self.ports_mappings.as_ref());
         put(
@@ -132,6 +154,9 @@ impl Fields {
         "docker_registry_image_name",
         "docker_registry_image_tag",
         "dockerfile_target_build",
+        "dockerfile_location",
+        "git_commit_sha",
+        "is_preserve_repository_enabled",
         "ports_exposes",
         "ports_mappings",
         "health_check_enabled",
@@ -215,6 +240,13 @@ pub struct BuildFields {
     /// Deploy this commit instead of the latest one.
     #[arg(long)]
     pub git_commit_sha: Option<String>,
+    /// The path of the Dockerfile in the repository, such as /api/Dockerfile.
+    #[arg(long)]
+    pub dockerfile_location: Option<String>,
+    /// Copy the Git repository into the deployment folder on the server, so
+    /// the files that a Docker Compose file mounts from it are there.
+    #[arg(long, num_args = 0..=1, default_missing_value = "true", require_equals = true, value_name = "BOOL")]
+    pub is_preserve_repository_enabled: Option<bool>,
     /// The build command.
     #[arg(long)]
     pub build_command: Option<String>,
@@ -240,6 +272,16 @@ impl BuildFields {
             "dockerfile_target_build",
             self.dockerfile_target_build.as_ref(),
         );
+        put(
+            body,
+            "dockerfile_location",
+            self.dockerfile_location.as_ref(),
+        );
+        put(
+            body,
+            "is_preserve_repository_enabled",
+            self.is_preserve_repository_enabled.as_ref(),
+        );
         put(body, "git_commit_sha", self.git_commit_sha.as_ref());
         put(body, "build_command", self.build_command.as_ref());
         put(body, "start_command", self.start_command.as_ref());
@@ -252,6 +294,8 @@ impl BuildFields {
     #[cfg(test)]
     pub const KEYS: &[&str] = &[
         "dockerfile_target_build",
+        "dockerfile_location",
+        "is_preserve_repository_enabled",
         "git_commit_sha",
         "build_command",
         "start_command",
