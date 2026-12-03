@@ -21,4 +21,4 @@ Keep the token in your CI system's secret store or in a `.env` file that git ign
 
 ## The image has no shell
 
-`ghcr.io/shadowsworkshop/coolify-cli-v2` has only the `coolify` binary. You can run it with `docker run` or Compose. A CI system that runs shell commands inside the job image (GitLab `image:`, GitHub `container:`) needs an image with a shell. Use the install script, or copy the binary into your own image as in [`Dockerfile`](Dockerfile).
+`ghcr.io/coollabsio/coolify-cli` has only the `coolify` binary. You can run it with `docker run` or Compose. A CI system that runs shell commands inside the job image (GitLab `image:`, GitHub `container:`) needs an image with a shell. Use the install script, or copy the binary into your own image as in [`Dockerfile`](Dockerfile).

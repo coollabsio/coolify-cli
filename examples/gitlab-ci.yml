@@ -9,7 +9,7 @@ coolify-projects:
     - apk add --no-cache curl
     # The script comes from the release tag and checks the archive's SHA-256.
     - >-
-      curl -fsSL "https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/v${COOLIFY_VERSION}/scripts/install.sh"
+      curl -fsSL "https://raw.githubusercontent.com/coollabsio/coolify-cli/v${COOLIFY_VERSION}/scripts/install.sh"
       | sh -s -- --version "$COOLIFY_VERSION" --dir /usr/local/bin
   script:
     - coolify project list --format json
