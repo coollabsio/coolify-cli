@@ -52,8 +52,6 @@ A run takes about 6 minutes. [Tests](testing.md) describes each group of tests.
   a build. Each CI build starts from nothing, so `CARGO_INCREMENTAL=0` and
   `CARGO_PROFILE_DEV_DEBUG=0` save time. The fuzz tests run in five jobs at the same time, and
   each live job builds its tests while its Coolify starts.
-- macOS ARM64 jobs run on Blacksmith runners (`blacksmith-6vcpu-macos-26`): GitHub's are often
-  all busy. Its free minutes (2000) are few, so only these jobs use it.
 - Actions are locked in `.github/workflows/actions.lock`. After a change to a `uses:` line, run
   `gh actions-lock` (the `github/gh-actions-lock` extension) and commit the lock file.
 - `jactionlint` checks the workflows with the `pedantic` profile (`.github/jactionlint.yaml`).

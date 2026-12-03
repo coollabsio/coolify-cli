@@ -158,8 +158,7 @@ jobs:
           - {os: ubuntu-24.04, target: x86_64-unknown-linux-musl, asset: linux_amd64}
           - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, asset: linux_arm64}
           - {os: macos-26-intel, target: x86_64-apple-darwin, asset: darwin_amd64}
-          # Blacksmith: GitHub's macOS ARM64 runners are often all busy.
-          - {os: blacksmith-6vcpu-macos-26, target: aarch64-apple-darwin, asset: darwin_arm64}
+          - {os: macos-26, target: aarch64-apple-darwin, asset: darwin_arm64}
           # A static C runtime, so Windows needs no Visual C++ redistributable.
           - {os: windows-2025, target: x86_64-pc-windows-msvc, asset: windows_amd64, rustflags: -C target-feature=+crt-static}
           - {os: windows-11-arm, target: aarch64-pc-windows-msvc, asset: windows_arm64, rustflags: -C target-feature=+crt-static}
