@@ -48,8 +48,8 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
 
   # The tests, the install script of the system against a release that the job packs from its
-  # own build, and `coolify update` against the real releases. One job for all, so macOS
-  # (Blacksmith minutes) builds once.
+  # own build, and `coolify update` against the real releases. One job for all, so each system
+  # builds once.
   test:
     name: Test (${{ matrix.os }})
     permissions:
@@ -58,7 +58,7 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-24.04, asset: linux_amd64}
-          - {os: blacksmith-6vcpu-macos-26, asset: darwin_arm64}
+          - {os: macos-26, asset: darwin_arm64}
           - {os: windows-2025, asset: windows_amd64}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
