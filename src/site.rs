@@ -83,9 +83,14 @@ impl Site {
     }
 }
 
-/// The content of the link file.
-fn link(context: &str, app: &str) -> Value {
-    json!({"context": context, "application_uuid": app})
+/// The content of the link file. A target from `COOLIFY_URL` is no saved
+/// context, so the file names none: other commands in the folder read the
+/// context from it (`config::folder_context`).
+fn link(context: Option<&str>, app: &str) -> Value {
+    match context {
+        Some(context) => json!({"context": context, "application_uuid": app}),
+        None => json!({"application_uuid": app}),
+    }
 }
 
 pub fn run(site: &Site, folder: &Path, ui: Ui) -> Result<()> {
@@ -96,8 +101,9 @@ pub fn run(site: &Site, folder: &Path, ui: Ui) -> Result<()> {
         ))
         .hint("See coolify deploy --help for the sub-commands."));
     }
-    let (client, label) = crate::client(&site.api)?;
-    let app = linked_app(site, &label, ui)?;
+    let (client, label, source) = crate::connect(&site.api)?;
+    let context = (source != "environment").then_some(label.as_str());
+    let app = linked_app(site, context, ui)?;
     let create = match &app {
         None => Some(create_body(&client, &label, site, ui)?),
         Some(uuid) => {
@@ -139,27 +145,34 @@ pub fn run(site: &Site, folder: &Path, ui: Ui) -> Result<()> {
         (resource::send(client.clone(), &label, ui, request)?, uuid)
     };
     if !site.no_link {
-        write_link(&link(&label, &app))?;
+        write_link(&link(context, &app))?;
     }
     let deployment = report(&answer, &app, &shown, &label, ui)?;
     site.wait.run(&client, &label, ui, &[(deployment, app)])
 }
 
-/// The application of `--app`, or of the link file for this context.
-fn linked_app(site: &Site, label: &str, ui: Ui) -> Result<Option<String>> {
+/// The application of `--app`, or of the link file for this context. A
+/// link without a context is for a target from `COOLIFY_URL` only.
+fn linked_app(site: &Site, context: Option<&str>, ui: Ui) -> Result<Option<String>> {
     if site.app.is_some() {
         return Ok(site.app.clone());
     }
     let Some(linked) = read_link()? else {
         return Ok(None);
     };
-    if linked["context"] == label {
+    let linked_context = linked["context"].as_str();
+    if linked_context == context {
         return Ok(linked["application_uuid"].as_str().map(str::to_owned));
     }
+    let name = |context: Option<&str>| {
+        context.map_or("the Coolify of COOLIFY_URL".to_owned(), |c| {
+            format!("the context {}", safe(c))
+        })
+    };
     ui.warn(&Error::config(format!(
-        "{LINK} links the context {}, not {}: a new application is made.",
-        resource::cell(&linked["context"]),
-        safe(label)
+        "{LINK} links {}, not {}: a new application is made.",
+        name(linked_context),
+        name(context)
     )));
     Ok(None)
 }
