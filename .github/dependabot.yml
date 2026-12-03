@@ -1,0 +1,30 @@
+# Dependency updates. Every update waits 7 days after its release (cooldown), so a hijacked
+# release is usually found and pulled before it reaches this repository.
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+#
+# A new vulnerability in a crate of Cargo.lock shows as a Dependabot alert (turned on in the
+# repository settings), also when nobody pushes. `cargo deny` checks the same on every push.
+version: 2
+updates:
+  # The crates of the CLI. Each one is pinned to an exact version in Cargo.toml.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+
+  # Actions; Dependabot updates .github/workflows/actions.lock in the same pull request.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"

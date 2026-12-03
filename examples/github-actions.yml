@@ -1,0 +1,40 @@
+# Save as .github/workflows/coolify.yml and add two repository secrets:
+# COOLIFY_URL and COOLIFY_TOKEN.
+name: Coolify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  projects:
+    name: List projects
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      COOLIFY_VERSION: 2.0.0-beta.1
+    steps:
+      - name: Install the Coolify CLI
+        # The script comes from the release tag, so it cannot change later.
+        # It checks the SHA-256 of the archive before it installs.
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/coollabsio/coolify-cli/v${COOLIFY_VERSION}/scripts/install.sh" \
+            | sh -s -- --version "$COOLIFY_VERSION" --dir "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: List projects
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: coolify project list --format json
+
+      # Or run the image. It needs no install step.
+      - name: List projects with Docker
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          docker run --rm -e COOLIFY_URL -e COOLIFY_TOKEN \
+            "ghcr.io/coollabsio/coolify-cli:${COOLIFY_VERSION}" project list

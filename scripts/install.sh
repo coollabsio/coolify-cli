@@ -1,290 +1,191 @@
-#!/bin/bash
-# This script installs the coolify-cli from GitHub releases
-# Supports Linux and macOS on amd64/arm64 architectures
-# Windows is not supported by this installer
+#!/bin/sh
+# Install the Coolify CLI on Linux or macOS from GitHub releases.
+#
+#   curl -fsSL https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.sh | sh
+#   curl -fsSL .../install.sh | sh -s -- --version 2.0.0-beta.1 --dir "$HOME/.local/bin"
+#
+# Options (or environment variables):
+#   --version VERSION  COOLIFY_VERSION      Release to install. Default: the latest
+#                                           stable release, or the newest
+#                                           pre-release if there is no stable one.
+#   --dir DIR          COOLIFY_INSTALL_DIR  Default: /usr/local/bin if you can
+#                                           write to it, else ~/.local/bin.
+#   COOLIFY_DOWNLOAD_URL  Base URL of a mirror with the release files. It needs
+#                         a version. Default: GitHub releases.
+#   COOLIFY_REQUIRE_SIGNATURE=1  Stop when the release signature can't be
+#                         checked (no cosign, or a release without one).
+#
+# The script never uses sudo. It installs only an archive whose SHA-256
+# matches the release's checksums.txt. When cosign is installed, it also
+# checks that this repository's release workflow signed checksums.txt.
+set -eu
 
-set -e  # Exit on error
-
-# Configuration
 REPO="coollabsio/coolify-cli"
-BINARY_NAME="coolify"
-GLOBAL_INSTALL_DIR="/usr/local/bin"
-USER_INSTALL_DIR="$HOME/.local/bin"
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
-
-# Cleanup trap
-TEMP_FILE=""
-cleanup() {
-  if [ -n "$TEMP_FILE" ] && [ -f "$TEMP_FILE" ]; then
-    rm -f "$TEMP_FILE"
-  fi
-}
-trap cleanup EXIT
-
-# Error handler
-error_exit() {
-  echo -e "${RED}Error: $1${NC}" >&2
+say() { printf '%s\n' "$*" >&2; }
+die() {
+  say "error: $*"
   exit 1
 }
 
-# Show help
-show_help() {
-  cat << EOF
-Coolify CLI Installer
+usage() {
+  cat >&2 <<'EOF'
+Usage: install.sh [--version VERSION] [--dir DIR]
 
-Usage: $0 [OPTIONS] [VERSION]
+  --version VERSION  Release to install (or COOLIFY_VERSION). Default: the
+                     latest stable release, or the newest pre-release.
+  --dir DIR          Install folder (or COOLIFY_INSTALL_DIR). Default:
+                     /usr/local/bin if you can write to it, else ~/.local/bin.
 
-OPTIONS:
-  --user          Install to ~/.local/bin (no sudo required)
-  --help          Show this help message
-  --version       Show installer version
-
-ARGUMENTS:
-  VERSION         Specific version to install (e.g., v1.0.0)
-                  If not specified, installs the latest release
-
-EXAMPLES:
-  $0              Install latest version to /usr/local/bin
-  $0 --user       Install latest version to ~/.local/bin
-  $0 v1.0.0       Install specific version to /usr/local/bin
-  $0 --user v1.0.0  Install specific version to ~/.local/bin
-
+COOLIFY_DOWNLOAD_URL sets a mirror with the release files. It needs a version.
 EOF
-  exit 0
 }
 
-# Parse arguments
-USER_INSTALL=false
-CUSTOM_VERSION=""
+version="${COOLIFY_VERSION:-}"
+dir="${COOLIFY_INSTALL_DIR:-}"
+base_url="${COOLIFY_DOWNLOAD_URL:-}"
 
-while [[ $# -gt 0 ]]; do
-  case $1 in
-    --user)
-      USER_INSTALL=true
-      shift
-      ;;
-    --help|-h)
-      show_help
-      ;;
-    --version)
-      echo "Coolify CLI Installer v1.0.0"
-      exit 0
-      ;;
-    *)
-      CUSTOM_VERSION="$1"
-      shift
-      ;;
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --version) [ $# -ge 2 ] || die "--version needs a value"; version="$2"; shift 2 ;;
+    --version=*) version="${1#*=}"; shift ;;
+    --dir) [ $# -ge 2 ] || die "--dir needs a value"; dir="$2"; shift 2 ;;
+    --dir=*) dir="${1#*=}"; shift ;;
+    -h | --help) usage; exit 0 ;;
+    *) die "unknown option: $1 (see --help)" ;;
   esac
 done
 
-# Check required tools
-check_requirements() {
-  local missing_tools=()
+command -v curl >/dev/null 2>&1 || die "curl is required"
+command -v tar >/dev/null 2>&1 || die "tar is required"
 
-  if ! command -v curl &> /dev/null; then
-    missing_tools+=("curl")
-  fi
+# HTTPS only, unless a mirror URL says http:// on purpose.
+proto="=https"
+case "$base_url" in
+  http://*)
+    proto="=http,https"
+    say "warning: downloading over plain HTTP from $base_url"
+    ;;
+esac
 
-  if ! command -v tar &> /dev/null; then
-    missing_tools+=("tar")
-  fi
+fetch() { curl -fsSL --proto "$proto" --tlsv1.2 --retry 3 "$@"; }
 
-  if [ ${#missing_tools[@]} -gt 0 ]; then
-    error_exit "Missing required tools: ${missing_tools[*]}\nPlease install them and try again."
-  fi
-}
+case "$(uname -s)" in
+  Linux) os=linux ;;
+  Darwin) os=darwin ;;
+  MINGW* | MSYS* | CYGWIN*) die "on Windows, use install.ps1" ;;
+  *) die "unsupported operating system: $(uname -s)" ;;
+esac
 
-# Function to detect platform, architecture, etc.
-detect_platform() {
-  OS=$(uname -s)
-  ARCH=$(uname -m)
+case "$(uname -m)" in
+  x86_64 | amd64) arch=amd64 ;;
+  aarch64 | arm64) arch=arm64 ;;
+  *) die "unsupported CPU architecture: $(uname -m)" ;;
+esac
+# A shell under Rosetta reports x86_64 on Apple silicon. Use the native build.
+if [ "$os" = darwin ] && [ "$arch" = amd64 ] &&
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then
+  arch=arm64
+fi
 
-  case $OS in
-    Linux) OS="linux" ;;
-    Darwin) OS="darwin" ;;
-    *)
-      error_exit "Unsupported operating system: $OS\nSupported: Linux, macOS"
-      ;;
-  esac
+tag_name_all() { sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p'; }
+tag_name() { tag_name_all | head -n 1; }
 
-  case $ARCH in
-    x86_64) ARCH="amd64" ;;
-    aarch64 | arm64) ARCH="arm64" ;;
-    *)
-      error_exit "Unsupported architecture: $ARCH\nSupported: x86_64/amd64, aarch64/arm64"
-      ;;
-  esac
-}
-
-# Fetch latest release version from GitHub
-get_latest_version() {
-  echo "Fetching latest release version..." >&2
-  local latest_version
-  latest_version=$(curl -sSf "https://api.github.com/repos/${REPO}/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
-
-  if [ -z "$latest_version" ]; then
-    error_exit "Failed to fetch latest release version from GitHub"
-  fi
-
-  echo "$latest_version"
-}
-
-# Validate version format (should start with v or be a semantic version)
-validate_version() {
-  local version=$1
-  # Check if version starts with 'v' or is a plain semantic version
-  if [[ ! "$version" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-.*)?$ ]]; then
-    error_exit "Invalid version format: $version\nExpected format: v1.0.0 or 1.0.0"
-  fi
-
-  # Ensure version starts with 'v' for GitHub releases
-  if [[ ! "$version" =~ ^v ]]; then
-    version="v${version}"
-  fi
-
-  echo "$version"
-}
-
-# Check if coolify is already installed
-check_existing_installation() {
-  if command -v coolify &> /dev/null; then
-    local current_version
-    current_version=$(coolify version 2>/dev/null | head -n1 || echo "unknown")
-    echo -e "${YELLOW}Coolify CLI is already installed: ${current_version}${NC}"
-    echo -e "This will upgrade/reinstall to version ${GREEN}${1}${NC}"
-    read -p "Continue? [y/N] " -n 1 -r
-    echo
-    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-      echo "Installation cancelled."
-      exit 0
-    fi
-  fi
-}
-
-# Download and verify file from GitHub release
-download_from_github() {
-  local repo=$1
-  local release=$2
-  local name=$3
-  local install_dir=$4
-
-  local filename="${name}_${release#v}_${OS}_${ARCH}.tar.gz"
-  local download_url="https://github.com/${repo}/releases/download/${release}/${filename}"
-
-  echo -e "${GREEN}Downloading ${name} ${release}${NC}"
-  echo "Platform: ${OS}/${ARCH}"
-  echo "URL: ${download_url}"
-
-  # Create temp file
-  TEMP_FILE=$(mktemp)
-
-  # Download with progress and error handling
-  if ! curl -fSL --progress-bar -o "${TEMP_FILE}" "${download_url}"; then
-    error_exit "Failed to download from ${download_url}\nPlease check if the version exists or try again later."
-  fi
-
-  # Verify downloaded file is not empty
-  if [ ! -s "$TEMP_FILE" ]; then
-    error_exit "Downloaded file is empty"
-  fi
-
-  # Create install directory if it doesn't exist (for user install)
-  if [ "$USER_INSTALL" = true ] && [ ! -d "$install_dir" ]; then
-    echo "Creating directory: ${install_dir}"
-    mkdir -p "$install_dir" || error_exit "Failed to create directory ${install_dir}"
-  fi
-
-  # Extract binary
-  echo "Installing ${name} to ${install_dir}/${BINARY_NAME}"
-
-  if [ "$USER_INSTALL" = true ]; then
-    if ! tar -xzf "${TEMP_FILE}" -C "${install_dir}"; then
-      error_exit "Failed to extract binary"
-    fi
-    chmod +x "${install_dir}/${BINARY_NAME}" || error_exit "Failed to make binary executable"
+if [ -z "$version" ]; then
+  [ -z "$base_url" ] || die "COOLIFY_DOWNLOAD_URL needs a version (--version)"
+  api="https://api.github.com/repos/$REPO/releases"
+  if json=$(fetch "$api/latest" 2>/dev/null); then
+    version=$(printf '%s\n' "$json" | tag_name)
   else
-    if ! sudo tar -xzf "${TEMP_FILE}" -C "${install_dir}"; then
-      error_exit "Failed to extract binary (sudo required)"
-    fi
-    if ! sudo chmod +x "${install_dir}/${BINARY_NAME}"; then
-      error_exit "Failed to make binary executable (sudo required)"
-    fi
+    # No stable release yet: use the newest pre-release, but not a build for a coming
+    # Coolify version (2.1.0-v5.20261202.1). One tag per line, also for compact JSON.
+    version=$(fetch "$api?per_page=100" | tr ',' '\n' | tag_name_all | grep -Ev -e '-v[0-9]+\.' | head -n 1)
+    [ -z "$version" ] || say "No stable release yet. Installing pre-release $version."
   fi
+  [ -n "$version" ] || die "found no release of $REPO"
+fi
+version="${version#v}"
+printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' ||
+  die "invalid version: $version"
 
-  # Verify installation
-  if [ ! -f "${install_dir}/${BINARY_NAME}" ]; then
-    error_exit "Binary was not installed to ${install_dir}/${BINARY_NAME}"
-  fi
+if [ -z "$dir" ]; then
+  if [ -w /usr/local/bin ]; then dir=/usr/local/bin; else dir="$HOME/.local/bin"; fi
+fi
 
-  echo -e "${GREEN}✓ ${name} installed successfully to ${install_dir}/${BINARY_NAME}${NC}"
+archive="coolify_${version}_${os}_${arch}.tar.gz"
+base_url="${base_url:-https://github.com/$REPO/releases/download/v$version}"
+base_url="${base_url%/}"
 
-  # Check if install directory is in PATH
-  if [[ ":$PATH:" != *":${install_dir}:"* ]]; then
-    echo -e "${YELLOW}Warning: ${install_dir} is not in your PATH${NC}"
-    if [ "$USER_INSTALL" = true ]; then
-      echo "Add it to your PATH by adding this line to your ~/.bashrc or ~/.zshrc:"
-      echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
-    fi
-  fi
+tmp=$(mktemp -d 2>/dev/null || mktemp -d -t coolify)
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 130' INT TERM
 
-  # Show installed version
-  local installed_version
-  if installed_version=$("${install_dir}/${BINARY_NAME}" version 2>/dev/null | head -n1); then
-    echo -e "Installed version: ${GREEN}${installed_version}${NC}"
-  fi
+say "Downloading Coolify CLI $version ($os/$arch)..."
+fetch -o "$tmp/$archive" "$base_url/$archive" || die "cannot download $base_url/$archive"
+fetch -o "$tmp/checksums.txt" "$base_url/checksums.txt" || die "cannot download checksums.txt"
+
+# The signature says who made checksums.txt: the release workflow of this
+# repository at the tag of the version, proven by GitHub's identity token
+# (Sigstore keyless signing). The checksum then says what the archive is.
+require_signature="${COOLIFY_REQUIRE_SIGNATURE:-}"
+unsigned() {
+  [ -z "$require_signature" ] || die "$1; nothing was installed (COOLIFY_REQUIRE_SIGNATURE is set)"
+  say "$1; checked the SHA-256 only."
 }
+if ! command -v cosign >/dev/null 2>&1; then
+  unsigned "cosign is not installed, so the release signature was not checked"
+elif ! fetch -o "$tmp/checksums.txt.sigstore.json" "$base_url/checksums.txt.sigstore.json" 2>/dev/null; then
+  unsigned "this release has no signature"
+else
+  issuer="https://token.actions.githubusercontent.com"
+  verify() {
+    identity="https://github.com/$1/.github/workflows/release.yml@refs/tags/v$version"
+    shift
+    cosign verify-blob "$@" --bundle "$tmp/checksums.txt.sigstore.json" \
+      --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" \
+      "$tmp/checksums.txt" >/dev/null 2>&1
+  }
+  # cosign 3 reads the bundle as it is; cosign 2.4 to 2.6 needs the flag.
+  verify "$REPO" || verify "$REPO" --new-bundle-format ||
+    die "the release signature is not valid; nothing was installed"
+  say "The release signature is valid."
+fi
 
-# Main installation flow
-main() {
-  echo "Coolify CLI Installer"
-  echo "===================="
-  echo
+expected=$(awk -v f="$archive" '$2 == f || $2 == "*" f { print $1 }' "$tmp/checksums.txt")
+[ -n "$expected" ] || die "checksums.txt has no entry for $archive"
+if command -v sha256sum >/dev/null 2>&1; then
+  actual=$(sha256sum "$tmp/$archive" | awk '{ print $1 }')
+elif command -v shasum >/dev/null 2>&1; then
+  actual=$(shasum -a 256 "$tmp/$archive" | awk '{ print $1 }')
+else
+  die "sha256sum or shasum is required"
+fi
+[ "$actual" = "$expected" ] || die "checksum mismatch for $archive; nothing was installed"
 
-  # Check requirements first
-  check_requirements
+tar -xzf "$tmp/$archive" -C "$tmp" coolify || die "cannot extract $archive"
+installed=$("$tmp/coolify" version 2>/dev/null) || die "cannot run the downloaded binary (is $tmp mounted noexec?)"
+[ "$installed" = "$version" ] || die "the archive has version $installed, expected $version"
 
-  # Detect platform
-  detect_platform
+mkdir -p "$dir" 2>/dev/null || die "cannot create $dir; choose another --dir"
+[ -w "$dir" ] || die "cannot write to $dir; choose another --dir, or run the script with sudo"
+# Copy next to the target, then rename: a running coolify is never half-written.
+# The staged file gets a random name that mktemp creates: a predictable
+# name could be a symlink that someone else put in the folder.
+new=$(mktemp "$dir/.coolify.new.XXXXXX") || die "cannot write to $dir"
+cp "$tmp/coolify" "$new"
+chmod 0755 "$new"
+mv -f "$new" "$dir/coolify"
 
-  # Determine version to install
-  local version_to_install
-  if [ -z "$CUSTOM_VERSION" ]; then
-    version_to_install=$(get_latest_version)
-  else
-    version_to_install=$(validate_version "$CUSTOM_VERSION")
-  fi
-
-  echo "Version to install: ${version_to_install}"
-  echo
-
-  # Check existing installation
-  check_existing_installation "$version_to_install"
-
-  # Determine install directory
-  local install_dir
-  if [ "$USER_INSTALL" = true ]; then
-    install_dir="$USER_INSTALL_DIR"
-    echo "Install mode: User (no sudo required)"
-  else
-    install_dir="$GLOBAL_INSTALL_DIR"
-    echo "Install mode: Global (requires sudo)"
-  fi
-
-  echo "Install directory: ${install_dir}"
-  echo
-
-  # Download and install
-  download_from_github "$REPO" "$version_to_install" "coolify-cli" "$install_dir"
-
-  echo
-  echo -e "${GREEN}Installation complete!${NC}"
-  echo "Run 'coolify --help' to get started"
-}
-
-# Run main installation
-main
+say "Installed Coolify CLI $version to $dir/coolify"
+case ":$PATH:" in
+  *":$dir:"*) ;;
+  *) say "Add $dir to your PATH, for example: export PATH=\"$dir:\$PATH\"" ;;
+esac
+# Another coolify before it in PATH, such as the Go CLI (v1) in /usr/local/bin, still
+# runs when you type coolify.
+first=$(command -v coolify 2>/dev/null || true)
+if [ -n "$first" ] &&
+  [ "$(cd "$(dirname "$first")" && pwd -P)" != "$(cd "$dir" && pwd -P)" ]; then
+  say "warning: coolify runs $first, not this install, because it comes first in PATH."
+  say "Remove $first, or put $dir before it in PATH."
+fi

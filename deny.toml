@@ -1,0 +1,28 @@
+# cargo-deny checks for `cargo deny check`. Docs: https://embarkstudios.github.io/cargo-deny/
+
+[advisories]
+# Fail on security advisories, unmaintained crates, and yanked versions.
+unmaintained = "all"
+yanked = "deny"
+
+[licenses]
+# Every license must be compatible with Apache-2.0 distribution.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.93
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+# Only crates.io. A git or other registry dependency must be reviewed first.
+unknown-registry = "deny"
+unknown-git = "deny"

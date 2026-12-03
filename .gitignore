@@ -1,14 +1,2 @@
-coolify-cli
-/coolify
-config.json
-.claude
-
-# Generated documentation (can be regenerated)
-man/
-docs/cli/
-dist/
-
-# Test coverage
-coverage.out
-# AI task tracking
-.ai/todo.md
+/target/
+/examples/.env
