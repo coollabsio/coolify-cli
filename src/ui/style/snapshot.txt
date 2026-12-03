@@ -1,0 +1,732 @@
+=== coolify unicode=true
+╭────────╮  Coolify
+│ ( •_•) │  Hey.
+╰────────╯
+     url  Where does it live?
+          › coolify.exa_
+     url  Where does it live?
+          coolify.example.com
+          (•_• ) Looking…
+   token  Paste an API token · c.example/security/api-tokens
+          › ****3f9a_    Fix it and press Enter
+          (•_• ;) That token didn't work.
+     url  Where does it live?
+          coolify.example.com
+          ( •o•) Found it.
+
+     url  Where does it live?
+            coolify   Mascot
+          › minimal   One line
+            clack     Gutter
+       ✔  Connected.
+          ■ Found Coolify 4.0.0
+          ■ Token works
+
+    next  coolify project list   See your projects
+
+✓ You're all set.
+( •_•)    Message.
+( •o•)    Message.
+( •‿•)    Message.
+(•_• ;)   Message.
+( -_-)    Message.
+( •_•)    Checking…
+(•_• ;)   No context is active.
+          Pick one.
+column=10 frame=400ms
+=== minimal unicode=true
+Hey.
+? Where does it live? › coolify.exa_
+? Where does it live? › coolify.example.com
+  ⠙ Looking…
+? Paste an API token · c.example/security/api-tokens › ****3f9a_
+  ✗ That token didn't work.   Fix it and press Enter
+✓ Where does it live? coolify.example.com
+? Where does it live?
+    coolify   Mascot
+  › minimal   One line
+    clack     Gutter
+
+✓ Connected.
+  Found Coolify 4.0.0
+  Token works
+
+Next: coolify project list   See your projects
+
+✓ You're all set.
+• Message.
+✓ Message.
+✓ Message.
+✗ Message.
+– Message.
+⠹ Checking…
+✗ No context is active.
+  Pick one.
+column=2 frame=80ms
+=== clack unicode=true
+┌   Coolify   Hey.
+◆  Where does it live?
+│  coolify.exa_
+└
+◇  Where does it live?
+│  coolify.example.com
+◐  Looking…
+▲  Paste an API token · c.example/security/api-tokens
+│  ****3f9a_
+└  That token didn't work.   Fix it and press Enter
+◇  Where does it live?
+│  coolify.example.com
+│
+◆  Where does it live?
+│  ○ coolify   Mascot
+│  ● minimal   One line
+│  ○ clack     Gutter
+└
+◇  Connected.
+│  ■ Found Coolify 4.0.0
+│  ■ Token works
+│
+◇  Next
+│  coolify project list   See your projects
+│
+└  You're all set.
+◇  Message.
+◇  Message.
+◇  Message.
+▲  Message.
+■  Message.
+◓  Checking…
+▲  No context is active.
+   Pick one.
+column=3 frame=120ms
+=== retro unicode=true
+== Coolify ==  Hey.
+[ ?? ] Where does it live?
+       > coolify.exa_
+[ ?? ] Where does it live?
+       > coolify.example.com
+[..  ] Looking…
+[ ?? ] Paste an API token - c.example/security/api-tokens
+       > ****3f9a_
+[FAIL] That token didn't work.   Fix it and press Enter
+[ OK ] Where does it live? coolify.example.com
+[ ?? ] Where does it live?
+         coolify   Mascot
+       > minimal   One line
+         clack     Gutter
+[ OK ] Connected.
+       - Found Coolify 4.0.0
+       - Token works
+       Next: coolify project list   See your projects
+[ OK ] You're all set.
+[INFO] Message.
+[ OK ] Message.
+[ OK ] Message.
+[FAIL] Message.
+[STOP] Message.
+[... ] Checking…
+[FAIL] No context is active.
+       Pick one.
+column=7 frame=150ms
+=== cloud unicode=true
+ ⛅ Coolify 2.0.0-beta.1
+─────────────────────────
+Hey.
+? Where does it live? › coolify.exa_
+? Where does it live? › coolify.example.com
+⠙ Looking…
+? Paste an API token · c.example/security/api-tokens › ****3f9a_
+✘ [ERROR] That token didn't work.   Fix it and press Enter
+✔ Where does it live? … coolify.example.com
+? Where does it live? › Use the arrow keys and press Enter
+    coolify   Mascot
+  ❯ minimal   One line
+    clack     Gutter
+
+✨ Connected.
+   • Found Coolify 4.0.0
+   • Token works
+
+👉 Next: coolify project list   See your projects
+
+✅ You're all set.
+› Message.
+✔ Message.
+✔ Message.
+✘ [ERROR] Message.
+▲ Message.
+⠹ Checking…
+✘ [ERROR] No context is active.
+  Pick one.
+column=2 frame=80ms
+=== boxed unicode=true
+╭─ Coolify ────────────────────────────────╮
+│ Hey.                                     │
+╰──────────────────────────────────────────╯
+◈ Where does it live?
+  › coolify.exa_
+◈ Where does it live?
+  coolify.example.com
+  ⣽ Looking…
+◈ Paste an API token · c.example/security/api-tokens
+  › ****3f9a_   Fix it and press Enter
+  ✖ That token didn't work.
+✔ Where does it live? coolify.example.com
+◈ Where does it live?
+    coolify   Mascot
+  › minimal   One line
+    clack     Gutter
+
+╭─ Connected. ─────────────────────────────╮
+│ ✔ Found Coolify 4.0.0                    │
+│ ✔ Token works                            │
+╰──────────────────────────────────────────╯
+  Next: coolify project list   See your projects
+
+╭──────────────────────────────────────────╮
+│ You're all set.                          │
+╰──────────────────────────────────────────╯
+◈ Message.
+✔ Message.
+✔ Message.
+✖ Message.
+■ Message.
+⣻ Checking…
+✖ No context is active.
+  Pick one.
+column=2 frame=80ms
+=== emoji unicode=true
+Coolify CLI v2.0.0-beta.1
+✨ Hey.
+🌐 Where does it live? › coolify.exa_
+🌐 Where does it live? coolify.example.com
+   🌒 Looking…
+🔑 Paste an API token · c.example/security/api-tokens › ****3f9a_
+   💥 That token didn't work.   Fix it and press Enter
+🌐 Where does it live? coolify.example.com
+🌐 Where does it live?
+     coolify   Mascot
+   › minimal   One line
+     clack     Gutter
+
+🎉 Connected.
+   ✔ Found Coolify 4.0.0
+   ✔ Token works
+
+👉 Next: coolify project list   See your projects
+
+🚀 You're all set.
+💬 Message.
+✅ Message.
+✅ Message.
+💥 Message.
+💤 Message.
+🌓 Checking…
+💥 No context is active.
+   Pick one.
+column=3 frame=100ms
+=== chat unicode=true
+         ╭──────╮
+( •_•)   │ Hey. │
+         ╰──────╯
+         ╭─────────────────────╮
+( •_•)   │ Where does it live? │
+         ╰─────────────────────╯
+                                           ╭──────────────╮
+                                           │ coolify.exa_ │  you
+                                           ╰──────────────╯
+         ╭─────────────────────╮
+( •_•)   │ Where does it live? │
+         ╰─────────────────────╯
+                                    ╭─────────────────────╮
+                                    │ coolify.example.com │  you
+                                    ╰─────────────────────╯
+         ╭──────────╮
+(•_• )   │ Looking… │
+         ╰──────────╯
+         ╭────────────────────────────────────────────────────╮
+( •_•)   │ Paste an API token · c.example/security/api-tokens │
+         ╰────────────────────────────────────────────────────╯
+                                              ╭───────────╮
+                                              │ ****3f9a_ │  you
+                                              ╰───────────╯
+         ╭─────────────────────────╮
+(•_• ;)  │ That token didn't work. │
+         │ Fix it and press Enter  │
+         ╰─────────────────────────╯
+         ╭─────────────────────╮
+( •_•)   │ Where does it live? │
+         ╰─────────────────────╯
+                                    ╭─────────────────────╮
+                                    │ coolify.example.com │  you
+                                    ╰─────────────────────╯
+         ╭───────────╮
+( •o•)   │ Found it. │
+         ╰───────────╯
+
+         ╭─────────────────────╮
+( •_•)   │ Where does it live? │
+         ╰─────────────────────╯
+                                   ╭──────────────────────╮
+                                   │   coolify   Mascot   │  you
+                                   │ › minimal   One line │
+                                   │   clack     Gutter   │
+                                   ╰──────────────────────╯
+         ╭───────────────────────╮
+( •‿•)   │ Connected.            │
+         │ ✓ Found Coolify 4.0.0 │
+         │ ✓ Token works         │
+         ╰───────────────────────╯
+
+         ╭────────────────────────────────────────────────╮
+( •_•)   │ Next: coolify project list   See your projects │
+         ╰────────────────────────────────────────────────╯
+
+         ╭─────────────────╮
+(⌐■_■)   │ You're all set. │
+         ╰─────────────────╯
+( •_•)    Message.
+( •o•)    Message.
+( •‿•)    Message.
+(•_• ;)   Message.
+( -_-)    Message.
+( •_•)    Checking…
+(•_• ;)   No context is active.
+          Pick one.
+column=10 frame=400ms
+=== receipt unicode=true
+============================================
+                  COOLIFY
+                    Hey.
+============================================
+# Where does it live?
+URL ............. coolify.exa_
+# Where does it live?
+URL ............. coolify.example.com
+  .   Looking…
+# Paste an API token - c.example/security/api-tokens
+TOKEN ........... ****3f9a_
+  ERR That token didn't work.   Fix it and press Enter
+URL ............. coolify.example.com
+# Where does it live?
+  [ ] coolify   Mascot
+  [x] minimal   One line
+  [ ] clack     Gutter
+--------------------------------------------
+STATUS                             CONNECTED
+  * Found Coolify 4.0.0
+  * Token works
+--------------------------------------------
+NEXT ............ coolify project list  See your projects
+============================================
+              You're all set.
+    Thank you for shipping with Coolify.
+============================================
+--   Message.
+OK   Message.
+OK   Message.
+ERR  Message.
+VOID Message.
+..   Checking…
+ERR  No context is active.
+     Pick one.
+column=5 frame=250ms
+=== tree unicode=true
+coolify  Hey.
+├─ url    Where does it live?
+│  └─ › coolify.exa_
+├─ url    Where does it live?
+│  ├─ coolify.example.com
+│  └─ ⠂ Looking…
+├─ token  Paste an API token · c.example/security/api-tokens
+│  ├─ ****3f9a_   Fix it and press Enter
+│  └─ ✗ That token didn't work.
+├─ url    Where does it live?
+│  └─ coolify.example.com ✓
+│
+├─ url    Where does it live?
+│  ├─   coolify   Mascot
+│  ├─ › minimal   One line
+│  └─   clack     Gutter
+├─ ✓ Connected.
+│  ├─ Found Coolify 4.0.0
+│  └─ Token works
+│
+├─ next   coolify project list   See your projects
+│
+╰─ You're all set.
+• Message.
+✓ Message.
+✓ Message.
+✗ Message.
+– Message.
+⠄ Checking…
+✗ No context is active.
+  Pick one.
+column=2 frame=100ms
+=== coolify unicode=false
++--------+  Coolify
+| ( •_•) |  Hey.
++--------+
+     url  Where does it live?
+          > coolify.exa_
+     url  Where does it live?
+          coolify.example.com
+          (o_o ) Looking…
+   token  Paste an API token - c.example/security/api-tokens
+          > ****3f9a_    Fix it and press Enter
+          (o_o ;) That token didn't work.
+     url  Where does it live?
+          coolify.example.com
+          ( o_o) Found it.
+
+     url  Where does it live?
+            coolify   Mascot
+          > minimal   One line
+            clack     Gutter
+       v  Connected.
+          - Found Coolify 4.0.0
+          - Token works
+
+    next  coolify project list   See your projects
+
+v You're all set.
+( o_o)    Message.
+( o_o)    Message.
+( o_o)    Message.
+(o_o ;)   Message.
+( -_-)    Message.
+( o_o)    Checking…
+(o_o ;)   No context is active.
+          Pick one.
+column=10 frame=400ms
+=== minimal unicode=false
+Hey.
+? Where does it live? > coolify.exa_
+? Where does it live? > coolify.example.com
+  / Looking…
+? Paste an API token - c.example/security/api-tokens > ****3f9a_
+  x That token didn't work.   Fix it and press Enter
+v Where does it live? coolify.example.com
+? Where does it live?
+    coolify   Mascot
+  > minimal   One line
+    clack     Gutter
+
+v Connected.
+  Found Coolify 4.0.0
+  Token works
+
+Next: coolify project list   See your projects
+
+v You're all set.
+* Message.
+v Message.
+v Message.
+x Message.
+- Message.
+- Checking…
+x No context is active.
+  Pick one.
+column=2 frame=80ms
+=== clack unicode=false
++   Coolify   Hey.
+*  Where does it live?
+|  coolify.exa_
++
+o  Where does it live?
+|  coolify.example.com
+/  Looking…
+!  Paste an API token - c.example/security/api-tokens
+|  ****3f9a_
++  That token didn't work.   Fix it and press Enter
+o  Where does it live?
+|  coolify.example.com
+|
+*  Where does it live?
+|    coolify   Mascot
+|  > minimal   One line
+|    clack     Gutter
++
+o  Connected.
+|  - Found Coolify 4.0.0
+|  - Token works
+|
+o  Next
+|  coolify project list   See your projects
+|
++  You're all set.
+o  Message.
+o  Message.
+o  Message.
+!  Message.
+x  Message.
+-  Checking…
+!  No context is active.
+   Pick one.
+column=3 frame=120ms
+=== retro unicode=false
+== Coolify ==  Hey.
+[ ?? ] Where does it live?
+       > coolify.exa_
+[ ?? ] Where does it live?
+       > coolify.example.com
+[..  ] Looking…
+[ ?? ] Paste an API token - c.example/security/api-tokens
+       > ****3f9a_
+[FAIL] That token didn't work.   Fix it and press Enter
+[ OK ] Where does it live? coolify.example.com
+[ ?? ] Where does it live?
+         coolify   Mascot
+       > minimal   One line
+         clack     Gutter
+[ OK ] Connected.
+       - Found Coolify 4.0.0
+       - Token works
+       Next: coolify project list   See your projects
+[ OK ] You're all set.
+[INFO] Message.
+[ OK ] Message.
+[ OK ] Message.
+[FAIL] Message.
+[STOP] Message.
+[... ] Checking…
+[FAIL] No context is active.
+       Pick one.
+column=7 frame=150ms
+=== cloud unicode=false
+ ~ Coolify 2.0.0-beta.1
+------------------------
+Hey.
+? Where does it live? > coolify.exa_
+? Where does it live? > coolify.example.com
+/ Looking…
+? Paste an API token - c.example/security/api-tokens > ****3f9a_
+x [ERROR] That token didn't work.   Fix it and press Enter
+v Where does it live? ... coolify.example.com
+? Where does it live? > Use the arrow keys and press Enter
+    coolify   Mascot
+  > minimal   One line
+    clack     Gutter
+
+* Connected.
+   - Found Coolify 4.0.0
+   - Token works
+
+-> Next: coolify project list   See your projects
+
+[ok] You're all set.
+> Message.
+v Message.
+v Message.
+x [ERROR] Message.
+! Message.
+- Checking…
+x [ERROR] No context is active.
+  Pick one.
+column=2 frame=80ms
+=== boxed unicode=false
++- Coolify --------------------------------+
+| Hey.                                     |
++------------------------------------------+
+* Where does it live?
+  > coolify.exa_
+* Where does it live?
+  coolify.example.com
+  / Looking…
+* Paste an API token - c.example/security/api-tokens
+  > ****3f9a_   Fix it and press Enter
+  x That token didn't work.
+v Where does it live? coolify.example.com
+* Where does it live?
+    coolify   Mascot
+  > minimal   One line
+    clack     Gutter
+
++- Connected. -----------------------------+
+| v Found Coolify 4.0.0                    |
+| v Token works                            |
++------------------------------------------+
+  Next: coolify project list   See your projects
+
++------------------------------------------+
+| You're all set.                          |
++------------------------------------------+
+* Message.
+v Message.
+v Message.
+x Message.
+- Message.
+- Checking…
+x No context is active.
+  Pick one.
+column=2 frame=80ms
+=== emoji unicode=false
+Coolify CLI v2.0.0-beta.1
+* Hey.
+@ Where does it live? > coolify.exa_
+@ Where does it live? coolify.example.com
+   / Looking…
+# Paste an API token - c.example/security/api-tokens > ****3f9a_
+   x That token didn't work.   Fix it and press Enter
+@ Where does it live? coolify.example.com
+@ Where does it live?
+     coolify   Mascot
+   > minimal   One line
+     clack     Gutter
+
+* Connected.
+   v Found Coolify 4.0.0
+   v Token works
+
+-> Next: coolify project list   See your projects
+
+^ You're all set.
+*  Message.
+v  Message.
+v  Message.
+x  Message.
+-  Message.
+-  Checking…
+x  No context is active.
+   Pick one.
+column=3 frame=100ms
+=== chat unicode=false
+         +------+
+( •_•)   | Hey. |
+         +------+
+         +---------------------+
+( o_o)   | Where does it live? |
+         +---------------------+
+                                           +--------------+
+                                           | coolify.exa_ |  you
+                                           +--------------+
+         +---------------------+
+( o_o)   | Where does it live? |
+         +---------------------+
+                                    +---------------------+
+                                    | coolify.example.com |  you
+                                    +---------------------+
+         +----------+
+(o_o )   | Looking… |
+         +----------+
+         +----------------------------------------------------+
+( o_o)   | Paste an API token - c.example/security/api-tokens |
+         +----------------------------------------------------+
+                                              +-----------+
+                                              | ****3f9a_ |  you
+                                              +-----------+
+         +-------------------------+
+(o_o ;)  | That token didn't work. |
+         | Fix it and press Enter  |
+         +-------------------------+
+         +---------------------+
+( o_o)   | Where does it live? |
+         +---------------------+
+                                    +---------------------+
+                                    | coolify.example.com |  you
+                                    +---------------------+
+         +-----------+
+( o_o)   | Found it. |
+         +-----------+
+
+         +---------------------+
+( o_o)   | Where does it live? |
+         +---------------------+
+                                   +----------------------+
+                                   |   coolify   Mascot   |  you
+                                   | > minimal   One line |
+                                   |   clack     Gutter   |
+                                   +----------------------+
+         +-----------------------+
+( o_o)   | Connected.            |
+         | v Found Coolify 4.0.0 |
+         | v Token works         |
+         +-----------------------+
+
+         +------------------------------------------------+
+( o_o)   | Next: coolify project list   See your projects |
+         +------------------------------------------------+
+
+         +-----------------+
+(B-)     | You're all set. |
+         +-----------------+
+( o_o)    Message.
+( o_o)    Message.
+( o_o)    Message.
+(o_o ;)   Message.
+( -_-)    Message.
+( o_o)    Checking…
+(o_o ;)   No context is active.
+          Pick one.
+column=10 frame=400ms
+=== receipt unicode=false
+============================================
+                  COOLIFY
+                    Hey.
+============================================
+# Where does it live?
+URL ............. coolify.exa_
+# Where does it live?
+URL ............. coolify.example.com
+  .   Looking…
+# Paste an API token - c.example/security/api-tokens
+TOKEN ........... ****3f9a_
+  ERR That token didn't work.   Fix it and press Enter
+URL ............. coolify.example.com
+# Where does it live?
+  [ ] coolify   Mascot
+  [x] minimal   One line
+  [ ] clack     Gutter
+--------------------------------------------
+STATUS                             CONNECTED
+  * Found Coolify 4.0.0
+  * Token works
+--------------------------------------------
+NEXT ............ coolify project list  See your projects
+============================================
+              You're all set.
+    Thank you for shipping with Coolify.
+============================================
+--   Message.
+OK   Message.
+OK   Message.
+ERR  Message.
+VOID Message.
+..   Checking…
+ERR  No context is active.
+     Pick one.
+column=5 frame=250ms
+=== tree unicode=false
+coolify  Hey.
+|- url    Where does it live?
+|  `- > coolify.exa_
+|- url    Where does it live?
+|  |- coolify.example.com
+|  `- / Looking…
+|- token  Paste an API token - c.example/security/api-tokens
+|  |- ****3f9a_   Fix it and press Enter
+|  `- x That token didn't work.
+|- url    Where does it live?
+|  `- coolify.example.com v
+|
+|- url    Where does it live?
+|  |-   coolify   Mascot
+|  |- > minimal   One line
+|  `-   clack     Gutter
+|- v Connected.
+|  |- Found Coolify 4.0.0
+|  `- Token works
+|
+|- next   coolify project list   See your projects
+|
+`- You're all set.
+* Message.
+v Message.
+v Message.
+x Message.
+- Message.
+- Checking…
+x No context is active.
+  Pick one.
+column=2 frame=100ms

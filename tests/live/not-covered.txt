@@ -1,0 +1,81 @@
+app create gitea
+app create github
+app migrate
+app rollback run
+app secret-manager get
+app secret-manager import
+app secret-manager keys
+app secret-manager reference
+app secret-manager set
+app secret-manager unset
+cloud-token delete
+cloud-token update
+cloud-token validate
+completion
+context get
+context use
+database migrate
+database secret-manager get
+database secret-manager import
+database secret-manager keys
+database secret-manager reference
+database secret-manager set
+database secret-manager unset
+dns create
+dns get
+dns release
+dns replace
+dns zones
+github branches
+github repos
+integration-token delete
+integration-token sync-zones
+integration-token update
+server cloudflare-tunnel disable
+server cloudflare-tunnel enable
+server cloudflare-tunnel update
+server digitalocean create
+server digitalocean images
+server digitalocean regions
+server digitalocean sizes
+server digitalocean ssh-keys
+server docker-cleanup run
+server hetzner create
+server hetzner firewalls
+server hetzner images
+server hetzner networks
+server hetzner server-types
+server hetzner ssh-keys
+server host-key reset
+server hostinger catalog
+server hostinger create
+server hostinger data-centers
+server hostinger post-install-scripts
+server hostinger ssh-keys
+server hostinger templates
+server image-scanning update
+server log-drains update
+server migrate
+server proxy restart
+server proxy set-config
+server proxy update
+server registry check
+server registry login
+server registry logout
+server sentinel update
+server transfer complete
+server transfer status
+server vultr create
+server vultr os
+server vultr plans
+server vultr regions
+server vultr ssh-keys
+service migrate
+service secret-manager get
+service secret-manager import
+service secret-manager keys
+service secret-manager reference
+service secret-manager set
+service secret-manager unset
+style
+vulnerabilities show

@@ -1,0 +1,30 @@
+# Run the CLI as a one-off command:
+#
+#   cp .env.example .env    # then set COOLIFY_URL and COOLIFY_TOKEN
+#   docker compose run --rm coolify project list
+#   docker compose run --rm coolify-contexts context list
+#
+# The `tools` profile keeps `docker compose up` from starting these services.
+
+x-cli: &cli
+  image: ghcr.io/coollabsio/coolify-cli:2.0.0-beta.1
+  profiles: [tools]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  # Select the instance with environment variables.
+  coolify:
+    <<: *cli
+    # Values come from .env or the shell.
+    environment:
+      - COOLIFY_URL
+      - COOLIFY_TOKEN
+
+  # Use the saved contexts of the host. The mount is read-only, so
+  # `context use` fails here. Change it on the host instead.
+  coolify-contexts:
+    <<: *cli
+    volumes:
+      - ${HOME}/.config/coolify:/home/coolify/.config/coolify:ro

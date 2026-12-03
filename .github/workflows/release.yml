@@ -1,0 +1,436 @@
+name: Publish a release
+
+# A version tag releases the CLI: the tag is checked, then every check of the Tests and checks workflow runs
+# (unless CI passes for the commit on its branch), then the archives are built, signed, and
+# published. Two kinds of tags (docs/internal/releasing.md):
+#
+# - v2.0.0, v2.0.0-beta.1: a release of main, pushed by scripts/release.sh.
+# - v2.1.0-v5.20261202.1, v2.1.0-v4.8.20261202.1: a build of a version branch (v5.x, v4.8.x).
+#   The Build a version branch workflow creates the tag and starts this workflow on it, as a tag
+#   that GITHUB_TOKEN pushes starts no workflow.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      line:
+        description: >-
+          The line of a build (v4.8, v5). The Build a version branch workflow sets it; a newer
+          build of the line cancels this one.
+        required: false
+        type: string
+
+# No permission by default: each job names what it needs.
+permissions: {}
+
+# No job reads or writes the Actions cache, so a poisoned entry can't reach a build.
+cache-mode: none
+
+# A build of a version branch: one at a time for each line, and a newer one cancels the older
+# one, which often still waits for CI. `gh release create` publishes only after the upload, so a
+# cancel leaves at most a draft. A release of main is never cancelled.
+concurrency:
+  group: ${{ inputs.line && format('build-{0}', inputs.line) || format('release-{0}', github.ref) }}
+  cancel-in-progress: ${{ inputs.line && true || false }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Before anything is built: the tag must be a release that docs/internal/releasing.md allows.
+  plan:
+    name: Check the tag
+    permissions:
+      actions: read # find a CI run of the commit
+      contents: read
+    runs-on: ubuntu-24.04
+    # It can wait for the CI run of the commit.
+    timeout-minutes: 90
+    outputs:
+      tested: ${{ steps.tested.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The history and the branches, to see that the tag is on its branch.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          build=""
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            echo "::error::Start a release on a tag, not on $GITHUB_REF"
+            exit 1
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-v([0-9]+(\.[0-9]+)?)\.[0-9]{8}\.[0-9]+$ ]]; then
+            branch="v${BASH_REMATCH[1]}.x"
+            build=yes
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+            branch=main
+          else
+            echo "::error::$TAG is not a version tag (v2.0.0, v2.0.0-beta.1, v2.1.0-v5.20261202.1)"
+            exit 1
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          # Only commits of main, or of the version branch of a build, are released.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$branch"; then
+            echo "::error::$TAG is not on $branch"
+            exit 1
+          fi
+          # A build gets its version when it is built, and its text from the change files.
+          if [ -n "$build" ]; then
+            {
+              echo "An automatic build of \`$branch\` at $GITHUB_SHA, for the coming Coolify ${branch%.x}. Not for production."
+              notes="$(scripts/change.sh --notes)"
+              if [ -n "$notes" ]; then
+                # The sections are "### " in CHANGELOG.md, and "## " in a release, as Coolify's.
+                printf '\nIt has these changes, which no release has yet:\n\n%s\n' "$notes" | sed 's/^### /## /'
+              fi
+            } > release-notes.md
+            exit 0
+          fi
+          cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [ "$cargo_version" != "$version" ]; then
+            echo "::error::The tag is $TAG, but Cargo.toml has version $cargo_version"
+            exit 1
+          fi
+          # CHANGELOG.md has a dated section for the version (not "(Unreleased)").
+          heading="$(awk -v h="## $version (" 'index($0, h) == 1 { print; exit }' CHANGELOG.md)"
+          if [ -z "$heading" ] || [ "$heading" = "## $version (Unreleased)" ]; then
+            echo "::error::CHANGELOG.md has no dated \"## $version (date)\" section"
+            exit 1
+          fi
+          # That section is the text of the release, with "## " sections, as Coolify's.
+          awk -v h="## $version (" '
+            index($0, h) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { sub(/^### /, "## "); print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+      # The Tests and checks workflow of this commit, from a push to its branch, passes every check: the same
+      # workflow file on the same code, so the release doesn't run it a second time.
+      # scripts/release.sh pushes the commit and the tag together, so that run can still be
+      # starting or running: wait for it.
+      - name: Wait for the CI run of the commit
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.tag.outputs.branch }}
+        run: |
+          run=""
+          for _ in 1 2 3 4 5 6; do
+            run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=$BRANCH&event=push" \
+              --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0].id // empty')"
+            [ -z "$run" ] || break
+            sleep 10
+          done
+          if [ -n "$run" ] && gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null; then
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+            echo "CI passed on $BRANCH for $GITHUB_SHA, so the release doesn't run it again." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+
+  ci:
+    needs: plan
+    if: ${{ needs.plan.outputs.tested != 'true' }}
+    permissions:
+      contents: read
+    uses: $/.github/workflows/ci.yml
+
+  package:
+    name: Package (${{ matrix.asset }})
+    permissions:
+      contents: read
+    needs: [plan, ci]
+    # After the Tests and checks workflow, or without it when it passed on main.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.ci.result) }}
+    strategy:
+      matrix:
+        include:
+          # Linux builds are static (musl), so they run on any distribution.
+          - {os: ubuntu-24.04, target: x86_64-unknown-linux-musl, asset: linux_amd64}
+          - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, asset: linux_arm64}
+          - {os: macos-26-intel, target: x86_64-apple-darwin, asset: darwin_amd64}
+          - {os: macos-26, target: aarch64-apple-darwin, asset: darwin_arm64}
+          # A static C runtime, so Windows needs no Visual C++ redistributable.
+          - {os: windows-2025, target: x86_64-pc-windows-msvc, asset: windows_amd64, rustflags: -C target-feature=+crt-static}
+          - {os: windows-11-arm, target: aarch64-pc-windows-msvc, asset: windows_arm64, rustflags: -C target-feature=+crt-static}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      TARGET: ${{ matrix.target }}
+      ASSET: ${{ matrix.asset }}
+      RUSTFLAGS: ${{ matrix.rustflags }}
+      # The oldest macOS the binaries run on, whatever the build machine
+      # runs. Only Apple targets read it.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      # coolify update and its signature check use the releases of this repository.
+      COOLIFY_RELEASE_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup target add "$TARGET"
+      # A build of a version branch gets the version of its tag here.
+      - if: ${{ contains(github.ref_name, '-v') }}
+        run: .github/scripts/set-version.sh "${GITHUB_REF_NAME#v}"
+      - if: ${{ endsWith(matrix.target, '-musl') }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+      - run: cargo build --release --locked --target "$TARGET"
+      - name: Package and test the archived binary
+        run: |
+          mkdir dist smoke
+          version=${GITHUB_REF_NAME#v}
+          dir="target/$TARGET/release"
+          binary=coolify
+          if [[ "$ASSET" == windows_* ]]; then
+            binary=coolify.exe
+          fi
+          if [[ "$TARGET" == *-musl ]]; then
+            info=$(file "$dir/$binary")
+            echo "$info"
+            [[ "$info" == *static* ]]
+          fi
+          test "$("$dir/$binary" version)" = "$version"
+          base="coolify_${version}_${ASSET}"
+          if [[ "$ASSET" == windows_* ]]; then
+            archive="dist/$base.zip"
+            (cd "$dir" && 7z a -tzip "../../../$archive" "$binary")
+            7z x "$archive" -osmoke
+          else
+            archive="dist/$base.tar.gz"
+            tar -czf "$archive" -C "$dir" "$binary"
+            tar -xzf "$archive" -C smoke
+          fi
+          test "$(smoke/$binary version)" = "$version"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: package-${{ matrix.asset }}
+          path: dist/*
+          if-no-files-found: error
+
+  sbom:
+    name: SBOM
+    permissions:
+      contents: read
+    needs: [plan, ci]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.ci.result) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Update the version and the SHA-256 of its x86_64 musl archive together.
+      CYCLONEDX_VERSION: 0.5.10
+      CYCLONEDX_SHA256: 528be9dd99ae522c3ee14fb881fd0cbf51767e8f12b74248f437e6a66b1a3c1b
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cargo-cyclonedx
+        run: |
+          name=cargo-cyclonedx-x86_64-unknown-linux-musl
+          curl -qfsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/$name.tar.xz" \
+            "https://github.com/CycloneDX/cyclonedx-rust-cargo/releases/download/cargo-cyclonedx-${CYCLONEDX_VERSION}/$name.tar.xz"
+          echo "${CYCLONEDX_SHA256}  $RUNNER_TEMP/$name.tar.xz" | sha256sum --check --strict
+          tar -xJf "$RUNNER_TEMP/$name.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - if: ${{ contains(github.ref_name, '-v') }}
+        run: .github/scripts/set-version.sh "${GITHUB_REF_NAME#v}"
+      - name: Generate the SBOM
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          cp Cargo.lock "$RUNNER_TEMP/Cargo.lock"
+          cargo cyclonedx --format json --spec-version 1.5 --target all \
+            --override-filename "coolify_${version}_sbom.cdx"
+          mkdir dist
+          mv "coolify_${version}_sbom.cdx.json" dist/
+          # cargo-cyclonedx must not change the dependencies.
+          cmp Cargo.lock "$RUNNER_TEMP/Cargo.lock"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: package-sbom
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [package, sbom]
+    # Its own condition: a skipped CI job before it would skip it too.
+    if: ${{ !cancelled() && needs.package.result == 'success' && needs.sbom.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Add required reviewers to this environment in the repository settings
+    # to make each release wait for approval.
+    environment: release
+    permissions:
+      contents: write # create the GitHub release and upload its assets
+      attestations: write # store the build provenance attestations
+      id-token: write # get the OIDC token that signs the attestations and checksums.txt
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: Generate checksums
+        working-directory: dist
+        run: sha256sum ./*.tar.gz ./*.zip ./*.cdx.json | sed 's| \./| |' > checksums.txt
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-path: dist/*
+      # Keyless signature of checksums.txt: cosign signs with this job's
+      # GitHub identity token, so there is no key to keep. The install
+      # scripts and `coolify update` check it when cosign is installed.
+      - uses: sigstore/cosign-installer@v4.1.3
+        with:
+          cosign-release: v3.1.4
+      - name: Sign checksums.txt
+        working-directory: dist
+        run: |
+          cosign sign-blob --yes --bundle checksums.txt.sigstore.json checksums.txt
+          # Check it the way the install scripts do, so a release never
+          # ships a signature that they would refuse.
+          cosign verify-blob --bundle checksums.txt.sigstore.json \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            checksums.txt
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release-notes
+          path: notes
+      - name: Publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); fi
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes/release-notes.md "${flags[@]}"
+
+  homebrew:
+    name: Homebrew formula
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Write the formula from the published checksums.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern checksums.txt --dir "$RUNNER_TEMP"
+          .github/scripts/homebrew-formula.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/checksums.txt" > coolify-cli.rb
+          ruby -c coolify-cli.rb
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: homebrew-formula
+          path: coolify-cli.rb
+          if-no-files-found: error
+      # Off: the tap still installs the Go CLI (v1), and this step would replace it with v2.
+      # To turn it on, add the secret HOMEBREW_TAP_GITHUB_TOKEN (contents: write on the tap)
+      # and remove `false &&`. Only stable releases go to the tap.
+      - name: Update the tap
+        if: ${{ false && !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          FORMULA: repos/coollabsio/homebrew-coolify-cli/contents/Formula/coolify-cli.rb
+        run: |
+          sha=$(gh api "$FORMULA" --jq .sha)
+          gh api --method PUT "$FORMULA" -f message="coolify-cli ${GITHUB_REF_NAME#v}" \
+            -f content="$(base64 -w0 coolify-cli.rb)" -f sha="$sha"
+
+  image:
+    name: Container image
+    # Runs only after the approved publish job.
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push the image to GHCR
+      attestations: write # store the image provenance attestation
+      id-token: write # get the OIDC token that signs the attestation
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: package-linux_*
+          path: dist
+          merge-multiple: true
+      - name: Prepare the build context and tags
+        id: meta
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for arch in amd64 arm64; do
+            mkdir -p "context/linux_$arch"
+            tar -xzf "dist/coolify_${version}_linux_$arch.tar.gz" -C "context/linux_$arch"
+          done
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tags="$image:$version"
+          # `latest` moves only on stable releases, and the line (`v4.8`, `v5`) on each build of its branch.
+          if [[ "$version" != *-* ]]; then tags+=$'\n'"$image:latest"; fi
+          if [[ "$version" =~ -(v[0-9]+(\.[0-9]+)?)\.[0-9]{8}\. ]]; then tags+=$'\n'"$image:${BASH_REMATCH[1]}"; fi
+          {
+            echo "image=$image"
+            echo "version=$version"
+            echo "tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4.4.1
+      - name: Test the image
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          docker buildx build --platform linux/amd64 --load --tag coolify:test \
+            --file docker/Dockerfile context
+          test "$(docker run --rm coolify:test version)" = "$VERSION"
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: push
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: context
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          # GitHub attestations below replace BuildKit's own provenance.
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=coolify
+            org.opencontainers.image.description=Command-line interface for Coolify
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Check both platforms
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}@${{ steps.push.outputs.digest }}
+        run: |
+          platforms=$(docker buildx imagetools inspect "$IMAGE" --format '{{range .Manifest.Manifests}}{{.Platform.OS}}/{{.Platform.Architecture}} {{end}}')
+          echo "$platforms"
+          [[ "$platforms" == *linux/amd64* && "$platforms" == *linux/arm64* ]]

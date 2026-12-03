@@ -1,158 +1,79 @@
-# Coolify CLI - llms.txt
+# Coolify CLI
 
-> Quick AI/LLM instructions for the Coolify CLI.
+> The command-line interface of Coolify, a self-hostable platform for
+> applications, databases, and services. This is version 2.
 > Source: https://github.com/coollabsio/coolify-cli
-> API Spec: https://github.com/coollabsio/coolify/blob/v4.x/openapi.json
 
-## Operating Rules
+## Rules for agents
 
-- Prefer `--format json` for automation and parsing.
-- Use Coolify UUIDs for resources; do not use internal numeric IDs.
-- Team commands are the exception: they use numeric team IDs.
-- Authenticate with a saved context when possible; use `--token` only for overrides.
-- Use `llms-full.txt` for the exhaustive command/flag catalog.
+- Use `--format json` to read output. Data goes to stdout; errors go to
+  stderr as `{"error":{"kind":"…","message":"…","hint":"…"}}`.
+  Argument errors (exit 2) use kind `usage`. A warning is
+  `{"warning":{…}}` on stderr; the command still worked.
+- Exit codes: 0 success, 1 API error, 2 usage, 3 config, 4 token rejected,
+  5 not found, 6 network, 130 stopped.
+- Resources are named by UUID or by name (`app get shop`); deployments
+  by UUID only. Two resources with one name: exit 3 with their UUIDs.
+  Teams and Git apps also take numeric IDs.
+- A deployment command exits when the deployment is queued. Add `--wait`
+  to exit when it ends: 0 finished, 1 failed or cancelled (`--timeout
+  SECONDS` caps the wait).
+- Without a terminal, nothing asks: a missing value is a usage error, and
+  anything that can't be undone needs `--yes`.
+- Pass secrets on stdin (`--token -`, `--value -`, `--password-stdin`),
+  not as arguments. Secrets in output show as `********` unless `-s`.
+- `coolify api PATH` sends any request to the API (like `gh api`), for
+  endpoints that have no command.
+- A flag shown as `--flag[=<BOOL>]` takes its value only after `=`:
+  `--flag` means true, `--flag=false` turns it off.
 
-## Installation
+## Install
 
-```bash
-# Linux/macOS (recommended)
-curl -fsSL https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.sh | bash
+- Linux and macOS: `curl -fsSL https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.sh | sh`
+- Windows: `irm https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.ps1 | iex`
 
-# Homebrew (macOS/Linux)
-brew install coollabsio/coolify-cli/coolify-cli
+## Connect
 
-# Windows (PowerShell)
-irm https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.ps1 | iex
+- `coolify context add --url URL --token - --name NAME` (token on stdin),
+  or set `COOLIFY_URL` and `COOLIFY_TOKEN`.
+- `coolify context verify` checks the address and the token.
+- Commands that talk to Coolify take `--context NAME` to use another saved
+  context, `--token -` to use another token for this command only (first
+  line of stdin), and `--insecure` to allow a plain http:// `COOLIFY_URL`.
+- Tokens are made in Coolify at `/security/api-tokens`.
 
-# Go install
-go install github.com/coollabsio/coolify-cli/coolify@latest
-```
+## Commands
 
-## Authentication
+- `coolify context`: Manage local Coolify contexts
+- `coolify project`: Manage projects and their environments
+- `coolify app`: Manage applications
+- `coolify deploy`: Deploy resources by UUID, name, or tag, and follow deployments
+- `coolify service`: Manage services: one-click services and Docker Compose services
+- `coolify database`: Manage standalone databases
+- `coolify resource`: List every resource: applications, services, and databases
+- `coolify teams`: Show teams and their members
+- `coolify private-key`: Manage the private keys that Coolify connects to servers and Git with
+- `coolify cloud-token`: Manage the API tokens of cloud providers, such as Hetzner and Vultr
+- `coolify integration-token`: Manage integration tokens: Cloudflare for DNS, and Doppler, Infisical, or Vault for secrets
+- `coolify s3`: Manage S3 and other backup storages (SFTP, FTPS)
+- `coolify cloud-init`: Manage cloud-init scripts for new cloud servers
+- `coolify github`: Manage the GitHub Apps that read private repositories
+- `coolify gitlab`: Manage the GitLab apps that read private repositories
+- `coolify gitea`: List the Gitea apps that read private repositories
+- `coolify tag`: Manage the team's tags
+- `coolify shared-env`: Manage shared variables of the team, a project, an environment, or a server
+- `coolify notification`: Manage notification channels: email, Discord, Slack, Telegram, Pushover, and webhooks
+- `coolify settings`: Manage instance settings
+- `coolify audit`: Show the team's audit log
+- `coolify mcp`: Turn the MCP server of the instance on or off
+- `coolify vulnerabilities`: Show vulnerabilities that image scanning found
+- `coolify dns`: Manage DNS records at Cloudflare for the domains of resources
+- `coolify server`: Manage the servers that Coolify deploys to
+- `coolify destination`: Manage destinations: the Docker networks that resources deploy into
+- `coolify api`: Send a request to any Coolify API endpoint and print the answer
+- `coolify style`: Choose how the CLI looks at a terminal. Without a name, pick one from a list with a preview
+- `coolify update`: Update the CLI to the latest release, or to VERSION. It checks the download against the release's SHA-256 checksums first
+- `coolify version`: Print the CLI version
+- `coolify completion`: Print a shell completion script
 
-1. Get an API token from your Coolify dashboard at `/security/api-tokens`
-2. For Coolify Cloud: `coolify context set-token cloud <token>`
-3. For self-hosted: `coolify context add -d <context_name> <url> <token>`
-4. Switch contexts with `coolify context use <context_name>`
-
-## Configuration
-
-Config file location:
-- Linux/macOS: `~/.config/coolify/config.json`
-- Windows: `%APPDATA%\coolify\config.json`
-
-Supports multiple contexts (instances) with `coolify context` commands.
-
-## Output Formats
-
-All commands support `--format` flag:
-- `table` (default) - human-readable tabular output
-- `json` - compact JSON for scripting
-- `pretty` - indented JSON for debugging
-
-## Global Flags
-
-- `--context <name>` - use a specific saved context
-- `--token <token>` - override token from config
-- `--format table|json|pretty` - choose output format
-- `--show-sensitive` - reveal sensitive values in every output format
-- `--debug` - enable debug output
-
-## Common Workflows
-
-### Contexts
-
-```bash
-coolify context list
-coolify context verify
-coolify context version
-coolify context use prod
-```
-
-### Inventory
-
-```bash
-coolify server list
-coolify project list
-coolify resource list
-coolify app list
-coolify service list
-coolify database list
-```
-
-### Applications
-
-```bash
-coolify app get <uuid>
-coolify app start <uuid>
-coolify app stop <uuid>
-coolify app restart <uuid>
-coolify app logs <uuid> --show-timestamps
-coolify app logs <uuid> --service web --follow
-coolify app move <uuid> --environment-uuid <uuid>
-coolify app tag add <uuid> production
-coolify app deployments list <app-uuid>
-coolify app deployments logs <app-uuid> --follow
-coolify app update <uuid> --compose-domain api=https://api.example.com --compose-domain admin=https://admin.example.com,https://admin2.example.com
-```
-
-### Environment Variables
-
-```bash
-coolify app env list <app-uuid>
-coolify app env create <app-uuid> --key API_KEY --value secret123
-coolify app env update <app-uuid> <env-uuid-or-key> --value new-secret
-coolify app env sync <app-uuid> --file .env.production --build-time --preview
-```
-
-### Deployments
-
-```bash
-coolify deploy ./dist
-coolify deploy list
-coolify deploy name my-application
-coolify deploy batch api,worker,frontend --force
-coolify deploy cancel <deployment-uuid>
-```
-
-### Databases and Services
-
-```bash
-coolify database get <uuid>
-coolify database create postgresql --server-uuid <uuid> --project-uuid <uuid> --environment-name production
-coolify database logs <uuid> --show-timestamps
-coolify database move <uuid> --environment-uuid <uuid>
-coolify database backup list <database-uuid>
-coolify service get <uuid>
-coolify service create <type> --project-uuid <uuid> --server-uuid <uuid> --instant-deploy
-coolify service logs <uuid> --sub-service-name <name> --show-timestamps
-coolify service application list <service-uuid>
-coolify service application restart <service-uuid> <application-uuid>
-coolify service database list <service-uuid>
-coolify service database restart <service-uuid> <database-uuid>
-```
-
-### Tags, Destinations, and Cloud Providers
-
-```bash
-coolify tag list
-coolify destination list --server <server-uuid>
-coolify cloud-token create --provider hetzner --name production --provider-token <token>
-coolify cloud-token validate <uuid>
-coolify server hetzner locations <cloud-token-uuid>
-coolify server hetzner create --cloud-token <uuid> --location <location> --server-type <type> --image <id>
-coolify server hostinger catalog <cloud-token-uuid>
-coolify server hostinger create --cloud-token <uuid> --item-id <price-id> --data-center-id <id> --template-id <id> --private-key <uuid>
-```
-
-## Common Aliases
-
-- `coolify app` | `coolify apps` | `coolify application` | `coolify applications`
-- `coolify service` | `coolify services` | `coolify svc`
-- `coolify database` | `coolify databases` | `coolify db` | `coolify dbs`
-- `coolify teams` | `coolify team`
-
-## Full Reference
-
-- Full command and parameter catalog: ./llms-full.txt
-- Regenerate docs: `go run ./coolify docs llms`
+Every command and flag: llms-full.txt.
