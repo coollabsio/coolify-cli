@@ -278,3 +278,59 @@ fn a_choice_that_the_cli_cant_make_is_an_error() {
         stderr(&out)
     );
 }
+
+/// A target from `COOLIFY_URL` is no saved context: the link names none,
+/// so the other commands in the folder keep their own context.
+#[test]
+fn a_target_from_the_environment_links_no_context() {
+    let deployed = br#"{"deployment_uuid":"d4"}"#;
+    let (url, requests) = serve_requests(
+        vec![
+            (
+                "POST /api/v1/applications/archive/uploads",
+                response("200 OK", UPLOADED),
+            ),
+            (
+                "POST /api/v1/applications/a1/archive",
+                response("201 Created", deployed),
+            ),
+        ],
+        2,
+    );
+    let f = Fixture::new("https://two.invalid");
+    let work = work();
+    let run = |args: &[&str], vars: &[(&str, &str)]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_coolify"))
+            .args(args)
+            .current_dir(work.path())
+            .env("HOME", f.home.path())
+            .env("APPDATA", f.home.path())
+            .env_remove("COOLIFY_URL")
+            .env_remove("COOLIFY_TOKEN")
+            .envs(vars.iter().copied())
+            .output()
+            .unwrap()
+    };
+    let vars = [
+        ("COOLIFY_URL", url.as_str()),
+        ("COOLIFY_TOKEN", "env-secret"),
+    ];
+    // A link of an earlier deploy with the same variables.
+    fs::write(
+        work.path().join(".coolify.json"),
+        r#"{"application_uuid":"a1"}"#,
+    )
+    .unwrap();
+    let out = run(&["deploy", "site"], &vars);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stdout(&out), "d4\n");
+    requests.join().unwrap();
+    assert_eq!(link(work.path()), json!({"application_uuid":"a1"}));
+
+    // Without the variables, the folder has the active context.
+    let out = run(&["context", "current", "--format", "json"], &[]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let target: Value = serde_json::from_str(&stdout(&out)).unwrap();
+    assert_eq!(target["source"], "default");
+    assert_eq!(target["name"], "first");
+}

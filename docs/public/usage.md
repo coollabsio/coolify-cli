@@ -121,7 +121,7 @@ coolify app deployments logs UUID --follow
 
 A deployment command ends when Coolify has queued the deployment. `--wait` (on `deploy uuid`, `name`, `batch`, `tag`, and `app deploy`, `start`, and `restart`) checks each deployment every two seconds until it ends. It exits with 0 when all finished, and with 1 when one failed or was cancelled; the error names the build log command. `--timeout SECONDS` stops the wait with exit code 1, and the deployment goes on.
 
-`deploy FOLDER` packs the folder and deploys it as a static site. It skips `node_modules` and hidden files and folders, except `.well-known`, and refuses symlinks. Put `index.html` at the root of the folder. The first deploy creates the application on the only usable server and in the only project (else give `--server` and `--project`), and writes `.coolify.json` in the current folder. Later deploys from that folder, with the same context, update that application. `--app UUID` deploys to another one, and `--no-link` writes no link file.
+`deploy FOLDER` packs the folder and deploys it as a static site. It skips `node_modules` and hidden files and folders, except `.well-known`, and refuses symlinks. Put `index.html` at the root of the folder. The first deploy creates the application on the only usable server and in the only project (else give `--server` and `--project`), and writes `.coolify.json` in the current folder. Later deploys from that folder, with the same context, update that application. `--app UUID` deploys to another one, and `--no-link` writes no link file. With `COOLIFY_URL` and `COOLIFY_TOKEN`, the link file names no context, so only deploys with these variables use it, and the other commands in the folder keep their context.
 
 ## coolify.json
 

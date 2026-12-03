@@ -761,6 +761,13 @@ fn run(
 /// `--context`, then `COOLIFY_URL` with `COOLIFY_TOKEN`, then the active
 /// context. `--token` replaces the token of each, as in v1.
 fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
+    let (client, label, _) = connect(args)?;
+    Ok((client, label))
+}
+
+/// `client`, and where the target came from: "explicit", "environment",
+/// "folder", or "default".
+fn connect(args: &ApiArgs) -> error::Result<(api::Client, String, &'static str)> {
     let (row, source) = target(args)?;
     let saved = source != "environment";
     if saved
@@ -770,7 +777,7 @@ fn client(args: &ApiArgs) -> error::Result<(api::Client, String)> {
         context::warn_unencrypted(ui);
     }
     let client = api::Client::new(&row.fqdn, row.token.as_deref(), saved || args.insecure)?;
-    Ok((client, row.name))
+    Ok((client, row.name, source))
 }
 
 fn target(args: &ApiArgs) -> error::Result<(config::Instance, &'static str)> {
