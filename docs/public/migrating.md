@@ -78,6 +78,8 @@ coolify server remove UUID --yes
 
 A new context address without a scheme gets `https://`, and a trailing slash is removed.
 
+New: a `.coolify.json` file (`{"context": "production"}`) in a folder or above it chooses the context of the commands in it, after `--context` and `COOLIFY_URL` with `COOLIFY_TOKEN`, and before the active context. A file that names a context you don't have is an error. `context current` shows the file. Asked for in coollabsio/coolify-cli#58.
+
 ## Servers
 
 - `server list`, `get`, `add`, `update`, `remove`, `validate`, and `domains` keep their names and arguments.

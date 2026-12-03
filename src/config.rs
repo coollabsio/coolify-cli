@@ -18,6 +18,42 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
+/// The file that names the context of a folder and of the folders in it
+/// (`{"context": "production"}`). `deploy FOLDER` writes it too.
+pub const FOLDER_FILE: &str = ".coolify.json";
+
+/// The context that the nearest `.coolify.json` names, from `dir` up, and
+/// the path of that file. The nearest file wins, also when it names no
+/// context. A file that the CLI can't read is an error: a silent fallback
+/// could send a command to the wrong Coolify.
+pub fn folder_context(dir: &Path) -> Result<Option<(PathBuf, String)>> {
+    use std::io::Read;
+    let Some(path) = dir
+        .ancestors()
+        .map(|dir| dir.join(FOLDER_FILE))
+        .find(|path| path.is_file())
+    else {
+        return Ok(None);
+    };
+    let unreadable = |cause: String| {
+        Error::config(format!("Couldn't read {}.", path.display()))
+            .hint("It names the context of this folder: fix it, or remove it.")
+            .cause(cause)
+    };
+    let mut text = String::new();
+    File::open(&path)
+        .and_then(|file| file.take(1 << 16).read_to_string(&mut text))
+        .map_err(|e| unreadable(e.to_string()))?;
+    let value: Value = serde_json::from_str(&text).map_err(|e| unreadable(e.to_string()))?;
+    match value.get("context") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(name)) if !name.trim().is_empty() => Ok(Some((path, name.clone()))),
+        Some(_) => Err(unreadable(
+            "\"context\" isn't the name of a context.".to_owned(),
+        )),
+    }
+}
+
 pub fn path() -> Result<PathBuf> {
     #[cfg(windows)]
     let base = env::var_os("APPDATA").map(PathBuf::from).or_else(|| {
