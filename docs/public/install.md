@@ -5,13 +5,13 @@
 Linux and macOS:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.ps1 | iex
 ```
 
 The scripts download a release from GitHub and install it only if its SHA-256 matches the release's `checksums.txt`. They never ask for administrator rights:
@@ -23,19 +23,17 @@ The default is the latest stable release, or the newest pre-release if there is 
 
 ## Check a download
 
-Each release is signed without a stored key ([Sigstore](https://www.sigstore.dev) keyless signing): the release workflow signs `checksums.txt` with its GitHub identity. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the install scripts and `coolify update` check that signature, and stop if it isn't valid. Without cosign they check the SHA-256 only and say so. To insist on the signature, set `COOLIFY_REQUIRE_SIGNATURE=1` for the scripts, or use `coolify update --require-signature`. Only 0.1.0-alpha.1 has no signature.
+Each release is signed without a stored key ([Sigstore](https://www.sigstore.dev) keyless signing): the release workflow signs `checksums.txt` with its GitHub identity. When [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, the install scripts and `coolify update` check that signature, and stop if it isn't valid. Without cosign they check the SHA-256 only and say so. To insist on the signature, set `COOLIFY_REQUIRE_SIGNATURE=1` for the scripts, or use `coolify update --require-signature`.
 
 To check a download by hand:
 
 ```sh
 cosign verify-blob --bundle checksums.txt.sigstore.json \
-  --certificate-identity https://github.com/ShadowsWorkshop/coolify-cli-v2/.github/workflows/release.yml@refs/tags/vVERSION \
+  --certificate-identity https://github.com/coollabsio/coolify-cli/.github/workflows/release.yml@refs/tags/vVERSION \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
 ```
 
-Each archive also has a GitHub build attestation: `gh attestation verify <archive> --repo ShadowsWorkshop/coolify-cli-v2`.
-
-The repository was `ShadowArcanist/coolify-cli-v2` before. For 0.1.0-alpha.4 and older, use that name in `--certificate-identity` and `--repo`. The install scripts and `coolify update` accept both.
+Each archive also has a GitHub build attestation: `gh attestation verify <archive> --repo coollabsio/coolify-cli`.
 
 ## Update
 
@@ -45,11 +43,11 @@ To find the latest release, `coolify update` asks the GitHub API. GitHub allows 
 
 ## Docker image
 
-Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/shadowsworkshop/coolify-cli-v2`. Tags: the exact version on every release, and `latest` on stable releases only. Test builds for Coolify v5 have the tag `v5`. The image has only the static binary, runs as UID 65532, and has a GitHub build provenance attestation. The images of 0.1.0-alpha.4 and older are at `ghcr.io/shadowarcanist/coolify-cli-v2`.
+Each release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/coollabsio/coolify-cli`. Tags: the exact version on every release, and `latest` on stable releases only. Test builds for Coolify v5 have the tag `v5`. The image has only the static binary, runs as UID 65532, and has a GitHub build provenance attestation.
 
 ```sh
 docker run --rm -e COOLIFY_URL -e COOLIFY_TOKEN \
-  ghcr.io/shadowsworkshop/coolify-cli-v2:2.0.0-beta.1 project list
+  ghcr.io/coollabsio/coolify-cli:2.0.0-beta.1 project list
 ```
 
 To use saved contexts, mount the config folder at `/home/coolify/.config/coolify`. See [examples](../../examples/) for Compose, a Dockerfile, and CI.

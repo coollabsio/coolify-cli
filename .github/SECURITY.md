@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The Rust CLI is in its pre-release phase. Only the latest release gets security fixes. The Go CLI on the `legacy` branch gets no fixes.
+Only the latest release gets security fixes. Version 1 gets no fixes.
 
 ## Report a vulnerability
 

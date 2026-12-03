@@ -43,7 +43,7 @@ This page is for the team. It tells how a change gets to users: change files, re
 > [!NOTE]
 > Until 2.0.0, every release is a pre-release, so GitHub shows no release in the sidebar of
 > the repository, only tags. The releases are on the
-> [Releases page](https://github.com/ShadowsWorkshop/coolify-cli-v2/releases). 2.0.0 becomes
+> [Releases page](https://github.com/coollabsio/coolify-cli/releases). 2.0.0 becomes
 > "Latest".
 
 ## Change files
@@ -101,7 +101,7 @@ A release needs a clean tree on `main`, equal to `origin/main`, and at least one
      the signature again;
    - publishes the GitHub release with the changelog section as its text, and build
      provenance attestations;
-   - builds and pushes the container image: `ghcr.io/shadowsworkshop/coolify-cli-v2:VERSION`,
+   - builds and pushes the container image: `ghcr.io/coollabsio/coolify-cli:VERSION`,
      and `:latest` for a stable release.
 4. Check the release: install it with `scripts/install.sh --version 2.0.0-beta.2`, and update
    to it with `coolify update` from the release before.
@@ -159,9 +159,9 @@ line (`:v4.8`, `:v5`) to it. Its text is the change files of the branch.
 - Builds are for testers. Install one by its version:
 
   ```sh
-  curl -fsSL https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.sh \
+  curl -fsSL https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.sh \
     | sh -s -- --version 2.1.0-v4.8.20261202.1
-  docker run --rm ghcr.io/shadowsworkshop/coolify-cli-v2:v4.8 version
+  docker run --rm ghcr.io/coollabsio/coolify-cli:v4.8 version
   ```
 
 - `coolify update` of a build installs the newest build of its branch. A release of `main`
@@ -212,13 +212,10 @@ find every version branch; they need no change.
 **A new patch** (v4.7.11) replaces the patch of its minor version in the matrix. For the
 oldest minor version, `MINIMUM` moves with it.
 
-## When the repository moves
+## The repository name
 
-The repository is `ShadowsWorkshop/coolify-cli-v2`. Its name is in the install scripts, in
-`coolify update` (the download address, and the workflow identity of the signature), in the
-container image name, and in the docs. All of them change together when the repository moves.
-
-It moved once, from `ShadowArcanist/coolify-cli-v2`. GitHub sends the old addresses to the new
-one, but the signatures of 0.1.0-alpha.4 and older have the identity of the old repository. So
-the install scripts and `coolify update` accept a signature of either repository (`OLD_REPO`).
-The images of 0.1.0-alpha.4 and older stay at `ghcr.io/shadowarcanist/coolify-cli-v2`.
+The repository is `coollabsio/coolify-cli`. Its name is in the install scripts, in
+`coolify update` (`REPO` in `src/update.rs`: the download address, and the workflow identity of
+the signature), in the docs, and in the examples. The workflows use the repository they run
+in: the release build and the update test set `COOLIFY_RELEASE_REPO` to it, so a build of a
+fork updates from the releases of the fork, and the image name comes from it too.
