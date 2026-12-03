@@ -1,0 +1,51 @@
+name: Bug report
+description: The CLI does something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove tokens, passwords, and addresses that you want to keep private before you post.
+  - type: input
+    id: cli-version
+    attributes:
+      label: CLI version
+      description: The output of `coolify version`.
+      placeholder: 2.0.0-beta.1
+    validations:
+      required: true
+  - type: input
+    id: coolify-version
+    attributes:
+      label: Coolify version
+      description: The output of `coolify context version`.
+      placeholder: 4.7.10
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15 (ARM64)
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The command that you ran.
+      render: sh
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The output of the command with `--verbose`.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true

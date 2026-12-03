@@ -1,0 +1,3 @@
+# Check out every text file with LF, also on Windows: tests compare
+# files byte for byte (src/ui/style/snapshot.txt).
+* text=auto eol=lf

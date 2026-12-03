@@ -1,0 +1,334 @@
+name: Tests and checks
+
+# Every check of the repository, as jobs of one workflow: format and lint, the tests on
+# three systems, the workflows and scripts, the dependencies, the fuzz tests, and the live
+# tests against a real Coolify. The release workflow calls this workflow before it publishes.
+on:
+  pull_request:
+    branches: [main, 'v[0-9]+.x', 'v[0-9]+.[0-9]+.x']
+  push:
+    branches: [main, 'v[0-9]+.x', 'v[0-9]+.[0-9]+.x']
+  workflow_dispatch:
+  workflow_call:
+
+# No permission by default: each job names what it needs.
+permissions: {}
+
+# No job reads or writes the Actions cache, so a poisoned entry can't reach a build.
+cache-mode: none
+
+# A newer push replaces the run of an older one, which frees its runners:
+# macOS runners are few.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+# Each build here starts from nothing: incremental files and debug info only cost time and
+# disk. A panic still names its file and line.
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  check:
+    name: Format and lint
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+
+  # The tests, the install script of the system against a release that the job packs from its
+  # own build, and `coolify update` against the real releases. One job for all, so each system
+  # builds once.
+  test:
+    name: Test (${{ matrix.os }})
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-24.04, asset: linux_amd64}
+          - {os: macos-26, asset: darwin_arm64}
+          - {os: windows-2025, asset: windows_amd64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      ASSET: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # Every test file runs, also after a failure, and the run page gets a summary. Not the
+      # live tests: without a Coolify they only skip, and the live jobs and clippy build them.
+      # Each test file is a binary of its own, and linking is slow on Windows.
+      - name: Run the tests
+        run: |
+          tests=()
+          for file in tests/*.rs; do
+            name="$(basename "$file" .rs)"
+            [[ "$name" == live_* ]] || tests+=(--test "$name")
+          done
+          .github/scripts/run-tests.sh "Tests on $RUNNER_OS" \
+            cargo test --locked --bins "${tests[@]}" --no-fail-fast
+      # Package the build like the release workflow, with a good and a bad
+      # checksums.txt, so the test covers the real download path.
+      - name: Make test releases
+        shell: bash
+        run: |
+          version=$(cargo pkgid | sed 's/.*[@#]//')
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/good" "$RUNNER_TEMP/bad"
+          if [[ "$ASSET" == windows_* ]]; then
+            archive="coolify_${version}_$ASSET.zip"
+            pwsh -NoProfile -Command "Compress-Archive -Path target/debug/coolify.exe -DestinationPath '$RUNNER_TEMP/good/$archive'"
+          else
+            archive="coolify_${version}_$ASSET.tar.gz"
+            tar -czf "$RUNNER_TEMP/good/$archive" -C target/debug coolify
+          fi
+          cp "$RUNNER_TEMP/good/$archive" "$RUNNER_TEMP/bad/"
+          hash=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$RUNNER_TEMP/good/$archive")
+          echo "$hash  $archive" > "$RUNNER_TEMP/good/checksums.txt"
+          echo "$(printf '0%.0s' {1..64})  $archive" > "$RUNNER_TEMP/bad/checksums.txt"
+      - name: Test install.sh
+        if: ${{ runner.os != 'Windows' }}
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP" &
+          sleep 2
+          export COOLIFY_VERSION="$VERSION"
+          COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/good sh scripts/install.sh --dir "$RUNNER_TEMP/bin"
+          test "$("$RUNNER_TEMP/bin/coolify" version)" = "$VERSION"
+          # Run it again to replace the installed binary, with another coolify first in PATH.
+          mkdir "$RUNNER_TEMP/old" && cp target/debug/coolify "$RUNNER_TEMP/old/"
+          out=$(PATH="$RUNNER_TEMP/old:$PATH" COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/good \
+            sh scripts/install.sh --dir "$RUNNER_TEMP/bin" 2>&1)
+          echo "$out"
+          [[ "$out" == *"warning: coolify runs $RUNNER_TEMP/old/coolify,"* ]]
+          if COOLIFY_DOWNLOAD_URL=http://127.0.0.1:8765/bad sh scripts/install.sh --dir "$RUNNER_TEMP/badbin"; then
+            echo "a bad checksum must fail"; exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/badbin/coolify"
+      - name: Test install.ps1
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          $server = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory',$env:RUNNER_TEMP -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          try {
+            $env:COOLIFY_VERSION = $env:VERSION
+            $env:COOLIFY_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'bin'
+            $env:COOLIFY_DOWNLOAD_URL = 'http://127.0.0.1:8765/good'
+            Get-Content -Raw scripts/install.ps1 | Invoke-Expression
+            $installed = (& (Join-Path $env:COOLIFY_INSTALL_DIR 'coolify.exe') version | Out-String).Trim()
+            if ($installed -ne $env:VERSION) { throw "installed $installed, expected $env:VERSION" }
+            # Run it again to replace the installed binary, with another coolify first in PATH.
+            $old = Join-Path $env:RUNNER_TEMP 'old'
+            New-Item -ItemType Directory -Path $old | Out-Null
+            Copy-Item target/debug/coolify.exe $old
+            $path = $env:Path
+            $env:Path = "$old;$env:Path"
+            $out = Get-Content -Raw scripts/install.ps1 | Invoke-Expression 6>&1 | Out-String
+            $env:Path = $path
+            Write-Host $out
+            if (-not $out.Contains("coolify runs $old\coolify.exe,")) { throw 'no warning about the other coolify in PATH' }
+            $env:COOLIFY_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'badbin'
+            $env:COOLIFY_DOWNLOAD_URL = 'http://127.0.0.1:8765/bad'
+            $failed = $false
+            try { Get-Content -Raw scripts/install.ps1 | Invoke-Expression } catch { $failed = $true; Write-Host $_ }
+            if (-not $failed) { throw 'a bad checksum must fail' }
+            if (Test-Path (Join-Path $env:COOLIFY_INSTALL_DIR 'coolify.exe')) { throw 'nothing must be installed' }
+          } finally {
+            Stop-Process -Id $server.Id -Force
+          }
+      # The update of this commit: the latest release by default, and a given version. Last,
+      # because it builds the CLI again as version 0.0.1. The token only finds the latest
+      # release; the CLI itself asks GitHub without one, as for a user.
+      - name: Test coolify update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/test-update.sh 0.1.0-alpha.1
+
+  workflows:
+    name: Lint workflows and scripts
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # Workflows, dependabot.yml and actions.lock, with .github/jactionlint.yaml.
+      - name: Lint the workflows
+        uses: jdx/jactionlint@v2.6.0
+      # The example is for users to copy: only its syntax and expressions are checked.
+      - name: Lint the example workflow
+        uses: jdx/jactionlint@v2.6.0
+        with:
+          files: examples/github-actions.yml
+          profile: correctness
+      # The live jobs run only the groups in their matrix: a new tests/live_<group>.rs must be in it.
+      - name: Every live test file has a live job
+        run: |
+          groups="$(sed -n 's/^ *group: \[\(.*\)\]$/\1/p' .github/workflows/ci.yml | tr -d ',')"
+          missing=0
+          for file in tests/live_*.rs; do
+            group="$(basename "$file" .rs)"
+            if ! grep -qw -- "${group#live_}" <<< "$groups"; then
+              echo "::error file=$file::$file is in no group of the live job in ci.yml"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      # docs/internal/releasing.md: the CLI supports the three newest Coolify minor versions, and
+      # the oldest version that it supports is one that the live tests run on.
+      - name: The live tests run on the supported Coolify versions
+        run: |
+          versions="$(sed -n 's/^ *coolify: \[\(.*\)\]$/\1/p' .github/workflows/ci.yml | tr -d ' v' | tr ',' '\n' | sort -V)"
+          oldest="$(head -n 1 <<< "$versions")"
+          minors="$(cut -d. -f1,2 <<< "$versions" | sort -u | wc -l)"
+          minimum="$(sed -n 's/^pub const MINIMUM: Version = (\([0-9]*\), \([0-9]*\), \([0-9]*\));$/\1.\2.\3/p' src/versions.rs)"
+          echo "Live tests on: $(tr '\n' ' ' <<< "$versions")(MINIMUM $minimum)"
+          if [ "$oldest" != "$minimum" ]; then
+            echo "::error file=src/versions.rs::MINIMUM is $minimum, but the oldest Coolify of the live tests is $oldest"
+            exit 1
+          fi
+          if [ "$minors" -gt 3 ]; then
+            echo "::error file=.github/workflows/ci.yml::The live tests run on $minors Coolify minor versions; the CLI supports three"
+            exit 1
+          fi
+      # The image is pinned by digest. Update the tag and the digest together.
+      - name: shellcheck
+        run: >-
+          docker run --rm --volume "$PWD:/mnt:ro"
+          koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+          --shell=sh --severity=style scripts/install.sh
+      - name: shellcheck (bash)
+        run: >-
+          docker run --rm --volume "$PWD:/mnt:ro"
+          koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+          --severity=style .github/scripts/coolify-up.sh .github/scripts/cargo-deny.sh
+          .github/scripts/test-update.sh .github/scripts/fuzz-part.sh .github/scripts/coolify-logs.sh
+          .github/scripts/set-version.sh .github/scripts/run-tests.sh scripts/change.sh scripts/release.sh
+          .github/scripts/homebrew-formula.sh
+
+  # Known vulnerabilities, unmaintained and yanked crates, licenses, banned crates, and
+  # crate sources (deny.toml). On every run, so a new advisory for a crate that is in
+  # Cargo.lock already shows with the next push. Between pushes, Dependabot alerts show it.
+  dependencies:
+    name: Dependency policy
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/cargo-deny.sh
+
+  live:
+    name: Live tests (${{ matrix.group }}, Coolify ${{ matrix.coolify }})
+    # Not after the tests of every system: those can wait long for a macOS runner.
+    needs: check
+    permissions:
+      contents: read
+    strategy:
+      # Each group has its own job with its own Coolify, so the groups run at the same time
+      # and one that fails doesn't stop the others.
+      fail-fast: false
+      matrix:
+        # The tests/live_<group>.rs files that share a job and its Coolify, one after the
+        # other. Starting Coolify takes about a minute, so the short groups share one job.
+        # Each job runs about two or three minutes of tests. A new file: add it to a group.
+        group: [inputs, apps, services databases, core servers access races backups]
+        # The newest patch of each Coolify minor version that the CLI supports: the three newest
+        # minor versions (docs/internal/releasing.md), and the commit of each release. The
+        # oldest one is MINIMUM in src/versions.rs. A new minor version replaces the oldest one,
+        # in both lists.
+        coolify: [v4.5.3, v4.6.0, v4.7.10]
+        include:
+          - {coolify: v4.5.3, commit: 70c1bcb1381de7d42fd290e6cd50bf9a5bcf714d}
+          - {coolify: v4.6.0, commit: 0becfba9113063336b09860579627fd218cb3fc4}
+          - {coolify: v4.7.10, commit: f55221789d0f39a1157de2e4728b5538cb916d33}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      GROUP: ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # A throwaway Coolify on this runner. The job uses no secret, so pull requests from
+      # forks run it too. The tests build while Coolify starts: each takes about 40 seconds.
+      - name: Build the tests and start Coolify
+        env:
+          VERSION: ${{ matrix.coolify }}
+          COMMIT: ${{ matrix.commit }}
+        run: |
+          tests=()
+          for group in $GROUP; do tests+=(--test "live_$group"); done
+          cargo test --locked "${tests[@]}" --no-run > "$RUNNER_TEMP/build.log" 2>&1 &
+          build=$!
+          output="$(.github/scripts/coolify-up.sh "$VERSION" "$COMMIT")"
+          # Each token and the S3 secret of the output are hidden in the log.
+          while read -r secret; do
+            echo "::add-mask::$secret"
+          done < <(sed -n -E 's/^COOLIFY_(TOKEN[A-Z_]*|TEST_S3_SECRET)=//p' <<< "$output")
+          echo "$output" >> "$GITHUB_ENV"
+          if ! wait "$build"; then
+            cat "$RUNNER_TEMP/build.log"
+            exit 1
+          fi
+      # One test at a time: the tests of a group share its Coolify. This Coolify is only
+      # for the tests, so the tests that change instance settings run too, and the tests
+      # with random input use more of it. A failed run prints FUZZ_SEED to repeat it.
+      - name: Run the live tests
+        env:
+          COOLIFY_LIVE: "1"
+          COOLIFY_LIVE_THROWAWAY: "1"
+          LIVE_RANDOM: "40"
+          VERSION: ${{ matrix.coolify }}
+        run: |
+          tests=()
+          for group in $GROUP; do tests+=(--test "live_$group"); done
+          .github/scripts/run-tests.sh "Live tests: $GROUP, Coolify $VERSION" \
+            cargo test --locked --no-fail-fast "${tests[@]}" -- --test-threads=1
+      - name: Show the Coolify logs
+        if: ${{ failure() }}
+        run: .github/scripts/coolify-logs.sh
+
+  # Random arguments, server answers, .env files, and config files, without a Coolify. The
+  # test jobs run the same tests with fewer cases on every system; these jobs run many. Each
+  # job runs every fifth test of tests/fuzz.rs, so the tests run at the same time, and a new
+  # test needs no change here.
+  fuzz:
+    name: Fuzz (${{ matrix.part }}/5)
+    needs: check
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # Each run has a new seed. A failed run prints FUZZ_SEED to repeat it.
+      - name: Run the fuzz tests
+        env:
+          FUZZ_RUNS: "3000"
+          PART: ${{ matrix.part }}
+        run: .github/scripts/fuzz-part.sh "$PART" 5

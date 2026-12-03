@@ -1,0 +1,74 @@
+name: Build a version branch
+
+# A pre-release for each new commit on a version branch (the CLI for a coming Coolify
+# version: vN.x for a major version, vN.M.x for a minor one): v2.1.0-v5.20261202.1, or
+# v2.1.0-v4.8.20261202.1. The base is the next minor version after the version of the
+# branch, so a build sorts after the releases of main and before the next one. `coolify update`
+# of a build stays on its branch, and the install scripts never pick a build unless it is
+# named. docs/internal/releasing.md has the rules.
+#
+# A push by GITHUB_TOKEN starts no workflow, so the Merge forward workflow starts this one after
+# it merges into a version branch.
+on:
+  push:
+    branches: ['v[0-9]+.x', 'v[0-9]+.[0-9]+.x']
+  workflow_dispatch:
+
+# No permission by default: each job names what it needs.
+permissions: {}
+
+# No job reads or writes the Actions cache, so a poisoned entry can't reach a build.
+cache-mode: none
+
+# One build of a branch at a time. A push while one waits replaces the waiting one: the newest
+# commit gets the build.
+concurrency:
+  group: builds-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tag:
+    name: Tag and release the branch
+    permissions:
+      contents: write # create the tag
+      actions: write # start the Publish a release workflow on the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The tags, to count the builds of the day.
+          fetch-depth: 0
+          persist-credentials: false
+      # A tag that GITHUB_TOKEN creates starts no workflow, so the Publish a release workflow is started
+      # on it here. Its signature then has the identity of the tag, as for a release of main.
+      - name: Tag the newest commit and start its release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$BRANCH" =~ ^v([0-9]+(\.[0-9]+)?)\.x$ ]]; then
+            echo "::error::Builds are for the version branches (vN.x, vN.M.x), not $BRANCH"
+            exit 1
+          fi
+          line="v${BASH_REMATCH[1]}"
+          sha="$(git rev-parse "origin/$BRANCH")"
+          if [ -n "$(git tag --points-at "$sha" --list "v*-$line.*")" ]; then
+            echo "$BRANCH: built at $sha already" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          current="$(git show "$sha:Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | head -n 1)"
+          IFS=. read -r major minor _ <<< "${current%%-*}"
+          base="$major.$((minor + 1)).0"
+          today="$(date -u +%Y%m%d)"
+          # The number after the highest of the day: a deleted tag leaves a gap, not a clash.
+          last="$(git tag --list "v$base-$line.$today.*" | sed 's/.*\.//' | sort -n | tail -n 1)"
+          tag="v$base-$line.$today.$((${last:-0} + 1))"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" > /dev/null
+          # With the line, so that this build cancels the older build of the line.
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag" -f "line=$line"
+          echo "$BRANCH: $tag at $sha" | tee -a "$GITHUB_STEP_SUMMARY"
