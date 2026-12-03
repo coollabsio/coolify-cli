@@ -315,8 +315,8 @@ pub fn llms_full(root: &Command) -> String {
 const LLMS_HEAD: &str = "# Coolify CLI
 
 > The command-line interface of Coolify, a self-hostable platform for
-> applications, databases, and services. This is v2, written in Rust.
-> Source: https://github.com/ShadowsWorkshop/coolify-cli-v2
+> applications, databases, and services. This is version 2.
+> Source: https://github.com/coollabsio/coolify-cli
 
 ## Rules for agents
 
@@ -343,8 +343,8 @@ const LLMS_HEAD: &str = "# Coolify CLI
 
 ## Install
 
-- Linux and macOS: `curl -fsSL https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.sh | sh`
-- Windows: `irm https://raw.githubusercontent.com/ShadowsWorkshop/coolify-cli-v2/main/scripts/install.ps1 | iex`
+- Linux and macOS: `curl -fsSL https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.sh | sh`
+- Windows: `irm https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.ps1 | iex`
 
 ## Connect
 

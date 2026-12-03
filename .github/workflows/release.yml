@@ -172,6 +172,8 @@ jobs:
       # The oldest macOS the binaries run on, whatever the build machine
       # runs. Only Apple targets read it.
       MACOSX_DEPLOYMENT_TARGET: "11.0"
+      # coolify update and its signature check use the releases of this repository.
+      COOLIFY_RELEASE_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
