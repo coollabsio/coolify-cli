@@ -223,8 +223,10 @@ sudo docker run -d --name clitest-s3 --network host \
 # shellcheck disable=SC2016 # The variables are for the shell in the container.
 sudo docker run --rm --network host -e KEY="$s3_key" -e SECRET="$s3_secret" --entrypoint /bin/sh \
 	ghcr.io/coollabsio/mx:0.1.0 -c '
+		mc alias set local http://127.0.0.1:9000 "$KEY" "$SECRET" >/dev/null
+		# The alias does not connect, so wait with a command that does, until MinIO answers.
 		for _ in $(seq 1 60); do
-			mc alias set local http://127.0.0.1:9000 "$KEY" "$SECRET" >/dev/null 2>&1 && break
+			mc mb local/clitest --ignore-existing >/dev/null 2>&1 && exit 0
 			sleep 2
 		done
 		mc mb local/clitest --ignore-existing' >&2
