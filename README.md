@@ -64,6 +64,57 @@ This will install the `coolify` binary in your `$GOPATH/bin` directory (usually 
 
 Now you can use the CLI with the token you just added.
 
+### CI/CD: trusted publishing (no stored token)
+
+In GitHub Actions and GitLab CI, the CLI can authenticate without an API token secret. When no `--token` flag and no context token is set, and the CI job has an OIDC ID token, the CLI exchanges the ID token at `POST /api/v1/auth/oidc/token` for a short-lived API token. It keeps that token in memory for the run only. It never writes it to the config file and never prints it.
+
+1. In Coolify, add a trusted publisher at `Security` > `API Tokens` > `Trusted publishers`.
+2. In the CI job, set `COOLIFY_URL` to the URL of your Coolify instance. No saved context is needed.
+3. Check the setup with `coolify context verify`.
+
+Environment variables:
+
+| Variable | Use |
+| --- | --- |
+| `COOLIFY_URL` | URL of the Coolify instance when no context is saved. `--context` takes precedence |
+| `COOLIFY_ID_TOKEN` | A ready OIDC ID token (GitLab CI `id_tokens:` or another CI provider) |
+| `COOLIFY_OIDC_AUDIENCE` | Audience to request from GitHub Actions. The default is the instance URL (scheme, host, and port), which is also the default audience of a trusted publisher |
+
+GitHub Actions (the job needs `id-token: write`; the CLI reads `ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`):
+
+```yaml
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      COOLIFY_URL: https://coolify.example.com
+    steps:
+      - run: curl -fsSL https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.sh | bash
+      - run: coolify deploy uuid <resource_uuid>
+```
+
+GitLab CI (the audience must match the audience of the trusted publisher):
+
+```yaml
+deploy:
+  image: alpine:latest
+  id_tokens:
+    COOLIFY_ID_TOKEN:
+      aud: https://coolify.example.com
+  variables:
+    COOLIFY_URL: https://coolify.example.com
+  script:
+    - apk add --no-cache bash curl tar
+    - curl -fsSL https://raw.githubusercontent.com/coollabsio/coolify-cli/main/scripts/install.sh | bash -s -- --user
+    - export PATH="$HOME/.local/bin:$PATH"
+    - coolify deploy uuid <resource_uuid>
+```
+
+If Coolify rejects the ID token, the CLI shows the reason from Coolify. Then check the subject, the extra claims, and the audience of the trusted publisher. Each ID token can be exchanged only once, and the API token expires after the lifetime that the trusted publisher sets.
+
 ## For LLMs / AI agents
 
 - Quick instructions: [`llms.txt`](./llms.txt)
@@ -647,6 +698,8 @@ All commands support these global flags:
 - `--format <format>` - Output format: `table` (default), `json`, or `pretty`
 - `-s, --show-sensitive` - Show sensitive information (tokens, passwords, IPs, etc.) in table, `json` and `pretty` output
 - `--debug` - Enable debug mode
+
+In CI, `COOLIFY_URL` sets the instance without a saved context. See [CI/CD: trusted publishing](#cicd-trusted-publishing-no-stored-token).
 
 ## Examples
 
