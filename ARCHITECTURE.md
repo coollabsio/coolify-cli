@@ -423,6 +423,8 @@ Bearer token authentication:
 Authorization: Bearer {token}
 ```
 
+`internal/cli.GetAPIClient` picks the instance from `--context`, then `COOLIFY_URL`, then the default context, and the token from `--token`, then the context. Without a token, it uses trusted publishing (`internal/oidc`): it gets the OIDC ID token of the CI job (`COOLIFY_ID_TOKEN`, or the GitHub Actions token service with the instance URL as audience, overridable with `COOLIFY_OIDC_AUDIENCE`) and exchanges it at `POST /api/v1/auth/oidc/token` for a short-lived API token. The token stays in memory for the run and is never saved or printed.
+
 ### Request/Response
 
 **Content-Type**: `application/json`
