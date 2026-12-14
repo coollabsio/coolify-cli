@@ -142,6 +142,14 @@ go install github.com/coollabsio/coolify-cli/coolify@latest
 3. For self-hosted: ` + "`coolify context add -d <context_name> <url> <token>`" + `
 4. Switch contexts with ` + "`coolify context use <context_name>`" + `
 
+### CI (trusted publishing, no stored token)
+
+Set ` + "`COOLIFY_URL=<instance_url>`" + ` and leave the token empty. When no ` + "`--token`" + ` and no context token is set, the CLI exchanges the OIDC ID token of the CI job for a short-lived API token (in memory only):
+- GitHub Actions: add ` + "`permissions: id-token: write`" + ` to the job
+- GitLab CI and others: put the ID token in ` + "`COOLIFY_ID_TOKEN`" + ` (GitLab ` + "`id_tokens:`" + `)
+- The audience defaults to the instance URL; override it with ` + "`COOLIFY_OIDC_AUDIENCE`" + `
+- Add the trusted publisher in Coolify at ` + "`Security`" + ` > ` + "`API Tokens`" + ` > ` + "`Trusted publishers`" + `; check it with ` + "`coolify context verify`" + `
+
 ## Configuration
 
 Config file location:
@@ -299,6 +307,14 @@ go install github.com/coollabsio/coolify-cli/coolify@latest
 2. For Coolify Cloud: ` + "`coolify context set-token cloud <token>`" + `
 3. For self-hosted: ` + "`coolify context add -d <context_name> <url> <token>`" + `
 
+### CI (trusted publishing, no stored token)
+
+Set ` + "`COOLIFY_URL=<instance_url>`" + ` and leave the token empty. When no ` + "`--token`" + ` and no context token is set, the CLI exchanges the OIDC ID token of the CI job for a short-lived API token (in memory only):
+- GitHub Actions: add ` + "`permissions: id-token: write`" + ` to the job
+- GitLab CI and others: put the ID token in ` + "`COOLIFY_ID_TOKEN`" + ` (GitLab ` + "`id_tokens:`" + `)
+- The audience defaults to the instance URL; override it with ` + "`COOLIFY_OIDC_AUDIENCE`" + `
+- Add the trusted publisher in Coolify at ` + "`Security`" + ` > ` + "`API Tokens`" + ` > ` + "`Trusted publishers`" + `; check it with ` + "`coolify context verify`" + `
+
 ## Configuration
 
 Config file location:
@@ -390,7 +406,7 @@ coolify team members list
 
 - All resource identifiers use UUIDs (not internal database IDs)
 - API base path: ` + "`/api/v1/`" + `
-- Authentication: Bearer token via ` + "`--token`" + ` flag or context configuration
+- Authentication: Bearer token via ` + "`--token`" + ` flag or context configuration, else a trusted publishing token from the CI OIDC token
 - ` + "`app env sync`" + ` behavior: updates existing variables, creates missing ones, does NOT delete variables not in the file
 - ` + "`app start`" + ` aliases to ` + "`app deploy`" + ` and also accepts ` + "`--force`" + ` and ` + "`--instant-deploy`" + ` flags
 - Deployment logs support ` + "`--follow`" + ` for real-time streaming and ` + "`--debuglogs`" + ` for internal operations
