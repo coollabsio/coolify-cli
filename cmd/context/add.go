@@ -32,6 +32,7 @@ func NewAddCommand() *cobra.Command {
 				instanceMap := instance.(map[string]any)
 				if instanceMap["name"] == name {
 					if force {
+						instanceMap["fqdn"] = host
 						instanceMap["token"] = token
 						if setDefault {
 							// Remove default from all instances
