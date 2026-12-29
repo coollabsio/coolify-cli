@@ -289,7 +289,7 @@ Commands can use `server` or `servers` interchangeably.
 - `coolify app secret-manager set <app_uuid>` - Set the external secret manager an application reads secrets from
   - `--integration-token <uuid>` - Secret manager integration token UUID (required, see [Secret Manager Integration Tokens](#secret-manager-integration-tokens))
   - `--settings <json>` - Provider settings as a JSON object: Doppler `{"project":"...","config":"..."}` (service account tokens), Infisical `{"project_id":"...","environment":"...","secret_path":"/"}`, Vault `{"mount":"...","path":"..."}`
-- Git-backed application create variants (`public`, `github`, and `deploy-key`) and `app update` support repeatable `--compose-domain <service>=<url>[,<url>]` flags for Docker Compose routing. On update, the supplied entries replace the existing mapping.
+- Git-backed application create variants (`public`, `github`, and `deploy-key`) and `app update` support repeatable `--compose-domain <service>=<url>[,<url>]` flags for Docker Compose routing. On update, the supplied entries replace the existing mapping. `app get --format json` shows the current mapping as `docker_compose_domains`, and `app list` shows it in the `fqdn` column.
 - All application create variants support `--tag` and `--tags`; create and update expose the full application settings surface.
 
 #### Application Creation

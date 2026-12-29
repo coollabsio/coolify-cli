@@ -53,7 +53,7 @@ func NewListCommand() *cobra.Command {
 					Description: app.Description,
 					Status:      app.Status,
 					GitBranch:   app.GitBranch,
-					FQDN:        app.FQDN,
+					FQDN:        listDomains(app),
 				})
 			}
 
@@ -67,4 +67,17 @@ func NewListCommand() *cobra.Command {
 			return formatter.Format(rows)
 		},
 	}
+}
+
+// listDomains is what the fqdn column shows: the application's fqdn, or for a
+// Docker Compose application (whose fqdn is empty) its services' domains.
+func listDomains(app models.Application) *string {
+	if app.FQDN != nil && *app.FQDN != "" {
+		return app.FQDN
+	}
+	if len(app.DockerComposeDomains) == 0 {
+		return app.FQDN
+	}
+	domains := app.DockerComposeDomains.String()
+	return &domains
 }
