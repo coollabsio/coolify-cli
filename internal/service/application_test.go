@@ -220,20 +220,29 @@ func TestApplicationService_Update(t *testing.T) {
 	newBranch := "develop"
 	newDesc := "Updated description"
 
+	var methods []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v1/applications/app-uuid-123", r.URL.Path)
-		assert.Equal(t, "PATCH", r.Method)
 		assert.Equal(t, "Bearer test-token", r.Header.Get("Authorization"))
+		methods = append(methods, r.Method)
+		w.Header().Set("Content-Type", "application/json")
 
-		// Verify request body
-		var req models.ApplicationUpdateRequest
-		_ = json.NewDecoder(r.Body).Decode(&req)
+		if r.Method == "PATCH" {
+			// Verify request body
+			var req models.ApplicationUpdateRequest
+			_ = json.NewDecoder(r.Body).Decode(&req)
 
-		assert.NotNil(t, req.Name)
-		assert.Equal(t, newName, *req.Name)
-		assert.NotNil(t, req.GitBranch)
-		assert.Equal(t, newBranch, *req.GitBranch)
+			assert.NotNil(t, req.Name)
+			assert.Equal(t, newName, *req.Name)
+			assert.NotNil(t, req.GitBranch)
+			assert.Equal(t, newBranch, *req.GitBranch)
 
+			// The API answers a PATCH with the uuid only
+			_, _ = w.Write([]byte(`{"uuid":"app-uuid-123"}`))
+			return
+		}
+
+		assert.Equal(t, "GET", r.Method)
 		// Return updated application
 		updatedApp := models.Application{
 			ID:          1,
@@ -262,9 +271,33 @@ func TestApplicationService_Update(t *testing.T) {
 	result, err := svc.Update(context.Background(), "app-uuid-123", req)
 	require.NoError(t, err)
 	assert.NotNil(t, result)
+	assert.Equal(t, []string{"PATCH", "GET"}, methods)
 	assert.Equal(t, "app-uuid-123", result.UUID)
 	assert.Equal(t, newName, result.Name)
+	assert.Equal(t, "running", result.Status)
 	assert.Equal(t, newBranch, *result.GitBranch)
+}
+
+func TestApplicationService_Update_ReadBackFails(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == "PATCH" {
+			_, _ = w.Write([]byte(`{"uuid":"app-uuid-123"}`))
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"message":"internal server error"}`))
+	}))
+	defer server.Close()
+
+	client := api.NewClient(server.URL, "test-token")
+	svc := NewApplicationService(client)
+
+	newName := "Updated Name"
+	result, err := svc.Update(context.Background(), "app-uuid-123", models.ApplicationUpdateRequest{Name: &newName})
+	require.Error(t, err)
+	assert.Nil(t, result)
+	assert.Contains(t, err.Error(), "was updated, but reading it back failed")
 }
 
 func TestApplicationService_Update_PartialUpdate(t *testing.T) {
@@ -272,16 +305,21 @@ func TestApplicationService_Update_PartialUpdate(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v1/applications/app-uuid-456", r.URL.Path)
-		assert.Equal(t, "PATCH", r.Method)
+		w.Header().Set("Content-Type", "application/json")
 
-		// Verify only domains field is in request
-		var req models.ApplicationUpdateRequest
-		_ = json.NewDecoder(r.Body).Decode(&req)
+		if r.Method == "PATCH" {
+			// Verify only domains field is in request
+			var req models.ApplicationUpdateRequest
+			_ = json.NewDecoder(r.Body).Decode(&req)
 
-		assert.Nil(t, req.Name)
-		assert.Nil(t, req.GitBranch)
-		assert.NotNil(t, req.Domains)
-		assert.Equal(t, newDomains, *req.Domains)
+			assert.Nil(t, req.Name)
+			assert.Nil(t, req.GitBranch)
+			assert.NotNil(t, req.Domains)
+			assert.Equal(t, newDomains, *req.Domains)
+
+			_, _ = w.Write([]byte(`{"uuid":"app-uuid-456"}`))
+			return
+		}
 
 		// Return updated application
 		fqdn := "app.example.com"
@@ -1362,6 +1400,11 @@ func TestApplicationService_Update_SendsDockerComposeDomains(t *testing.T) {
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/v1/applications/app-uuid", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`{"uuid":"app-uuid","name":"Compose App"}`))
+			return
+		}
 		assert.Equal(t, http.MethodPatch, r.Method)
 
 		var body map[string]any
@@ -1375,8 +1418,7 @@ func TestApplicationService_Update_SendsDockerComposeDomains(t *testing.T) {
 		}
 		assert.Equal(t, "https://litellm.example.com", items[0].(map[string]any)["domain"])
 
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"uuid":"app-uuid","name":"Compose App"}`))
+		_, _ = w.Write([]byte(`{"uuid":"app-uuid"}`))
 	}))
 	defer server.Close()
 

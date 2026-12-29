@@ -42,14 +42,21 @@ func (s *ApplicationService) Get(ctx context.Context, uuid string) (*models.Appl
 	return &app, nil
 }
 
-// Update updates an application
+// Update updates an application and returns it as it is after the update.
+//
+// PATCH /applications/{uuid} answers only {"uuid": "..."}, so the application
+// is fetched again rather than returning that partial body as if it were the
+// whole application.
 func (s *ApplicationService) Update(ctx context.Context, uuid string, req models.ApplicationUpdateRequest) (*models.Application, error) {
-	var app models.Application
-	err := s.client.Patch(ctx, fmt.Sprintf("applications/%s", uuid), req, &app)
+	err := s.client.Patch(ctx, fmt.Sprintf("applications/%s", uuid), req, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update application %s: %w", uuid, err)
 	}
-	return &app, nil
+	app, err := s.Get(ctx, uuid)
+	if err != nil {
+		return nil, fmt.Errorf("application %s was updated, but reading it back failed: %w", uuid, err)
+	}
+	return app, nil
 }
 
 // Delete deletes an application
