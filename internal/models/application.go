@@ -108,10 +108,11 @@ type Application struct {
 	CustomNginxConfiguration *string `json:"custom_nginx_configuration,omitempty" table:"-"`
 
 	// Networking (JSON-only)
-	PortsMappings      *string `json:"ports_mappings,omitempty" table:"-"`
-	Domains            *string `json:"domains,omitempty" table:"-"`
-	Redirect           *string `json:"redirect,omitempty" table:"-"`
-	PreviewURLTemplate *string `json:"preview_url_template,omitempty" table:"-"`
+	PortsMappings        *string        `json:"ports_mappings,omitempty" table:"-"`
+	Domains              *string        `json:"domains,omitempty" table:"-"`
+	DockerComposeDomains ComposeDomains `json:"docker_compose_domains,omitempty" table:"-"`
+	Redirect             *string        `json:"redirect,omitempty" table:"-"`
+	PreviewURLTemplate   *string        `json:"preview_url_template,omitempty" table:"-"`
 
 	// Health checks (JSON-only)
 	HealthCheckEnabled      *bool   `json:"health_check_enabled,omitempty" table:"-"`

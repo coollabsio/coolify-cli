@@ -18,7 +18,9 @@ func NewUpdateCommand() *cobra.Command {
 		Short: "Update application configuration",
 		Long: `Update configuration for a specific application. Only specified fields will be updated.
 
-Docker Compose domains are supplied as the complete service-to-domain mapping for the update.
+Docker Compose domains are supplied as the complete service-to-domain mapping for the update:
+services left out lose their domains. See the current mapping with
+"coolify app get <uuid> --format json" (docker_compose_domains).
 
 Example:
   coolify app update <uuid> --compose-domain "api=https://api.example.com" \
