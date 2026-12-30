@@ -218,7 +218,9 @@ func NewCloudflareTunnelCommand() *cobra.Command {
 		}
 		return printJSON(cmd, out)
 	}})
-	cmd.AddCommand(&cobra.Command{Use: "disable <server_uuid>", Args: cli.ExactArgs(1, "<server_uuid>"), Short: "Disable Cloudflare tunnel flag", RunE: func(cmd *cobra.Command, args []string) error {
+	cmd.AddCommand(&cobra.Command{Use: "disable <server_uuid>", Args: cli.ExactArgs(1, "<server_uuid>"), Short: "Disable and remove the Cloudflare tunnel", Long: `Disable the Cloudflare Tunnel of a server. Coolify removes the cloudflared container, the managed DNS records, and the tunnel.
+
+The API token needs the write and deploy permissions. The output lists the parts that Coolify could not remove in "warnings".`, RunE: func(cmd *cobra.Command, args []string) error {
 		s, err := newSubsystemSvc(cmd)
 		if err != nil {
 			return err
@@ -229,7 +231,9 @@ func NewCloudflareTunnelCommand() *cobra.Command {
 		}
 		return printJSON(cmd, out)
 	}})
-	update := &cobra.Command{Use: "update <server_uuid>", Args: cli.ExactArgs(1, "<server_uuid>"), Short: "Set Cloudflare tunnel enabled state", RunE: func(cmd *cobra.Command, args []string) error {
+	update := &cobra.Command{Use: "update <server_uuid>", Args: cli.ExactArgs(1, "<server_uuid>"), Short: "Set Cloudflare tunnel enabled state", Long: `Enable or disable the Cloudflare Tunnel of a server.
+
+--enabled=true only marks the tunnel as enabled and needs the write permission. --enabled=false removes the tunnel, the same as "disable", and needs the write and deploy permissions.`, RunE: func(cmd *cobra.Command, args []string) error {
 		if !cmd.Flags().Changed("enabled") {
 			return fmt.Errorf("--enabled is required (true or false)")
 		}
@@ -244,7 +248,7 @@ func NewCloudflareTunnelCommand() *cobra.Command {
 		}
 		return printJSON(cmd, out)
 	}}
-	update.Flags().Bool("enabled", false, "Enable (true) or disable (false) Cloudflare tunnel")
+	update.Flags().Bool("enabled", false, "Enable (true) or disable (false, also needs the deploy permission) Cloudflare tunnel")
 	_ = update.MarkFlagRequired("enabled")
 	cmd.AddCommand(update)
 	return cmd

@@ -4010,7 +4010,7 @@ Parameters:
     default: false
 
 Command: coolify server cloudflare-tunnel disable <server_uuid>
-Description: Disable Cloudflare tunnel flag
+Description: Disable and remove the Cloudflare tunnel
 Parameters: (None)
 
 Command: coolify server cloudflare-tunnel enable <server_uuid>
@@ -4026,7 +4026,7 @@ Description: Set Cloudflare tunnel enabled state
 Parameters:
   - name: --enabled
     type: boolean
-    description: Enable (true) or disable (false) Cloudflare tunnel
+    description: Enable (true) or disable (false, also needs the deploy permission) Cloudflare tunnel
     required: true
     default: false
 
